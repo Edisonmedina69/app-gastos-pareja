@@ -1,0 +1,53 @@
+# Plan: un solo modelo (Organización) para familias y equipos
+
+Estado: **aprobado por etapas** (28/11/2026). Cada etapa es un PR propio, con pruebas, revisión y OK explícito antes de tocar producción.
+
+## Por qué hoy hay dos apps
+
+| | Hogar (familiar) | Organización |
+|---|---|---|
+| Pantallas | `HogarApp.jsx` + `Inicio/Cuentas/Ingresos/Historial` (modo hogar) | `OrganizacionApp.jsx` (prototipo aprobado) |
+| Datos | `gastos`, `ingresos_mensuales`, `deudas_maestras`, `cuotas_detalle`, `gastos_programados`, `ingresos_programados`, `historial_salarios`, `notificaciones` | `org_cuentas`, `org_operaciones`/`org_apuntes` (libro inmutable), `cuentas_por_cobrar`, `org_deudas`, `org_eventos*` |
+| Bloqueo | Política "Solo hogar activo" + trigger `validar_escritura_hogar` | RPC con permisos por rol |
+
+`App.jsx` elige la app según `espacios.tipo`; por eso un espacio familiar nunca ve el diseño nuevo.
+
+## Datos reales en producción (28/11/2026)
+
+17 hogares (19 integrantes activos, 10 con gastos) · 72 gastos (todos PYG, mayo→noviembre) · 25 ingresos · 22 deudas (15 fijas, 5 tarjetas, 2 flexibles) con 185 cuotas · 43 gastos fijos (3 son presupuestos) · 7 sueldos programados · 7 notificaciones.
+Tablas sin uso en el código: `cuentas_pendientes` (43 filas viejas), `cuentas_maestras` (0), `prestamos_personales` (0).
+
+## Etapa 1 — Paridad: Organización tiene todo lo de familiar
+
+Cada función se marca ✅ solo cuando tiene RPC/tablas con prueba SQL, adaptador con prueba unitaria, pantalla del prototipo conectada y captura QA a 390/768/1440 px.
+
+| # | Función familiar (origen) | En Organización | Estado |
+|---|---|---|---|
+| 1a | Tarjetas de crédito: línea, cierre, ciclo, intereses, pago mínimo, compras en cuotas (`TarjetaDeuda`, `ModalCompra`, `ciclosTarjeta.js`) | `org_deudas` tipo tarjeta + cuotas | Pendiente |
+| 1b | Préstamos fijos/flexibles con cuotas, abonos parciales, cargos, mora y tabla de amortización (`ModalDeuda`, `ModalAbono`) | `org_deudas` + `org_deuda_cuotas` | Pendiente |
+| 1c | Gastos fijos con medio de pago y pago del mes (`ListaGastosFijos`, `ModalPagarFijo`, `ModalMedioPago`) | `org_deudas` manual (hecho en #46) + medio de pago | Parcial |
+| 1d | Previsiones/presupuestos con consumo y alerta de exceso (`ListaPrevisiones`, `ModalPrevision`) | `org_previsiones` + vínculo en gasto rápido | Pendiente |
+| 1e | Sueldos automáticos por día hábil e historial salarial (`sueldosProgramados.js`, `PanelHistorialSalarial`) | `org_ingresos_programados` + acreditación programada | Pendiente |
+| 1f | Salud financiera Yo / Familia (`saludFinanciera.js`) | Ya usada en Inicio; alimentar con deudas reales | Parcial |
+| 1g | Gasto IA (voz/foto) y Asistente IA (`IngresoMagico`, `AsistenteGemini`, `ia.service`) | Conectado a datos de organización | Parcial |
+| 1h | Notificaciones (`notificaciones.service`) | Avisos de organización persistentes | Pendiente |
+| 1i | Superadmin: espacios, usuarios, mantenimiento (`SuperadminPanel`) | Sobre organizaciones | Pendiente |
+| 1j | Crear/unirse a espacio (`Espacios.jsx`, `ConfiguracionHogar`) | Solo "Crear organización"; invitación por enlace | Pendiente |
+
+## Etapa 2 — Migrar los 17 hogares
+
+Por cada hogar, en una transacción y con respaldo previo en el esquema `respaldo`:
+1. `espacios.tipo = 'organizacion'`; integrantes → plantilla (`admin_hogar` → Admin, `miembro` → Cargar y ver) con `aplicar_plantilla_miembro`.
+2. Cajas: una por integrante + Caja Principal (responsable: el admin).
+3. `gastos` → `pago` en la caja del pagador · `ingresos_mensuales` → `cobro` · deudas/cuotas/tarjetas → tablas de la etapa 1 · `gastos_programados` → gastos fijos / previsiones · `ingresos_programados` + `historial_salarios` → sueldos.
+4. Verificación automática por hogar: cantidades y sumas por mes, persona y moneda iguales antes y después.
+
+Se ensaya primero en réplica local con copia anonimizada. **Decisión pendiente antes de esta etapa:** los saldos de caja resultantes serán ingresos − gastos históricos de cada persona (pueden quedar negativos); alternativa: asiento de saldo inicial confirmado por cada familia.
+
+## Etapa 3 — Limpieza (repo sin duplicados)
+
+Se borra recién con la etapa 2 verificada en producción:
+- Código: `HogarApp.jsx`, modo hogar de `Inicio/Cuentas/Ingresos/Historial`, `useHogar`, `ConfiguracionHogar`, `Organizacion.jsx` y `TesoreriaOrg.jsx` viejos (salvo la transferencia, que pasa a su propio archivo), servicios `gastos/ingresos/deudas/gastosProgramados/hogar/demo` y estilos Tailwind que queden sin uso.
+- Prototipo: `Prototipos.jsx` pasa a ser `OrganizacionApp` con datos de ejemplo (un solo árbol de pantallas).
+- Base de datos (con rollback y tras período de respaldo): tablas familiares, `cuentas_pendientes`, `cuentas_maestras`, `prestamos_personales` y RPC familiares.
+- QA, lint, tests y build en verde en cada paso.
