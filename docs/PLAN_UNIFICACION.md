@@ -23,7 +23,7 @@ Cada función se marca ✅ solo cuando tiene RPC/tablas con prueba SQL, adaptado
 
 | # | Función familiar (origen) | En Organización | Estado |
 |---|---|---|---|
-| 1a | Tarjetas de crédito: línea, cierre, ciclo, intereses, pago mínimo, compras en cuotas (`TarjetaDeuda`, `ModalCompra`, `ciclosTarjeta.js`) | `org_deudas` tipo tarjeta + cuotas | Pendiente |
+| 1a | Tarjetas de crédito: línea, cierre, ciclo, intereses, pago mínimo, compras (`TarjetaDeuda`, `ModalCompra`, `ciclosTarjeta.js`) | `org_deudas` tipo tarjeta + `org_deuda_cuotas` (ciclos) + compras y pagos vinculados al libro | ✅ Verificada (36 pruebas SQL, prueba unitaria, navegador). Sin aplicar en producción |
 | 1b | Préstamos fijos/flexibles con cuotas, abonos parciales, cargos, mora y tabla de amortización (`ModalDeuda`, `ModalAbono`) | `org_deudas` + `org_deuda_cuotas` | Pendiente |
 | 1c | Gastos fijos con medio de pago y pago del mes (`ListaGastosFijos`, `ModalPagarFijo`, `ModalMedioPago`) | `org_deudas` manual (hecho en #46) + medio de pago | Parcial |
 | 1d | Previsiones/presupuestos con consumo y alerta de exceso (`ListaPrevisiones`, `ModalPrevision`) | `org_previsiones` + vínculo en gasto rápido | Pendiente |

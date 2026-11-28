@@ -51,7 +51,7 @@ try:
     else:
         raise RuntimeError('Postgres local no inició')
     sql(stubs)
-    sql(schema.replace(migration, ''))
+    sql(schema.split(migration)[0])
     antes = dump()
     sql(migration)
     salida = sql((root / 'supabase/tests/organizacion_unificada_test.sql').read_text())

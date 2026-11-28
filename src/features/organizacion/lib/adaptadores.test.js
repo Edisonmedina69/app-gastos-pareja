@@ -143,3 +143,30 @@ test('fecha local: a las 22:00 de Paraguay sigue siendo el mismo día', () => {
   assert.equal(fechaLocal(new Date(2026, 10, 28, 22, 30)), '2026-11-28');
   assert.equal(fechaLocal(new Date(2026, 0, 5, 0, 1)), '2026-01-05');
 });
+
+test('tarjetas: ciclos como cuotas, disponible calculado, compras como egreso y pago como transferencia', async () => {
+  const { adaptarTarjetas, movimientosDeCompras } = await import('./adaptadores.js');
+  const deudas = [{ id: 't1', tipo: 'tarjeta', activa: true, titulo: 'Visa Oro', moneda: 'PYG', linea_credito: '5000000', dia_cierre: 25, dia_vencimiento: 5, tasa_interes: '36', nro_tarjeta: '4321', creado_por: 'u1', fecha_vencimiento: '2026-12-07', monto: 5000000, debito_automatico: false }];
+  const cuotas = [
+    { id: 'c1', deuda_id: 't1', numero: 1, saldo_inicial: '800000', compras: '1000000', abonado: '300000', interes: '45000', estado: 'cerrada', fecha_vencimiento: '2026-11-05' },
+    { id: 'c2', deuda_id: 't1', numero: 2, saldo_inicial: '1545000', compras: '55000', abonado: '0', interes: '0', estado: 'pendiente', fecha_vencimiento: '2026-12-07', fecha_cierre: '2026-11-25' },
+  ];
+  const [t] = adaptarTarjetas(deudas, cuotas);
+  assert.equal(t.tipo, 'tarjeta_credito');
+  assert.equal(t.linea_credito_disponible, 3400000);
+  assert.deepEqual(t.cuotas_detalle.map(c => [c.numero_cuota, c.monto_cuota, c.estado, c.pago_minimo]), [[1, 1800000, 'pagado', 180000], [2, 1600000, 'pendiente', 160000]]);
+  const [m] = movimientosDeCompras([{ id: 'k1', deuda_id: 't1', cuota_id: 'c2', concepto: 'Farmacia', monto: '55000', fecha: '2026-11-20', persona_id: 'u2', anulada: false }, { id: 'k2', deuda_id: 't1', cuota_id: 'c2', concepto: 'Anulada', monto: '1', fecha: '2026-11-20', anulada: true }], deudas, { u2: 'Edison' }, cuotas);
+  assert.deepEqual([m.tipo, m.monto, m.cajaNombre, m.persona, m.compraId, m.cicloAbierto], ['Egreso', 55000, 'Visa Oro', 'Edison', 'k1', true]);
+  const v = construirVistaOrganizacion({
+    equipo: [{ id: 'm1', usuario_id: 'u1', nombre: 'Fernando', rol_plantilla: 'admin', activo: true }],
+    cajas: [{ id: 'cp', nombre: 'Caja Principal', es_principal: true, moneda: 'PYG', saldo: 0, activa: true }],
+    movimientos: [{ id: 'op1', tipo: 'pago', concepto: 'Pago tarjeta · Visa Oro', cuenta_id: 'cp', importe_firmado: -300000, importe_base_firmado: -300000, registrado_por: 'u1', fecha_efectiva: '2026-11-10' }],
+    cuentasPorCobrar: [], deudas, eventos: [], participantes: [], gastosEventos: [], cuotasDeudas: cuotas,
+    comprasTarjeta: [{ id: 'k1', deuda_id: 't1', cuota_id: 'c2', concepto: 'Farmacia', monto: 55000, fecha: '2026-11-20', persona_id: 'u1' }],
+    pagosDeudas: [{ deuda_id: 't1', cuota_id: 'c1', operacion_id: 'op1', monto: 300000 }],
+  }, 'u1', '2026-11-27');
+  assert.deepEqual(v.movimientos.map(x => [x.concepto, x.tipo]), [['Farmacia', 'Egreso'], ['Pago tarjeta · Visa Oro', 'Transferencia']]);
+  assert.equal(v.tarjetas.length, 1);
+  assert.equal(v.fijos.length, 0);
+  assert.deepEqual(v.vencimientos.map(x => [x[2], x[4]]), [['Visa Oro', 1600000]]);
+});

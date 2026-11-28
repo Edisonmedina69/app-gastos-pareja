@@ -55,3 +55,19 @@ export const eliminarEventoOrg = (espacioId, { idempotencia, eventoId, motivo = 
 // #45 Ajuste o anulación con motivo obligatorio (nuevoImporte null = anular).
 export const ajustarMovimientoCajaOrg = (espacioId, { idempotencia, operacionId, motivo, nuevoImporte = null }) =>
   supabase.rpc('ajustar_movimiento_caja_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_operacion_id: operacionId, p_motivo: motivo, p_nuevo_importe: nuevoImporte });
+
+// Etapa 1a: tarjetas de crédito (cada cuota de una tarjeta es un ciclo de facturación).
+export const listarCuotasDeudasOrg = espacioId => supabase.from('org_deuda_cuotas').select('*').eq('espacio_id', espacioId).order('numero', { ascending: true });
+export const listarComprasTarjetaOrg = espacioId => supabase.from('org_deuda_compras').select('*').eq('espacio_id', espacioId).order('fecha', { ascending: false });
+export const listarPagosDeudasOrg = espacioId => supabase.from('org_deuda_pagos').select('deuda_id,cuota_id,operacion_id,monto').eq('espacio_id', espacioId);
+export const guardarTarjetaOrg = (espacioId, { id = null, titulo, linea, diaCierre, diaVencimiento, tasaInteres = 0, nroTarjeta = null, saldoInicial = 0, moneda = 'PYG' }) =>
+  supabase.rpc('guardar_tarjeta_org', { p_espacio_id_esperado: espacioId, p_id: id, p_titulo: titulo, p_linea: linea, p_dia_cierre: diaCierre, p_dia_vencimiento: diaVencimiento, p_tasa_interes: tasaInteres, p_nro_tarjeta: nroTarjeta || null, p_saldo_inicial: saldoInicial, p_moneda: moneda });
+export const registrarCompraTarjetaOrg = (espacioId, { deudaId, concepto, monto, fecha = null }) =>
+  supabase.rpc('registrar_compra_tarjeta_org', { p_espacio_id_esperado: espacioId, p_deuda_id: deudaId, p_concepto: concepto, p_monto: monto, p_fecha: fecha });
+export const ajustarCompraTarjetaOrg = (espacioId, { compraId, motivo, nuevoMonto = null }) =>
+  supabase.rpc('ajustar_compra_tarjeta_org', { p_espacio_id_esperado: espacioId, p_compra_id: compraId, p_motivo: motivo, p_nuevo_monto: nuevoMonto });
+export const pagarCuotaDeudaOrg = (espacioId, { idempotencia, cuotaId, importe, cuentaId = null, medio = 'transferencia', comprobante = null, tasaBase = null }) =>
+  supabase.rpc('pagar_cuota_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_cuota_id: cuotaId, p_importe: importe, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase });
+export const cerrarCicloTarjetaOrg = (espacioId, deudaId) => supabase.rpc('cerrar_ciclo_tarjeta_org', { p_espacio_id_esperado: espacioId, p_deuda_id: deudaId });
+export const cerrarCiclosVencidosOrg = espacioId => supabase.rpc('cerrar_ciclos_vencidos_org', { p_espacio_id_esperado: espacioId });
+export const deshacerCierreTarjetaOrg = (espacioId, deudaId) => supabase.rpc('deshacer_cierre_tarjeta_org', { p_espacio_id_esperado: espacioId, p_deuda_id: deudaId });

@@ -19,7 +19,8 @@ export default function ModalAbono({
   monedaGlobal,
   onClose,
   onGuardado,
-  onEditarMedioPago, onContextoPago
+  onEditarMedioPago, onContextoPago,
+  alGuardar
 }) {
   const bloqueo = useRef(false);
   const [guardando, setGuardando] = useState(false);
@@ -33,6 +34,17 @@ export default function ModalAbono({
     } = pagoSeleccionado;
     const toastId = toast.loading("Procesando pago...");
     try {
+      if (alGuardar) {
+        let montoDeuda = montoAbono;
+        if (monedaAbono !== maestra.moneda) {
+          if (!tasaManual) throw new Error("Debes ingresar la cotización manual");
+          montoDeuda = montoAbono * parseFloat(tasaManual);
+        }
+        await alGuardar({ cuota, maestra, monto: montoDeuda });
+        toast.success("Pago registrado!", { id: toastId });
+        onGuardado();
+        return;
+      }
       const tasaBase=await obtenerCotizacion(monedaAbono,'PYG');
       if(monedaAbono!=='PYG'&&!(tasaBase>1))throw new Error('Confirmá una cotización válida.');
       let mMonedaDeuda = montoAbono;

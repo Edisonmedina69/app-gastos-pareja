@@ -220,8 +220,14 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
   const equipo = adaptarEquipo(raw.equipo);
   const cajas = adaptarCajas(raw.cajas, equipo.clavePorUsuario);
   const eventos = adaptarEventos(raw.eventos, raw.participantes, raw.gastosEventos, equipo.clavePorUsuario);
-  const movimientos = adaptarMovimientos(raw.movimientos, equipo.clavePorUsuario, Object.fromEntries(eventos.map(e => [e.nombre, true])))
-    .map(m => ({ ...m, cajaNombre: cajas.find(c => c.id === m.caja)?.nombre || '' }));
+  const pagosTarjeta = new Set((raw.pagosDeudas || []).filter(p => raw.deudas.some(d => d.id === p.deuda_id && d.tipo === 'tarjeta')).map(p => p.operacion_id));
+  const movimientos = [
+    ...adaptarMovimientos(raw.movimientos, equipo.clavePorUsuario, Object.fromEntries(eventos.map(e => [e.nombre, true])))
+      // Pagar la tarjeta salda una deuda: no es un egreso nuevo (el consumo ya figura en sus compras).
+      .map(m => ({ ...m, tipo: pagosTarjeta.has(m.id) ? 'Transferencia' : m.tipo, cajaNombre: cajas.find(c => c.id === m.caja)?.nombre || '' })),
+    ...movimientosDeCompras(raw.comprasTarjeta, raw.deudas, equipo.clavePorUsuario, raw.cuotasDeudas),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const tarjetas = adaptarTarjetas(raw.deudas, raw.cuotasDeudas, usuarioId);
   const clientes = adaptarCuentasPorCobrar(raw.cuentasPorCobrar, hoy);
   const actor = equipo.clavePorUsuario[usuarioId] || '';
   const reposiciones = adaptarReposiciones(raw.deudas, cajas, movimientos).map(r => ({
@@ -231,7 +237,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
     puedeRecibir: cajas.find(c => c.id === r.cajaId)?.responsable_id === usuarioId,
   }));
   const mes = hoy.slice(0, 7);
-  const deudasActivas = raw.deudas.filter(d => d.activa);
+  const deudasActivas = raw.deudas.filter(d => d.activa && d.tipo !== 'tarjeta');
   const pagadoMes = movimientos.filter(m => !m.anulado && m.tipo === 'Egreso' && m.fecha.startsWith(mes) && raw.deudas.some(d => d.debito_movimiento_id === m.id));
   const enSieteDias = new Date(`${hoy}T12:00:00`); enSieteDias.setDate(enSieteDias.getDate() + 7);
   const proximas = deudasActivas.filter(d => d.fecha_vencimiento <= fechaLocal(enSieteDias));
@@ -240,7 +246,14 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
   return {
     ...equipo, actor, cajas, movimientos, clientes, eventos, reposiciones, porReponer,
     reposicionPorCaja: Object.fromEntries(reposiciones.filter(r => r.estado !== 'Recibido').map(r => [r.cajaId, r.estado])),
-    vencimientos: proximosVencimientos(raw.deudas, cajas),
+    // En tarjetas vence el saldo del ciclo abierto (no la línea); sin saldo no hay vencimiento.
+    vencimientos: proximosVencimientos(raw.deudas.flatMap(d => {
+      if (d.tipo !== 'tarjeta') return [d];
+      const t = tarjetas.find(x => x.id === d.id);
+      const saldo = t ? t.linea_credito_total - t.linea_credito_disponible : 0;
+      return saldo > 0 ? [{ ...d, monto: saldo }] : [];
+    }), cajas),
+    tarjetas,
     reposicionDestacada: reposiciones.find(r => r.estado !== 'Recibido') ? { titulo: reposiciones.find(r => r.estado !== 'Recibido').titulo, detalle: `${reposiciones.find(r => r.estado !== 'Recibido').caja} · Débito realizado` } : null,
     kpisDeudas: {
       proximas: proximas.reduce((s, d) => s + numero(d.monto), 0), detalleProximas: `${proximas.length} ${proximas.length === 1 ? 'vence' : 'vencen'} en 7 días`,
@@ -253,4 +266,49 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
     detalleVencidas: vencidas === 1 ? '1 mensualidad vencida' : `${vencidas} mensualidades vencidas`,
     fotoEspacio: raw.fotoEspacio || '',
   };
+}
+
+const ESTADO_CICLO = { pendiente: 'pendiente', cerrada: 'pagado', pagada: 'pagado' };
+
+/**
+ * Tarjetas de organización en la forma que usa TarjetaDeuda (aprobada en el prototipo):
+ * cada ciclo es una cuota; el disponible se calcula con el saldo del ciclo abierto.
+ */
+export function adaptarTarjetas(deudas = [], cuotas = [], usuarioId = null) {
+  return deudas.filter(d => d.tipo === 'tarjeta' && d.activa).map(d => {
+    const ciclos = cuotas.filter(c => c.deuda_id === d.id).sort((a, b) => a.numero - b.numero);
+    const abierto = ciclos.filter(c => c.estado === 'pendiente').at(-1);
+    const saldo = abierto ? numero(abierto.saldo_inicial) + numero(abierto.compras) - numero(abierto.abonado) : 0;
+    return {
+      id: d.id, titulo: d.titulo, tipo: 'tarjeta_credito', estado: 'activa', alcance: 'familiar', moneda: d.moneda || 'PYG',
+      creador_id: d.creado_por || usuarioId, medio_pago: 'transferencia', permite_pago_parcial: true,
+      linea_credito_total: numero(d.linea_credito), linea_credito_disponible: numero(d.linea_credito) - saldo,
+      fecha_cierre_tarjeta: d.dia_cierre, tasa_interes: numero(d.tasa_interes), nro_tarjeta: d.nro_tarjeta || '',
+      cuotas_detalle: ciclos.map(c => {
+        const total = numero(c.saldo_inicial) + numero(c.compras);
+        return {
+          id: c.id, deuda_maestra_id: d.id, numero_cuota: c.numero, monto_cuota: total, monto_abonado: numero(c.abonado),
+          pago_minimo: Math.round(total * 0.1), cargos: 0, interes: numero(c.interes),
+          fecha_vencimiento: c.fecha_vencimiento, fecha_cierre: c.fecha_cierre, estado: ESTADO_CICLO[c.estado] || 'pendiente',
+        };
+      }),
+    };
+  });
+}
+
+/** Compras con tarjeta como movimientos de egreso (consumo real); no tocan saldo de caja. */
+export function movimientosDeCompras(compras = [], deudas = [], clavePorUsuario = {}, cuotas = []) {
+  return compras.filter(k => !k.anulada).map(k => {
+    const tarjeta = deudas.find(d => d.id === k.deuda_id);
+    const fecha = String(k.fecha).slice(0, 10);
+    const [anio, mes] = fecha.split('-').map(Number);
+    return {
+      id: `compra:${k.id}`, compraId: k.id, concepto: k.concepto, persona: clavePorUsuario[k.persona_id] || '', usuario_id: k.persona_id,
+      caja: `tarjeta:${k.deuda_id}`, cajaNombre: tarjeta?.titulo || 'Tarjeta', monto: numero(k.monto), importeCuenta: numero(k.monto),
+      moneda: 'PYG', tipo: 'Egreso', fecha, mes, anio, categoria: 'Tarjeta', evento: 'Gastos Diarios', medio: 'tarjeta_credito', comprobante: '',
+      cicloAbierto: cuotas.find(c => c.id === k.cuota_id)?.estado === 'pendiente',
+      anulado: false, ajustado: (k.auditoria || []).some(a => a.accion === 'Ajustado'),
+      auditoria: (k.auditoria || []).map(a => ({ ...a, actor: clavePorUsuario[a.actor] || a.actor })), normalizado: true,
+    };
+  });
 }

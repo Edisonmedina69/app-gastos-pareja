@@ -28,7 +28,9 @@ export default function ModalDeuda({
   onGuardado,
   cajas,
   onCrearCaja,
-  onGuardarContexto
+  onGuardarContexto,
+  alGuardar,
+  tiposPermitidos = ['fija', 'flexible', 'tarjeta_credito']
 }) {
   const [debitoAutomatico, setDebitoAutomatico] = useState(Boolean(deudaEditando?.debito_automatico));
   const [cajaDebito, setCajaDebito] = useState(deudaEditando?.caja_debito_id || obtenerCajaUsuario(cajas, usuarioActual));
@@ -38,7 +40,7 @@ export default function ModalDeuda({
   const [modoAvanzadoDeuda, setModoAvanzadoDeuda] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [titulo, setTitulo] = useState(ini.titulo);
-  const [tipoDeuda, setTipoDeuda] = useState(ini.tipoDeuda);
+  const [tipoDeuda, setTipoDeuda] = useState(tiposPermitidos.includes(ini.tipoDeuda) ? ini.tipoDeuda : tiposPermitidos[0]);
   const [alcanceDeuda, setAlcanceDeuda] = useState(ini.alcanceDeuda);
   const [nroTarjeta, setNroTarjeta] = useState(ini.nroTarjeta);
   const [tasaInteres, setTasaInteres] = useState(ini.tasaInteres);
@@ -107,22 +109,6 @@ export default function ModalDeuda({
     setGuardando(true);
     const toastId = toast.loading(deudaEditandoId ? "Actualizando compromiso..." : "Registrando compromiso financiero...");
     try {
-      if (deudaEditandoId && deudaEditando.cuotas_detalle?.some(c => Number(c.monto_abonado) > 0)) {
-        const res = await deudasService.actualizarDeuda(deudaEditandoId, {
-          titulo: titulo.trim(),
-          medio_pago: deudaMedioPago
-        });
-        if (res.error) throw res.error;
-        await onGuardarContexto?.(deudaEditandoId, {
-          debito_automatico: debitoAutomatico,
-          caja_debito_id: debitoAutomatico ? cajaDebito : null
-        });
-        toast.success('Datos actualizados · Pagos conservados', {
-          id: toastId
-        });
-        onGuardado();
-        return;
-      }
       const eid = datosHogar.espacio_id;
       const numCuotas = parseInt(cantidadCuotas) || 1;
       const yaPagadas = parseInt(cuotasPagadas) || 0;
@@ -141,6 +127,35 @@ export default function ModalDeuda({
           totalMonto = inputMonto;
           montoCuota = inputMonto / numCuotas;
         }
+      }
+      // Con alGuardar, la persistencia la decide quien abre el asistente (organización vía RPC).
+      if (alGuardar) {
+        await alGuardar({
+          id: deudaEditandoId || null, tipo: tipoDeuda, titulo: titulo.trim(), moneda: monedaDeuda,
+          linea: lineaTotal || 0, diaCierre: parseInt(fechaCierreTarjeta), diaVencimiento: parseInt(diaVencimiento),
+          tasaInteres: parseFloat(tasaInteres) || 0, nroTarjeta: nroTarjeta.trim(), montoTotal: totalMonto, montoCuota,
+          cantidadCuotas: numCuotas, cuotasPagadas: yaPagadas, fechaInicio: fechaInicioDeuda || null, medioPago: deudaMedioPago,
+          debitoAutomatico, cajaDebito: debitoAutomatico ? cajaDebito : null
+        });
+        toast.success(deudaEditandoId ? "¡Deuda actualizada con éxito! " : "¡Deuda registrada con éxito! ", { id: toastId });
+        onGuardado();
+        return;
+      }
+      if (deudaEditandoId && deudaEditando.cuotas_detalle?.some(c => Number(c.monto_abonado) > 0)) {
+        const res = await deudasService.actualizarDeuda(deudaEditandoId, {
+          titulo: titulo.trim(),
+          medio_pago: deudaMedioPago
+        });
+        if (res.error) throw res.error;
+        await onGuardarContexto?.(deudaEditandoId, {
+          debito_automatico: debitoAutomatico,
+          caja_debito_id: debitoAutomatico ? cajaDebito : null
+        });
+        toast.success('Datos actualizados · Pagos conservados', {
+          id: toastId
+        });
+        onGuardado();
+        return;
       }
       let maestraId = deudaEditandoId;
       if (deudaEditandoId) {
@@ -280,7 +295,7 @@ export default function ModalDeuda({
             <div className={styles.campo}>
               <label className={styles.etiqueta}>2. Tipo de Compromiso</label>
               <div className={styles.fila}>
-                {['fija', 'flexible', 'tarjeta_credito'].map(t => {
+                {tiposPermitidos.map(t => {
               let label = t;
               if (t === 'fija') label = 'Cuota Fija';else if (t === 'flexible') label = 'Flexible';else if (t === 'tarjeta_credito') label = 'Tarjeta Crédito';
               return <button key={t} type="button" onClick={() => setTipoDeuda(t)} className={styles.fila} data-active={tipoDeuda === t}>
