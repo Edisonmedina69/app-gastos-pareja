@@ -1,3 +1,7 @@
+import { Select } from '../../../shared/ui/Select';
+import { lazy, Suspense } from 'react';
+const MovimientosOrganizacion = lazy(() => import('../../organizacion/components/MovimientosOrganizacion'));
+import { avisarError } from "../../../shared/lib/avisos";
 // src/components/Historial.jsx
 import { useState } from "react";
 import { actualizarGasto, eliminarGasto } from "../../../services/gastos.service";
@@ -5,23 +9,23 @@ import { actualizarIngreso, eliminarIngreso } from "../../../services/ingresos.s
 import { toast } from "react-hot-toast";
 import * as XLSX from "xlsx";
 import { formatearNumero, formatearFecha } from "../../../shared/lib/formatters";
-import { 
-  History, 
-  Download, 
-  Filter, 
-  ArrowUpCircle, 
-  ArrowDownCircle, 
-  Trash2, 
-  Edit3, 
-  ChevronLeft, 
-  ChevronRight,
+import {
+  History,
+  Download,
+  Filter,
+  ArrowUpCircle,
+  ArrowDownCircle,
+  Trash2,
+  Edit3,
   Search,
   Calendar,
   User as UserIcon,
   X
-} from "lucide-react";
+} from '../../../shared/ui/Iconos';
 
-export default function Historial({
+import { Pagination } from "../../../shared/ui/Pagination";
+
+function HistorialHogar({
   gastos,
   ingresos,
   usuarios,
@@ -73,13 +77,14 @@ export default function Historial({
 
   // 3. APLICAR PAGINACIÓN
   const totalPaginas = Math.ceil(movimientosFiltrados.length / itemsPorPagina);
-  const indexInicio = (paginaActual - 1) * itemsPorPagina;
+  const paginaVisible = Math.min(paginaActual, Math.max(1, totalPaginas));
+  const indexInicio = (paginaVisible - 1) * itemsPorPagina;
   const movimientosPaginados = movimientosFiltrados.slice(indexInicio, indexInicio + itemsPorPagina);
 
   async function eliminarMovimiento(id, tipo) {
     if (window.confirm("¿Seguro que querés borrar este registro?")) {
       const { error } = await (tipo === "gasto" ? eliminarGasto(id) : eliminarIngreso(id));
-      if (error) toast.error("Error al eliminar: " + error.message);
+      if (error) avisarError(error);
       else {
         toast.success("Registro eliminado");
         obtenerDatos();
@@ -95,7 +100,7 @@ export default function Historial({
       const { error } = await (movimiento.tipo === "gasto"
         ? actualizarGasto(movimiento.id, cambios)
         : actualizarIngreso(movimiento.id, cambios));
-      if (error) toast.error("Error al editar: " + error.message);
+      if (error) avisarError(error);
       else {
         toast.success("Monto actualizado");
         obtenerDatos();
@@ -123,7 +128,7 @@ export default function Historial({
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold text-white flex items-center gap-2">
-          <History className="w-5 h-5 text-indigo-400" /> Libro Mayor
+          <History className="w-5 h-5 text-indigo-400" /> Movimientos
         </h2>
         <button
           onClick={exportarExcel}
@@ -139,7 +144,7 @@ export default function Historial({
           <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-1">
             <UserIcon size={10} /> Usuario
           </label>
-          <select
+          <Select
             value={filtroUsuario}
             onChange={(e) => { setFiltroUsuario(e.target.value); setPaginaActual(1); }}
             className="w-full bg-slate-900/50 border border-white/10 rounded-xl px-3 py-2 text-white text-base outline-none focus:border-indigo-500/50"
@@ -148,7 +153,7 @@ export default function Historial({
             {usuarios.map((u) => (
               <option key={u.id} value={u.id}>{u.nombre}</option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="space-y-1">
           <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-1">
@@ -281,30 +286,11 @@ export default function Historial({
         </table>
       </div>
 
-      {/* PAGINACIÓN */}
-      {totalPaginas > 1 && (
-        <div className="flex items-center justify-between glass-card py-3 px-6">
-          <button
-            disabled={paginaActual === 1}
-            onClick={() => setPaginaActual(p => p - 1)}
-            className="p-2 text-slate-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronLeft size={20} />
-          </button>
-
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">
-            Página <span className="text-white">{paginaActual}</span> de <span className="text-white">{totalPaginas}</span>
-          </div>
-
-          <button
-            disabled={paginaActual === totalPaginas}
-            onClick={() => setPaginaActual(p => p + 1)}
-            className="p-2 text-slate-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronRight size={20} />
-          </button>
-        </div>
-      )}
+      <Pagination pagina={paginaVisible} total={movimientosFiltrados.length} porPagina={itemsPorPagina} onChange={setPaginaActual} />
     </div>
   );
+}
+
+export default function Historial(props) {
+  return props.organizacion ? <Suspense fallback={<p role="status">Cargando…</p>}><MovimientosOrganizacion {...props.organizacion} /></Suspense> : <HistorialHogar {...props} />;
 }

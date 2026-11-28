@@ -2,11 +2,11 @@ import { useState, useRef, useEffect } from "react";
 import { consultarAsistente } from "../../../services/ia.service";
 import { toast } from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
-import { Bot, Send, Sparkles, Zap, AlertTriangle, HeartPulse } from "lucide-react";
+import { Bot, Send, Sparkles, Zap, AlertTriangle, HeartPulse } from '../../../shared/ui/Iconos';
 
 export default function AsistenteGemini({ usuarioActual, gastos, ingresos, monedaGlobal, saludFinanciera }) {
   const [mensajes, setMensajes] = useState([
-    { role: "asistente", text: `¡Haku la polenta, ${usuarioActual?.nombre || "kapé"}! 🔥 Soy tu asistente. ¿Cómo viene la mano hoy?` }
+    { role: "asistente", text: `¡Haku la polenta, ${usuarioActual?.nombre || "kapé"}!  Soy tu asistente. ¿Cómo viene la mano hoy?` }
   ]);
   const [input, setInput] = useState("");
   const [cargando, setCargando] = useState(false);

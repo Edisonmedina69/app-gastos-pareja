@@ -19,3 +19,8 @@ Ver [auditoría, pruebas y plan de aplicación de etapa 1](../../docs/ETAPA1_MEM
 ## Item 54: tesorería y comprobantes
 
 #36 está fusionado. Desde una base que termina en M6, no aplicar tesorería sin el complemento: usar la [entrega atómica](../../docs/APLICACION_ITEM54_TESORERIA.md), que evita exponer firmas antiguas sin comprobante. Conserva las migraciones fuente intactas y documenta sus hashes y correspondencia con la versión real registrada.
+
+## Issues #41–#45: organización unificada
+
+`20261130120000_organizacion_unificada.sql` agrega perfiles con apodo/foto, foto de organización, cajas con Caja Principal única y responsable, detalle de operaciones de caja (gasto rápido, cobros, ajustes con motivo), `cuentas_por_cobrar`, `org_deudas` con débito automático y reposición en 3 pasos, y eventos (`org_eventos`, `org_evento_participantes`, `org_evento_gastos`). Las deudas de organización usan `org_deudas` porque `deudas_maestras` es exclusiva de hogar. El libro sigue inmutable: ajustar = revertir + reemplazar. Rollback en `../rollback/`; `python3 supabase/tests/run_organizacion_unificada.py` lo prueba en Postgres local efímero sin red. No está aplicada en producción.
+

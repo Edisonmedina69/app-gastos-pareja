@@ -1,6 +1,7 @@
+import { formatearErrorAmigable } from "../../../shared/lib/erroresAmigables";
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Building2, Home, ArrowRight, LogOut } from 'lucide-react';
+import { Building2, Home, ArrowRight, LogOut } from '../../../shared/ui/Iconos';
 import { Button, Field, Input } from '../../../shared/ui';
 import { crearOrganizacion, aceptarInvitacion } from '../../../services/espacios.service';
 import { crearEspacioPropio, unirseAEspacio } from '../../../services/hogar.service';
@@ -37,7 +38,7 @@ export default function Espacios({ espacios, seleccionar, errorCarga, refrescar 
       }
       await seleccionar(id);
       navigate('/');
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(formatearErrorAmigable(e)); }
     finally { setOcupado(false); }
   }
 

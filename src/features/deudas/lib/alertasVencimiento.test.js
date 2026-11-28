@@ -21,7 +21,7 @@ test("construirAlertasVencimiento avisa cuotas que vencen en 0 a 2 días", () =>
   assert.deepStrictEqual(alertas[0], {
     espacio_id: "esp1",
     usuario_id: "u1",
-    titulo: "⚠️ Vencimiento",
+    titulo: " Vencimiento",
     mensaje: 'Cuota 1 de "Préstamo" vence en 1 días.',
     tipo: "alerta",
   });

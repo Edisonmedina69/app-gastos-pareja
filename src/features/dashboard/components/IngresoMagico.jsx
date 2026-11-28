@@ -1,13 +1,31 @@
-import { useState } from "react";
+import { avisarError } from "../../../shared/lib/avisos";
+import { useEffect, useRef, useState } from "react";
 import { interpretarGastoMagico } from "../../../services/ia.service";
 import { toast } from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, X, Camera, Loader2, Wand2 } from "lucide-react";
+import { Camera, Loader2, Wand2, Mic } from '../../../shared/ui/Iconos';
+import { Modal } from '../../../shared/ui/Modal';
 
-export default function IngresoMagico({ isOpen, onClose, onConfirm, monedaGlobal }) {
+export default function IngresoMagico({ isOpen, onClose, onConfirm, monedaGlobal, interpretar = interpretarGastoMagico }) {
+  const dictado = useRef(null);
+  const [dictando, setDictando] = useState(false);
+  useEffect(() => () => dictado.current?.abort(), []);
   const [input, setInput] = useState("");
   const [cargando, setCargando] = useState(false);
   const [resultado, setResultado] = useState(null);
+
+  function dictar() {
+    const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Reconocimiento) { toast('Podés escribir el gasto o subir una foto.'); return; }
+    if (dictando) { dictado.current?.stop(); return; }
+    const voz = new Reconocimiento();
+    dictado.current = voz;
+    voz.lang = 'es-PY';
+    voz.onresult = e => setInput(e.results[0][0].transcript);
+    voz.onend = () => setDictando(false);
+    voz.onerror = () => { setDictando(false); toast('No pudimos escucharte. Probá escribiendo el gasto.'); };
+    try { voz.start(); setDictando(true); } catch { toast('Probá escribiendo el gasto o subiendo una foto.'); }
+  }
 
   async function procesarEntrada() {
     if (!input.trim() || cargando) return;
@@ -17,7 +35,7 @@ export default function IngresoMagico({ isOpen, onClose, onConfirm, monedaGlobal
 
     try {
       // Llamamos al backend seguro
-      const { data, error } = await interpretarGastoMagico({ input, monedaGlobal });
+      const { data, error } = await interpretar({ input, monedaGlobal });
 
       if (error) {
         let msg = error.message;
@@ -31,9 +49,9 @@ export default function IngresoMagico({ isOpen, onClose, onConfirm, monedaGlobal
       }
 
       setResultado(data);
-      toast.success("¡Gasto interpretado con éxito! ✨", { id: toastId });
+      toast.success("¡Gasto interpretado con éxito! ", { id: toastId });
     } catch (err) {
-      toast.error(err.message || "Error al interpretar el gasto.", { id: toastId });
+      avisarError(err || "Error al interpretar el gasto.", { id: toastId });
     } finally {
       setCargando(false);
     }
@@ -56,7 +74,7 @@ export default function IngresoMagico({ isOpen, onClose, onConfirm, monedaGlobal
       const base64Data = await base64Promise;
 
       // Llamamos al backend seguro enviando la imagen
-      const { data, error } = await interpretarGastoMagico({
+      const { data, error } = await interpretar({
         foto: base64Data,
         mimeType: file.type,
         monedaGlobal
@@ -77,7 +95,7 @@ export default function IngresoMagico({ isOpen, onClose, onConfirm, monedaGlobal
       toast.success("¡Ticket procesado! Revisa los datos.", { id: toastId });
     } catch (err) {
       console.error("Error procesando foto:", err);
-      toast.error(err.message || "No pude leer el ticket. Intentá de nuevo.", { id: toastId });
+      avisarError(err || "No pude leer el ticket. Intentá de nuevo.", { id: toastId });
     } finally {
       setCargando(false);
     }
@@ -86,95 +104,73 @@ export default function IngresoMagico({ isOpen, onClose, onConfirm, monedaGlobal
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="w-full max-w-lg glass-panel p-6 rounded-3xl relative overflow-hidden"
-          >
-            {/* Fondo decorativo IA */}
-            <div className="absolute -top-24 -right-24 w-48 h-48 bg-indigo-600/20 rounded-full blur-3xl animate-pulse" />
-            
-            <button onClick={onClose} className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors">
-              <X size={24} />
-            </button>
-
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
-                <Sparkles className="text-white w-6 h-6 animate-pulse" />
-              </div>
-              <div>
-                <h2 className="text-xl font-black text-white leading-none">Ingreso Mágico</h2>
-                <p className="text-xs text-indigo-400 uppercase tracking-widest font-black mt-1">Carga Inteligente con IA</p>
-              </div>
-            </div>
-
+        <Modal titulo="Gasto IA" ariaLabel="Gasto IA" onClose={onClose} ancho="lg" etiquetaCerrar="Cerrar Gasto IA">
+          <p className="text-sm text-muted-foreground mb-5">Dictá, escribí o subí una foto del ticket.</p>
             {!resultado ? (
               <div className="space-y-6">
                 <div className="relative">
-                  <textarea
+                  <textarea aria-label="Describí el gasto"
                     placeholder='Ej: "Cena en Pizza Hut 180mil" o "Carga de nafta 250k"...'
-                    className="w-full h-32 bg-slate-900/50 border border-white/10 rounded-2xl p-4 text-white outline-none focus:border-indigo-500/50 transition-all placeholder:text-slate-400 italic text-base"
+                    className="w-full h-32 bg-card/50 border border-border rounded-2xl p-4 text-foreground outline-none focus:border-primary/50 transition-all placeholder:text-muted-foreground italic text-base"
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                   />
                   <div className="absolute bottom-3 right-3 flex gap-2">
-                    <label className="p-3 bg-white/5 hover:bg-white/10 text-slate-400 rounded-xl cursor-pointer transition-colors border border-white/5">
+                    <button type="button" aria-label="Dictar gasto" aria-pressed={dictando} onClick={dictar} className="p-3 bg-muted/50 text-muted-foreground rounded-xl border border-border"><Mic size={20} /></button>
+                    <label className="p-3 bg-muted/50 hover:bg-muted text-muted-foreground rounded-xl cursor-pointer transition-colors border border-border">
                       <Camera size={20} />
                       <input type="file" accept="image/*" capture="environment" className="hidden" onChange={manejarFoto} />
                     </label>
-                    <button 
-                      onClick={procesarEntrada}
+                    <button
+                      aria-label="Interpretar gasto" onClick={procesarEntrada}
                       disabled={cargando || !input.trim()}
-                      className="p-3 bg-indigo-600 text-white rounded-xl shadow-lg shadow-indigo-600/20 disabled:opacity-30 transition-all active:scale-95"
+                      className="p-3 bg-primary text-foreground rounded-xl shadow-lg shadow-primary/20 disabled:opacity-30 transition-all active:scale-95"
                     >
                       {cargando ? <Loader2 className="animate-spin" /> : <Wand2 size={20} />}
                     </button>
                   </div>
                 </div>
-                <p className="text-center text-xs text-slate-400 font-bold uppercase tracking-tighter">
+                <p className="text-center text-xs text-muted-foreground font-bold uppercase tracking-tighter">
                   Podés escribir o subir una foto del ticket
                 </p>
               </div>
             ) : (
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
-                <div className="p-6 bg-indigo-600/10 border border-indigo-500/20 rounded-2xl space-y-4">
+                <div className="p-6 bg-primary/10 border border-primary/20 rounded-2xl space-y-4">
                   <div className="flex justify-between items-start">
-                    <span className="text-xs font-black text-indigo-400 uppercase tracking-widest">Resumen Interpretado</span>
-                    <button onClick={() => setResultado(null)} className="text-xs font-bold text-slate-400 hover:text-white underline">Corregir</button>
+                    <span className="text-xs font-black text-accent-foreground uppercase tracking-widest">Resumen Interpretado</span>
+                    <button onClick={() => setResultado(null)} className="text-xs font-bold text-muted-foreground hover:text-foreground underline">Corregir</button>
                   </div>
-                  
+
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs text-slate-400 font-bold uppercase">Concepto</label>
-                      <div className="text-lg font-bold text-white truncate">{resultado.concepto}</div>
+                      <label className="text-xs text-muted-foreground font-bold uppercase">Concepto</label>
+                      <div className="text-lg font-bold text-foreground truncate">{resultado.concepto}</div>
                     </div>
                     <div className="text-right">
-                      <label className="text-xs text-slate-400 font-bold uppercase">Monto</label>
-                      <div className="text-2xl font-black text-indigo-400">{resultado.monto.toLocaleString()} <span className="text-xs">{resultado.moneda}</span></div>
+                      <label className="text-xs text-muted-foreground font-bold uppercase">Monto</label>
+                      <div className="text-2xl font-black text-accent-foreground">{resultado.monto.toLocaleString()} <span className="text-xs">{resultado.moneda}</span></div>
                     </div>
                     <div>
-                      <label className="text-xs text-slate-400 font-bold uppercase">Categoría</label>
-                      <div className="text-sm font-bold text-white px-3 py-1 bg-white/5 rounded-lg w-fit">{resultado.categoria}</div>
+                      <label className="text-xs text-muted-foreground font-bold uppercase">Categoría</label>
+                      <div className="text-sm font-bold text-foreground px-3 py-1 bg-muted/50 rounded-lg w-fit">{resultado.categoria}</div>
                     </div>
                   </div>
                 </div>
 
-                <button 
+                <button
                   onClick={() => {
                     onConfirm(resultado);
                     setResultado(null);
                     onClose();
                   }}
-                  className="w-full py-4 bg-emerald-700 hover:bg-emerald-700 text-white font-black rounded-2xl shadow-xl shadow-emerald-500/20 transition-all flex items-center justify-center gap-2"
+                  className="w-full py-4 bg-success hover:bg-success text-foreground font-black rounded-2xl shadow-xl shadow-success/20 transition-all flex items-center justify-center gap-2"
                 >
                   CONFIRMAR Y GUARDAR <Check size={20} />
                 </button>
               </motion.div>
             )}
-          </motion.div>
-        </div>
+        </Modal>
       )}
     </AnimatePresence>
   );

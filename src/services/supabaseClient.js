@@ -15,11 +15,23 @@ const cliente = createClient(supabaseUrl, supabaseKey, {
 });
 let espacioEsperado = null;
 let generacion = 0;
+let generacionSesion = 0;
+const oyentesContexto = new Set();
+const avisarContexto = () => oyentesContexto.forEach(fn => fn());
+/** Clave opaca sin JWT ni credenciales; cambia al cerrar/reabrir sesión o cambiar espacio. */
+export const obtenerClaveContextoCliente = () => `${generacionSesion}:${generacion}:${espacioEsperado || ''}`;
+export function escucharContextoCliente(fn) { oyentesContexto.add(fn); return () => oyentesContexto.delete(fn); }
+cliente.auth.onAuthStateChange(() => {
+  generacionSesion += 1;
+  // El callback de Auth no consulta APIs dentro del lock de sesión.
+  queueMicrotask(avisarContexto);
+});
 
 /** Solo memoria: el servidor siempre vuelve a validar sesión y membresía. */
 export function establecerContextoEspacio(id) {
   espacioEsperado = id;
   generacion += 1;
+  avisarContexto();
 }
 export const capturarContextoEspacio = () => {
   const actual = generacion;

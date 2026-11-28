@@ -1,4 +1,4 @@
-import { Shield, LogOut } from "lucide-react";
+import { Shield, LogOut } from '../../../shared/ui/Iconos';
 import { cerrarSesion } from "../../../services/auth.service";
 import { Button } from "../../../shared/ui";
 

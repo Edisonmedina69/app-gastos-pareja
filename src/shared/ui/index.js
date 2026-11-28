@@ -3,3 +3,8 @@ export { Field, Input, Label, Select } from "./Field";
 export { Card, Badge, Skeleton } from "./Card";
 export { Modal } from "./Modal";
 export { SegmentedControl } from "./SegmentedControl";
+export { Pagination } from "./Pagination";
+export { Superficie, Estado } from './Superficie';
+export { SelectorCatalogo } from './SelectorCatalogo';
+export { NombreCatalogo } from './NombreCatalogo';
+export { Button as Boton } from './Button';

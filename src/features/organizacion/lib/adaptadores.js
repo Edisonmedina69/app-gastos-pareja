@@ -1,0 +1,252 @@
+/**
+ * Adaptadores puros entre las filas de Supabase y la forma exacta que consumen
+ * los componentes aprobados del prototipo (claves por nombre visible, estados en texto).
+ */
+export const ROLES_EQUIPO = ['Admin', 'Cargar y ver', 'Solo ver'];
+const PLANTILLA_A_ROL = { admin: 'Admin', miembro: 'Cargar y ver', contador: 'Cargar y ver', lectura: 'Solo ver' };
+const ROL_A_PLANTILLA = { Admin: 'admin', 'Cargar y ver': 'miembro', 'Solo ver': 'lectura' };
+export const rolDePlantilla = plantilla => PLANTILLA_A_ROL[plantilla] || 'Solo ver';
+export function plantillaDeRol(rol) {
+  const plantilla = ROL_A_PLANTILLA[rol];
+  if (!plantilla) throw new Error('Permiso inválido.');
+  return plantilla;
+}
+/** Rol del prototipo para los permisos de interfaz (datosHogar.rol). */
+export const rolInterfaz = rol => rol === 'Admin' ? 'admin_hogar' : rol === 'Solo ver' ? 'lectura' : 'miembro';
+
+/**
+ * Equipo: cada integrante recibe una clave visible única (nombre, o nombre + apodo/sufijo si se repite).
+ * Devuelve perfiles/roles indexados por esa clave y los mapas para volver a los IDs reales.
+ */
+export function adaptarEquipo(filas = []) {
+  const activos = filas.filter(f => f.activo !== false);
+  const usadas = new Map();
+  const clavePorUsuario = {}, miembroPorClave = {}, usuarioPorClave = {}, perfiles = {}, roles = {};
+  for (const f of activos) {
+    const base = (f.nombre || 'Integrante').trim();
+    let clave = base;
+    if (usadas.has(clave)) {
+      clave = f.apodo ? `${base} ${f.apodo}` : base;
+      let n = 2;
+      while (usadas.has(clave)) clave = `${base} (${n++})`;
+    }
+    usadas.set(clave, true);
+    clavePorUsuario[f.usuario_id] = clave;
+    miembroPorClave[clave] = f.id;
+    usuarioPorClave[clave] = f.usuario_id;
+    perfiles[clave] = { nombre: base, apodo: f.apodo || '', foto: f.foto_url || '' };
+    roles[clave] = rolDePlantilla(f.rol_plantilla);
+  }
+  return { perfiles, roles, clavePorUsuario, miembroPorClave, usuarioPorClave };
+}
+
+const numero = v => Number(v) || 0;
+
+/** Cajas desde org_saldos_cuentas: saldo en la unidad de la caja y responsable por clave visible. */
+export function adaptarCajas(filas = [], clavePorUsuario = {}) {
+  return filas.filter(f => f.activa !== false && f.tipo !== 'socio').map(f => ({
+    id: f.id,
+    nombre: f.nombre,
+    responsable: clavePorUsuario[f.responsable_usuario_id] || f.responsable_nombre || '',
+    responsable_id: f.responsable_usuario_id || null,
+    responsable_miembro_id: f.responsable_id || null,
+    principal: Boolean(f.es_principal),
+    es_principal: Boolean(f.es_principal),
+    moneda: f.moneda || 'PYG',
+    tasa_base: f.moneda === 'PYG' ? 1 : numero(f.tasa_base) || 1,
+    saldo: numero(f.saldo),
+  }));
+}
+
+function tipoMovimiento(f) {
+  if (f.tipo === 'cobro') return 'Ingreso';
+  if (f.tipo === 'transferencia') return /^Reposición/.test(f.concepto || '') ? 'Reposición' : 'Transferencia';
+  return /^Reposición/.test(f.concepto || '') ? 'Reposición' : 'Egreso';
+}
+
+/**
+ * Movimientos desde org_movimientos_caja. Las reversiones no se listan: alimentan la auditoría.
+ * Un original reemplazado por un ajuste se oculta y su reemplazo hereda el historial.
+ */
+export function adaptarMovimientos(filas = [], clavePorUsuario = {}, eventosPorNombre = {}) {
+  const reversiones = new Map(filas.filter(f => f.tipo === 'reversion').map(f => [f.reversa_de, f]));
+  const reemplazados = new Set(filas.filter(f => f.reemplaza_a).map(f => f.reemplaza_a));
+  const porId = new Map(filas.map(f => [f.id, f]));
+  const actor = f => clavePorUsuario[f.registrado_por] || f.persona_nombre || '';
+  function historial(f) {
+    const previo = f.reemplaza_a && porId.get(f.reemplaza_a) ? historial(porId.get(f.reemplaza_a)) : [];
+    const propio = [];
+    if (f.reemplaza_a) {
+      const original = porId.get(f.reemplaza_a);
+      propio.push({ accion: 'Ajustado', actor: actor(f), motivo: f.motivo || '', fecha: f.created_at, montoAnterior: original ? Math.abs(numero(original.importe_base_firmado)) : undefined, montoNuevo: Math.abs(numero(f.importe_base_firmado)) });
+    }
+    const reversion = reversiones.get(f.id);
+    if (reversion && !reemplazados.has(f.id)) propio.push({ accion: 'Anulado', actor: actor(reversion), motivo: reversion.motivo || '', fecha: reversion.created_at });
+    return [...previo, ...propio];
+  }
+  return filas.filter(f => f.tipo !== 'reversion' && !reemplazados.has(f.id)).map(f => {
+    const fecha = String(f.fecha_efectiva || f.created_at || '').slice(0, 10);
+    const [anio, mes] = fecha.split('-').map(Number);
+    const auditoria = historial(f);
+    return {
+      id: f.id,
+      operacionId: f.id,
+      concepto: f.concepto || (f.tipo === 'transferencia' ? 'Transferencia entre cajas' : 'Movimiento'),
+      persona: clavePorUsuario[f.persona_id || f.registrado_por] || f.persona_nombre || '',
+      usuario_id: f.persona_id || f.registrado_por,
+      caja: f.cuenta_id,
+      monto: Math.abs(numero(f.importe_base_firmado)),
+      importeCuenta: Math.abs(numero(f.importe_firmado)),
+      cuentaDestinoId: f.cuenta_destino_id || undefined,
+      importeDestino: f.cuenta_destino_id ? Math.abs(numero(f.importe_destino)) : undefined,
+      moneda: 'PYG',
+      tipo: tipoMovimiento(f),
+      fecha,
+      mes, anio,
+      categoria: f.tipo === 'cobro' ? 'Ingresos' : 'Diarios',
+      evento: f.tipo === 'transferencia' && f.motivo && eventosPorNombre[f.motivo] ? f.motivo : 'Gastos Diarios',
+      medio: f.medio_codigo || 'transferencia',
+      comprobante: f.comprobante_nro || '',
+      pedirReposicion: Boolean(f.pedir_reposicion),
+      anulado: Boolean(f.anulado),
+      ajustado: Boolean(f.reemplaza_a),
+      auditoria,
+      normalizado: true,
+    };
+  });
+}
+
+const iniciales = nombre => String(nombre || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+
+/** Cuentas por cobrar con el estado visible del prototipo (Pendiente | Vencido | Cobrado). */
+export function adaptarCuentasPorCobrar(filas = [], hoy = new Date().toISOString().slice(0, 10)) {
+  return filas.map(f => ({
+    id: f.id,
+    nombre: f.cliente_nombre,
+    concepto: f.concepto,
+    monto: numero(f.monto),
+    moneda: f.moneda || 'PYG',
+    vencimiento: f.fecha_vencimiento,
+    frecuencia: f.frecuencia,
+    estado: f.estado === 'cobrado' ? 'Cobrado' : f.fecha_vencimiento < hoy ? 'Vencido' : 'Pendiente',
+    movimientoId: f.movimiento_id || null,
+    iniciales: iniciales(f.cliente_nombre),
+  }));
+}
+
+/** Cuentas mensuales pendientes como "Ingresos mensuales" (forma de PanelIngresosFijos). */
+export function ingresosMensualesDesdeCuentas(clientes = []) {
+  return clientes.filter(c => c.frecuencia === 'mensual' && c.estado !== 'Cobrado').map(c => ({
+    id: c.id, descripcion: `${c.nombre} · ${c.concepto}`, monto: c.monto, moneda: c.moneda || 'PYG',
+    dia_recurrencia: Number(String(c.vencimiento).slice(8, 10)) || 1, solo_dias_habiles: false, ajuste_dia_habil: 'anterior',
+    categoria: 'Clientes', usuario_id: null,
+  }));
+}
+
+const ESTADOS_GASTO = { pendiente_ok: 'Pendiente de OK', transferido: 'Transferido', anulado: 'Anulado' };
+
+/** Eventos con involucrados y gastos en la forma de EventosOrganizacion. */
+export function adaptarEventos(eventos = [], participantes = [], gastos = [], clavePorUsuario = {}) {
+  const clave = id => clavePorUsuario[id] || 'Ex integrante';
+  return eventos.map(e => ({
+    id: e.id,
+    nombre: e.nombre,
+    tipo: e.tipo_codigo,
+    fecha: e.fecha,
+    involucrados: participantes.filter(p => p.evento_id === e.id).map(p => clave(p.usuario_id)),
+    gastos: gastos.filter(g => g.evento_id === e.id).map(g => ({
+      id: g.id,
+      concepto: g.concepto,
+      persona: clave(g.pagador_id),
+      monto: numero(g.monto),
+      moneda: g.moneda || 'PYG',
+      tasa: numero(g.tasa) || 1,
+      caja: g.caja_id,
+      medio: g.medio_codigo,
+      comprobante: g.comprobante_nro || '',
+      url: g.comprobante_url || undefined,
+      estado: g.estado === 'aprobado' ? `OK por ${clave(g.aprobado_por)}` : ESTADOS_GASTO[g.estado] || 'Pendiente de OK',
+      movimientoId: g.movimiento_id || undefined,
+      auditoria: (g.auditoria || []).map(a => ({ ...a, actor: clave(a.actor) })),
+    })),
+  }));
+}
+
+/** Reposiciones por débito automático: una tarjeta por deuda con caja distinta de la principal. */
+export function adaptarReposiciones(deudas = [], cajas = [], movimientos = []) {
+  const principal = cajas.find(c => c.principal)?.id;
+  const porId = new Map(movimientos.map(m => [m.id, m]));
+  return deudas.filter(d => d.debito_automatico && d.debito_movimiento_id && d.caja_debito_id !== principal).map(d => {
+    const caja = cajas.find(c => c.id === d.caja_debito_id);
+    const debito = porId.get(d.debito_movimiento_id);
+    return {
+      id: d.id,
+      titulo: d.titulo,
+      monto: debito?.monto ?? numero(d.monto),
+      cajaId: d.caja_debito_id,
+      caja: caja?.nombre || 'Caja',
+      titular: caja?.responsable || '',
+      fecha: debito?.fecha || d.fecha_vencimiento,
+      comprobante: debito?.comprobante || '',
+      estado: d.estado_reposicion,
+    };
+  });
+}
+
+/** Total pendiente de reponer (débitos automáticos aún no recibidos). */
+export const totalPorReponer = reposiciones => reposiciones.filter(r => r.estado !== 'Recibido').reduce((s, r) => s + r.monto, 0);
+
+/** Próximos vencimientos (deudas activas) en la forma [dia, MES, nombre, detalle, monto]. */
+export function proximosVencimientos(deudas = [], cajas = [], limite = 2) {
+  return deudas.filter(d => d.activa).slice().sort((a, b) => a.fecha_vencimiento.localeCompare(b.fecha_vencimiento)).slice(0, limite).map(d => {
+    const fecha = new Date(`${d.fecha_vencimiento}T12:00:00`);
+    const mes = fecha.toLocaleDateString('es-PY', { month: 'short' }).replace('.', '').toUpperCase();
+    const caja = cajas.find(c => c.id === d.caja_debito_id)?.nombre;
+    return [String(fecha.getDate()).padStart(2, '0'), mes, d.titulo, d.debito_automatico ? `Débito automático · ${caja || 'Caja'}` : 'Pago manual', numero(d.monto)];
+  });
+}
+
+const fechaCorta = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
+
+/**
+ * Vista completa de la organización a partir de las lecturas crudas de Supabase.
+ * `usuarioId` es el usuario logueado (define actor y permisos de interfaz).
+ */
+export function construirVistaOrganizacion(raw, usuarioId, hoy = new Date().toISOString().slice(0, 10)) {
+  const equipo = adaptarEquipo(raw.equipo);
+  const cajas = adaptarCajas(raw.cajas, equipo.clavePorUsuario);
+  const eventos = adaptarEventos(raw.eventos, raw.participantes, raw.gastosEventos, equipo.clavePorUsuario);
+  const movimientos = adaptarMovimientos(raw.movimientos, equipo.clavePorUsuario, Object.fromEntries(eventos.map(e => [e.nombre, true])))
+    .map(m => ({ ...m, cajaNombre: cajas.find(c => c.id === m.caja)?.nombre || '' }));
+  const clientes = adaptarCuentasPorCobrar(raw.cuentasPorCobrar, hoy);
+  const actor = equipo.clavePorUsuario[usuarioId] || '';
+  const reposiciones = adaptarReposiciones(raw.deudas, cajas, movimientos).map(r => ({
+    ...r,
+    fechaTexto: fechaCorta(r.fecha),
+    detalle: 'Débito automático',
+    puedeRecibir: cajas.find(c => c.id === r.cajaId)?.responsable_id === usuarioId,
+  }));
+  const mes = hoy.slice(0, 7);
+  const deudasActivas = raw.deudas.filter(d => d.activa);
+  const pagadoMes = movimientos.filter(m => !m.anulado && m.tipo === 'Egreso' && m.fecha.startsWith(mes) && raw.deudas.some(d => d.debito_movimiento_id === m.id));
+  const enSieteDias = new Date(`${hoy}T12:00:00`); enSieteDias.setDate(enSieteDias.getDate() + 7);
+  const proximas = deudasActivas.filter(d => d.fecha_vencimiento <= enSieteDias.toISOString().slice(0, 10));
+  const porReponer = totalPorReponer(reposiciones);
+  const vencidas = clientes.filter(c => c.estado === 'Vencido').length;
+  return {
+    ...equipo, actor, cajas, movimientos, clientes, eventos, reposiciones, porReponer,
+    reposicionPorCaja: Object.fromEntries(reposiciones.filter(r => r.estado !== 'Recibido').map(r => [r.cajaId, r.estado])),
+    vencimientos: proximosVencimientos(raw.deudas, cajas),
+    reposicionDestacada: reposiciones.find(r => r.estado !== 'Recibido') ? { titulo: reposiciones.find(r => r.estado !== 'Recibido').titulo, detalle: `${reposiciones.find(r => r.estado !== 'Recibido').caja} · Débito realizado` } : null,
+    kpisDeudas: {
+      proximas: proximas.reduce((s, d) => s + numero(d.monto), 0), detalleProximas: `${proximas.length} ${proximas.length === 1 ? 'vence' : 'vencen'} en 7 días`,
+      porReponer, detallePorReponer: reposiciones.filter(r => r.estado !== 'Recibido').map(r => r.caja).join(' · ') || 'Sin reposiciones',
+      pagado: pagadoMes.reduce((s, m) => s + m.monto, 0), detallePagado: `${pagadoMes.length} ${pagadoMes.length === 1 ? 'compromiso' : 'compromisos'} al día`,
+    },
+    fijos: deudasActivas.map(d => ({ id: d.id, concepto: d.titulo, categoria: d.debito_automatico ? 'Débito automático' : 'Fijo', dia_recurrencia: Number(d.fecha_vencimiento.slice(8, 10)), para_quien: cajas.find(c => c.id === d.caja_debito_id)?.nombre || 'Equipo', medio_pago: 'transferencia', monto: numero(d.monto), moneda: d.moneda || 'PYG', debito_automatico: d.debito_automatico, pagadoEsteMes: Boolean(d.debito_movimiento_id) && d.fecha_vencimiento.slice(0, 7) > mes })),
+    archivadas: raw.deudas.filter(d => !d.activa).map(d => ({ id: d.id, titulo: d.titulo, monto: numero(d.monto), detalle: `Finalizado · ${fechaCorta(d.fecha_vencimiento)}` })),
+    programados: ingresosMensualesDesdeCuentas(clientes),
+    detalleVencidas: vencidas === 1 ? '1 mensualidad vencida' : `${vencidas} mensualidades vencidas`,
+    fotoEspacio: raw.fotoEspacio || '',
+  };
+}

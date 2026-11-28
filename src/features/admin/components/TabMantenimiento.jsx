@@ -1,4 +1,5 @@
-import { Loader2, Trash2, Trash } from 'lucide-react';
+import { Select } from '../../../shared/ui/Select';
+import { Loader2, Trash2, Trash } from '../../../shared/ui/Iconos';
 
 export default function TabMantenimiento({ ejecutarVinculacionUsuarioExistente, eliminarPerfil, espacios, guardando, limpiandoTransacciones, limpiezaEspacioId, perfilesHuerfanos, purgarEspaciosVacios, selectedOrphanSpaces, setLimpiezaEspacioId, setSelectedOrphanSpaces, vaciarTransaccionesHogar }) {
   return (
@@ -12,7 +13,7 @@ export default function TabMantenimiento({ ejecutarVinculacionUsuarioExistente, 
               Espacios creados que no tienen miembros activos ({espacios.filter(e => e.miembros_count === 0).length} hogares)
             </p>
           </div>
-          <button 
+          <button
             onClick={purgarEspaciosVacios}
             disabled={espacios.filter(e => e.miembros_count === 0).length === 0}
             className="bg-red-600 hover:bg-red-500 disabled:opacity-30 disabled:hover:bg-red-600 text-white font-black text-xs px-4 py-3 rounded-xl shadow-lg shadow-red-600/20 transition-all flex items-center gap-2 active:scale-95"
@@ -41,18 +42,18 @@ export default function TabMantenimiento({ ejecutarVinculacionUsuarioExistente, 
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
           <div className="flex-1">
-            <select 
-              className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-base text-white outline-none focus:border-indigo-500/50" 
-              value={limpiezaEspacioId} 
+            <Select
+              className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-base text-white outline-none focus:border-indigo-500/50"
+              value={limpiezaEspacioId}
               onChange={(e) => setLimpiezaEspacioId(e.target.value)}
             >
               <option value="">-- Selecciona un Hogar / Familia --</option>
               {espacios.map(e => (
                 <option key={e.id} value={e.id}>{e.nombre_familia} ({e.miembros_count} miembros)</option>
               ))}
-            </select>
+            </Select>
           </div>
-          <button 
+          <button
             onClick={vaciarTransaccionesHogar}
             disabled={limpiandoTransacciones || !limpiezaEspacioId}
             className="bg-amber-700 hover:bg-amber-500 disabled:opacity-30 disabled:hover:bg-amber-700 text-white font-black text-xs px-6 py-3 rounded-xl shadow-lg shadow-amber-600/20 transition-all flex items-center justify-center gap-2 active:scale-95 whitespace-nowrap"
@@ -80,7 +81,7 @@ export default function TabMantenimiento({ ejecutarVinculacionUsuarioExistente, 
                   <span className="text-xs text-slate-400 block">ID: {p.id.substring(0, 8)}...</span>
                 </div>
                 <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <select 
+                  <Select
                     className="bg-slate-900 border border-white/10 rounded-lg px-2 py-1.5 text-base text-white outline-none w-full sm:w-44"
                     value={selectedOrphanSpaces[p.id] || ""}
                     onChange={(e) => {
@@ -93,15 +94,15 @@ export default function TabMantenimiento({ ejecutarVinculacionUsuarioExistente, 
                         {es.nombre_familia} ({es.miembros_count}/{es.limite_usuarios})
                       </option>
                     ))}
-                  </select>
-                  <button 
+                  </Select>
+                  <button
                     onClick={() => ejecutarVinculacionUsuarioExistente(null, p.id, selectedOrphanSpaces[p.id])}
                     disabled={!selectedOrphanSpaces[p.id] || guardando}
                     className="bg-emerald-700 hover:bg-emerald-700 disabled:opacity-30 disabled:hover:bg-emerald-700 text-white font-bold text-xs px-3 py-2 rounded-lg transition-all"
                   >
                     VINCULAR
                   </button>
-                  <button 
+                  <button
                     onClick={() => eliminarPerfil(p.id, p.nombre)}
                     className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
                     title="Eliminar Perfil"

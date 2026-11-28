@@ -1,0 +1,172 @@
+import styles from "./FormulariosPrototipo.module.css";
+import { Monto } from "../shared/ui/Monto";
+import { obtenerCajaUsuario } from '../shared/lib/cajas';
+import { formatarInput, desformatearInput } from '../shared/lib/formatters';
+import { Cotizacion } from '../shared/ui/Cotizacion';
+import { useCotizacion } from '../shared/hooks/useCotizacion';
+import { useEffect, useState, useRef } from 'react';
+import { ArrowRight, Check, Copy, UploadCloud, ShieldCheck, Wallet, Link2, CalendarClock } from '../shared/ui/Iconos';
+import { Button, Field, Input, Select, Modal, SelectorCatalogo } from '../shared/ui';
+import { Avatar, Estado } from '../features/organizacion/components/FinanzasUI';
+import { avisarExito, avisarError } from '../shared/lib/avisos';
+import { personas as personasEjemplo } from './datos';
+const titulos = {
+  gasto: 'Gasto rápido',
+  gastoEvento: 'Agregar gasto al evento',
+  caja: 'Nueva caja',
+  cobro: 'Cobrar mensualidad',
+  reponer: 'Reponer a Edison',
+  evento: 'Nuevo evento',
+  invitacion: 'Invitar integrante',
+  programar: 'Programar ingreso',
+  deuda: 'Nueva deuda / fijo',
+  cuentaCobrar: 'Nueva cuenta por cobrar'
+};
+export default function FormulariosPrototipo({
+  tipo,
+  datos,
+  cajas,
+  invitacion,
+  onGuardar,
+  onClose,
+  previsiones = [],
+  gastos = [],
+  actor,
+  eventos = [],
+  clientes = [],
+  personas = personasEjemplo,
+  reposicion = { titulo: 'Servidor Cloud / Hosting', titular: 'Edison', caja: 'Caja de Edison', monto: 320000 },
+  demo = true
+}) {
+  const bloqueo = useRef(false);
+  const titulo = tipo === 'reponer' ? `Reponer a ${reposicion.titular}` : titulos[tipo];
+  const [guardando, setGuardando] = useState(false);
+  const [archivo, setArchivo] = useState(null);
+  const [preview, setPreview] = useState('');
+  const [debito, setDebito] = useState(true);
+  const [presupuesto, setPresupuesto] = useState('');
+  const [montoFormateado, setMontoFormateado] = useState('');
+  const montoGasto = desformatearInput(montoFormateado) || 0;
+  const [moneda, setMoneda] = useState('PYG');
+  const [tasaManual, setTasaManual] = useState(null);
+  const {
+    tasa
+  } = useCotizacion(moneda);
+  const [participantes, setParticipantes] = useState([]);
+  const [persona, setPersona] = useState('');
+  const prevision = previsiones.find(p => p.id === presupuesto);
+  const consumido = prevision ? gastos.filter(g => g.concepto.startsWith(`[B: ${prevision.concepto.replace('[PRESUPUESTO] ', '')}]`)).reduce((s, g) => s + Number(g.monto), 0) : 0;
+  const exceso = prevision ? consumido + montoGasto - prevision.monto : 0;
+  const [error, setError] = useState('');
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+  async function copiar(texto) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      avisarExito('Copiado');
+    } catch (e) {
+      avisarError(e);
+    }
+  }
+  const campo = (label, name, props = {}) => <Field label={label}>{accesibles => <Input {...accesibles} name={name} {...props} />}</Field>;
+  const selectorCaja = <Field label={tipo === 'deuda' ? '¿De qué caja se debita?' : tipo === 'cobro' ? 'Caja destino' : 'Caja'}>{props => <Select {...props} name="caja" defaultValue={obtenerCajaUsuario(cajas, actor)}>{cajas.map(c => <option key={c.id} value={c.id}>{c.nombre} · {c.responsable}</option>)}</Select>}</Field>;
+  const responsable = <Field label="Responsable">{props => <Select {...props} name="responsable">{personas.map(p => <option key={p}>{p}</option>)}</Select>}</Field>;
+  const adjunto = <div className={styles.adjunto}><label className={styles.cargarArchivo}><UploadCloud size={24} className={styles.secundario} /><span className={styles.archivoInfo}><span className={styles.nombre}>{archivo ? archivo.name : 'Adjuntar comprobante'}</span><span className={styles.meta}>Opcional · Imagen o PDF</span></span><input aria-label="Adjunto (opcional)" type="file" accept="image/*,application/pdf" className={styles.oculto} onChange={e => {
+        const nuevo = e.target.files[0] || null;
+        setPreview(nuevo?.type.startsWith('image/') ? URL.createObjectURL(nuevo) : '');
+        setArchivo(nuevo);
+      }} /></label>{preview && <img className={styles.preview} src={preview} alt="Archivo elegido" />}</div>;
+  return <Modal titulo={titulo} onClose={onClose} ancho="xl" className={styles.modalFormulario}>
+    {tipo === 'invitacion' && invitacion ? <div className={styles.contenido}><div className={styles.aviso}><ShieldCheck className={styles.exito} size={24} /><div><p className={styles.nombre}>Invitación lista</p><p className={styles.meta}>{invitacion.rol}{demo ? ' · Acceso de ejemplo' : ''}</p></div></div><Field label="Código"><div className={styles.copiar}><Input readOnly value={invitacion.codigo} aria-label="Código de invitación" className={styles.codigo} /><Button variante="secondary" aria-label="Copiar código" onClick={() => copiar(invitacion.codigo)}><Copy size={16} /></Button></div></Field><Field label="Enlace"><div className={styles.copiar}><Input readOnly value={invitacion.enlace || `${location.origin}/invitacion?codigo=${invitacion.codigo}`} aria-label="Enlace de invitación" /><Button variante="secondary" aria-label="Copiar enlace" onClick={() => copiar(invitacion.enlace || `${location.origin}/invitacion?codigo=${invitacion.codigo}`)}><Link2 size={16} /></Button></div></Field>{demo ? <p className={styles.secundario}>Código local de demostración. No otorga acceso real.</p> : <p className={styles.secundario}>{invitacion.vence ? `Vence ${invitacion.vence} · ` : ''}Se muestra una sola vez.</p>}<Button className={styles.completo} onClick={onClose}>Listo <Check size={16} /></Button></div> : <form className={styles.formulario} onSubmit={async e => {
+      e.preventDefault();
+      if (bloqueo.current) return;
+      const valores = new FormData(e.currentTarget);
+      if (valores.has('monto')) valores.set('monto', String(montoGasto));
+      if (tipo === 'gasto' || tipo === 'gastoEvento') {
+        valores.set('moneda', moneda);
+        
+      }
+      valores.set('tasa', String(tasaManual || tasa || ''));
+      if (moneda !== 'PYG' && !(Number(tasaManual || tasa) > 1)) {
+        setError('Indicá una cotización válida.');
+        return;
+      }
+      if (tipo === 'evento' && !valores.getAll('integrantes').length) {
+        setError('Elegí al menos un integrante.');
+        return;
+      }
+      bloqueo.current = true;
+      setGuardando(true);
+      try {
+        await onGuardar(tipo, valores, archivo);
+      } catch (err) {
+        avisarError(err);
+      } finally {
+        bloqueo.current = false;
+        setGuardando(false);
+      }
+    }}>
+      {(tipo === 'cobro' || tipo === 'reponer') && <div className={styles.resumenCobro}><div className={styles.persona}><Avatar nombre={tipo === 'cobro' ? datos.nombre : reposicion.titular} /><div className={styles.archivoInfo}><p className={styles.nombre}>{tipo === 'cobro' ? datos.nombre : reposicion.titulo}</p><p className={styles.meta}>{tipo === 'cobro' ? datos.concepto : `${cajas.find(c => c.principal)?.nombre || 'Caja Principal'} → ${reposicion.caja}`}</p></div></div><div className={styles.total}><span className={styles.secundario}>Total {tipo === 'cobro' ? 'a cobrar' : 'a reponer'}</span><strong className={styles.importe}>{<Monto valor={tipo === 'cobro' ? datos.monto : reposicion.monto} />}</strong></div></div>}
+      {['gasto', 'gastoEvento', 'programar', 'deuda', 'cuentaCobrar'].includes(tipo) && <div className={styles.filaConcepto}><div className={styles.concepto}>{campo('Concepto', 'concepto', {
+            placeholder: 'Ej. Compra de insumos',
+            required: true,
+            maxLength: 100
+          })}</div>{campo('Monto', 'monto', {
+          value: montoFormateado,
+          onChange: e => setMontoFormateado(formatarInput(e.target.value)),
+          required: true,
+          placeholder: '0',
+          inputMode: 'numeric',
+          className: styles.montoInput
+        })}</div>}
+      {tipo === 'gasto' && <><div className={styles.grilla}>{selectorCaja}<Field label="Medio de pago">{props => <SelectorCatalogo {...props} grupo="medio_pago" name="medio" />}</Field><Field label="Moneda">{props => <Select {...props} value={moneda} onChange={e => {
+              setMoneda(e.target.value);
+              setTasaManual(null);
+            }}><option>PYG</option><option>USD</option><option>BRL</option></Select>}</Field><Cotizacion moneda={moneda} value={tasaManual ?? tasa ?? ''} onChange={setTasaManual} /><Field label="Previsión (opcional)">{props => <Select {...props} name="presupuesto" value={presupuesto} onChange={e => setPresupuesto(e.target.value)}><option value="">Sin previsión</option>{previsiones.map(p => <option key={p.id} value={p.id}>{p.concepto}</option>)}</Select>}</Field><Field label="Evento (opcional)">{props => <Select {...props} searchable name="evento" defaultValue={datos?.id || ''}><option value="">Sin evento / Gasto diario</option>{eventos.map(ev => <option key={ev.id} value={ev.id}>{ev.nombre}</option>)}</Select>}</Field></div>{exceso > 0 && <p role="alert" className={styles.alerta}>¡Alerta! Este gasto superará el límite de la previsión por {<Monto valor={exceso} />}.</p>}{campo('Nro. de comprobante (opcional)', 'comprobante')}{adjunto}</>}
+      {tipo === 'cuentaCobrar' && <><Field label="Persona o cliente">{props => <Select {...props} searchable value={persona} onChange={e => setPersona(e.target.value)} name="persona"><option value="">Crear persona o cliente</option>{[...new Set(clientes.map(c => c.nombre))].map(n => <option key={n}>{n}</option>)}</Select>}</Field>{!persona && campo('Nombre de persona o cliente', 'nombrePersona', {
+          required: true,
+          placeholder: 'Ej. Juan Pérez'
+        })}<div className={styles.grilla}>{campo('Vencimiento', 'vencimiento', {
+            type: 'date',
+            required: true
+          })}<Field label="Frecuencia">{props => <Select {...props} name="frecuencia"><option value="unica">Única</option><option value="mensual">Mensual</option></Select>}</Field></div></>}
+      {tipo === 'caja' && <>{campo('Nombre de la caja', 'nombre', {
+          placeholder: 'Ej. Caja de Cristian',
+          required: true
+        })}{responsable}<Field label="Moneda de la caja">{props => <Select {...props} name="moneda" value={moneda} onChange={e=>{setMoneda(e.target.value);setTasaManual(null);}}><option>PYG</option><option>USD</option><option>BRL</option></Select>}</Field><Cotizacion moneda={moneda} value={tasaManual ?? tasa ?? ''} onChange={setTasaManual}/><label className={styles.checkbox}><input type="checkbox" role="switch" name="principal" /><span><span className={styles.nombre}>Es Caja Principal</span><span className={styles.secundario}>Caja predeterminada para cobros y reposiciones.</span></span></label><div className={styles.ayuda}><Wallet size={15} />Se crea con saldo cero.</div></>}
+      {tipo === 'deuda' && <>{campo('Vencimiento', 'fecha', {
+          type: 'date',
+          required: true,
+          defaultValue: demo ? '2026-12-05' : new Date().toISOString().slice(0, 10)
+        })}<label className={styles.checkbox}><input type="checkbox" name="debito" checked={debito} onChange={e => setDebito(e.target.checked)} /><span className={styles.texto}>¿Tiene débito automático?</span></label>{debito && selectorCaja}</>}
+      {['gastoEvento', 'cobro', 'programar'].includes(tipo) && selectorCaja}
+      {tipo === 'reponer' && <div className={styles.cajaOrigen}><span className={styles.secundario}>Caja origen</span><span>{cajas.find(c => c.principal)?.nombre}</span></div>}
+      {tipo === 'gasto' && <label className={styles.checkbox}><input type="checkbox" name="reposicion" />Pedir reposición</label>}
+      {(tipo === 'cobro' || tipo === 'reponer' || tipo === 'gastoEvento') && <><Field label="Medio de pago">{props => <SelectorCatalogo {...props} grupo="medio_pago" name="medio" />}</Field>{tipo !== 'gasto' && <>{campo('Nro. de comprobante (opcional)', 'comprobante', {
+            placeholder: 'Ej. 84920'
+          })}{adjunto}</>}</>}
+      {tipo === 'programar' && <>{responsable}{campo('Día de cobro', 'dia', {
+          type: 'number',
+          min: 1,
+          max: 31,
+          required: true,
+          defaultValue: 5
+        })}<p className={styles.ayuda}><CalendarClock size={15} />Ajuste al día hábil anterior.</p></>}
+      {tipo === 'evento' && <>{campo('Nombre del evento', 'nombre', {
+          required: true,
+          placeholder: 'Ej. Visita a cliente'
+        })}<Field label="Tipo">{props => <SelectorCatalogo {...props} grupo="tipo_evento" name="tipo" />}</Field>{campo('Fecha', 'fecha', {
+          type: 'date',
+          required: true,
+          defaultValue: demo ? '2026-11-27' : new Date().toISOString().slice(0, 10)
+        })}<fieldset><legend className={styles.legend}>Participantes</legend><div className={styles.participantes}>{participantes.map(p => <span key={p} className={styles.chip}><Avatar nombre={p} className={styles.avatar} /><span className={styles.texto}>{p}</span><button type="button" aria-label={`Quitar a ${p}`} onClick={() => setParticipantes(ps => ps.filter(n => n !== p))} className={styles.quitar}>×</button><input type="hidden" name="integrantes" value={p} /></span>)}</div><Select searchable aria-label="Agregar participante" className={styles.agregarParticipante} value="" onChange={e => {
+            if (e.target.value) setParticipantes(ps => [...ps, e.target.value]);
+          }}><option value="" disabled>+ Agregar participante</option>{personas.filter(p => !participantes.includes(p)).map(p => <option key={p}>{p}</option>)}</Select></fieldset>{error && <p role="alert" className={styles.error}>{error}</p>}</>}
+      {tipo === 'invitacion' && <><p className={styles.texto}>Compartí un enlace para sumar a tu equipo.</p><Field label="Permiso inicial">{props => <Select {...props} name="rol"><option>Cargar y ver</option><option>Solo ver</option></Select>}</Field><div className={styles.ayuda}><ShieldCheck size={18} />El permiso se puede cambiar después.</div></>}
+      <div className={styles.acciones}><Button variante="ghost" onClick={onClose}>Cancelar</Button><Button type="submit" cargando={guardando}>{tipo === 'cobro' ? 'Confirmar cobro' : tipo === 'reponer' ? 'Confirmar reposición' : tipo === 'invitacion' ? 'Generar invitación' : 'Guardar'}<ArrowRight size={16} /></Button></div>
+      {error && tipo !== 'evento' && <p role="alert" className={styles.error}>{error}</p>}
+      {demo && (tipo === 'cobro' || tipo === 'reponer') && <div className={styles.centro}><Estado>Operación de ejemplo</Estado></div>}
+    </form>}
+  </Modal>;
+}

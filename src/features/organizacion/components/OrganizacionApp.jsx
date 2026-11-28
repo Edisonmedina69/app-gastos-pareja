@@ -1,0 +1,320 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Toaster } from 'react-hot-toast';
+import styles from '../../../prototypes/Prototipos.module.css';
+import FormulariosPrototipo from '../../../prototypes/FormulariosPrototipo';
+import { useEstadoOptimista } from '../../../shared/hooks/useEstadoOptimista';
+import { EntradaRapida } from '../../../shared/ui/EntradaRapida';
+import { feedbackConfirmacion } from '../../../shared/lib/feedback';
+import { Monto } from '../../../shared/ui/Monto';
+import { Cotizacion } from '../../../shared/ui/Cotizacion';
+import { Button, Field, IconButton, Input, Modal, Select } from '../../../shared/ui';
+import { Bell, Plus, Sparkles, Building2, ArrowUpRight } from '../../../shared/ui/Iconos';
+import { formatarInput, desformatearInput } from '../../../shared/lib/formatters';
+import { avisarExito, avisarError, opcionesToaster } from '../../../shared/lib/avisos';
+import { formatearErrorAmigable } from '../../../shared/lib/erroresAmigables';
+import { obtenerCajaUsuario, normalizarMovimientoCaja } from '../../../shared/lib/cajas';
+import { reducirImagen } from '../../../shared/lib/imagenes';
+import Sidebar from '../../../app/layout/Sidebar';
+import HeaderMovil from '../../../app/layout/HeaderMovil';
+import Navegacion from '../../../app/layout/Navegacion';
+import { SECCIONES_ORGANIZACION } from '../../../app/navegacion';
+import Inicio from '../../dashboard/components/Inicio';
+import Historial from '../../historial/components/Historial';
+import Ingresos from '../../ingresos/components/Ingresos';
+import Cuentas from '../../deudas/components/Cuentas';
+import IngresoMagico from '../../dashboard/components/IngresoMagico';
+import EventosOrganizacion from './EventosOrganizacion';
+import EquipoOrganizacion from './EquipoOrganizacion';
+import { VistaPreviaComprobante } from './ComprobanteOrg';
+import { PantallaNuevaTransferencia } from './TesoreriaOrg';
+import { Estado, Avatar } from './FinanzasUI';
+import { calcularAjusteMovimiento } from '../lib/auditoria';
+import { construirVistaOrganizacion, plantillaDeRol, rolInterfaz } from '../lib/adaptadores';
+import { transferirOrg } from '../../../services/tesoreria.service';
+import { actualizarMiembro, crearInvitacion, vigenciaContexto } from '../../../services/espacios.service';
+import {
+  listarCajasOrg, listarMovimientosCajaOrg, listarEquipoOrg, obtenerFotoEspacioOrg, listarCuentasPorCobrarOrg, listarDeudasOrg,
+  listarEventosOrg, listarParticipantesEventosOrg, listarGastosEventosOrg, actualizarPerfilOrg, crearCajaOrg, registrarMovimientoCajaOrg,
+  guardarCuentaPorCobrarOrg, eliminarCuentaPorCobrarOrg, cobrarCuentaPorCobrarOrg, guardarDeudaOrg, debitarDeudaOrg, reponerDeudaOrg,
+  confirmarRecepcionDeudaOrg, crearEventoOrg, registrarGastoEventoOrg, editarGastoEventoOrg, aprobarGastosEventoOrg,
+  transferirGastosEventoOrg, eliminarEventoOrg, ajustarMovimientoCajaOrg,
+} from '../../../services/organizacion.service';
+
+const subtitulos = {
+  inicio: 'El pulso de tu organización.',
+  historial: 'Cada entrada y salida, con su historia.',
+  ingresos: 'Lo que cobraste y lo que viene.',
+  cuentas: 'Compromisos claros. Cajas al día.',
+  eventos: 'Un viaje, un equipo, todos los gastos.',
+  equipo: 'Tu gente y sus accesos, sin vueltas.',
+};
+const mesActual = () => new Date().toLocaleDateString('es-PY', { month: 'long', year: 'numeric' }).replace(' de ', ' ').replace(/^./, c => c.toUpperCase());
+const clave = () => crypto.randomUUID();
+const precision = (importe, moneda) => moneda === 'PYG' ? Math.round(importe) : Math.round(importe * 100) / 100;
+// Próxima fecha con ese día del mes (hoy incluido).
+function proximaFecha(dia) {
+  const hoy = new Date();
+  const fecha = new Date(hoy.getFullYear(), hoy.getMonth(), Math.min(dia, 28));
+  if (fecha < new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) fecha.setMonth(fecha.getMonth() + 1);
+  return fecha.toISOString().slice(0, 10);
+}
+
+/** Experiencia unificada de Organización: el prototipo aprobado conectado a Supabase. */
+export default function OrganizacionApp({ activo, session, espacios = [], onSeleccionarEspacio }) {
+  const usuarioId = session.user.id;
+  const espacioId = activo.id;
+  const [vista, cambiarVista] = useEstadoOptimista(null);
+  const [error, setError] = useState('');
+  const [pantalla, setPantalla] = useState('inicio');
+  const [moneda, setMoneda] = useState('PYG');
+  const [modal, setModal] = useState(null);
+  const [magico, setMagico] = useState(false);
+  const [invitacion, setInvitacion] = useState(null);
+  const [avisos, setAvisos] = useState(false);
+  const [temaOscuro, setTemaOscuro] = useState(() => document.documentElement.classList.contains('dark'));
+  const [montoEditar, setMontoEditar] = useState('');
+  const [motivoReversion, setMotivoReversion] = useState('');
+  const [perfilForm, setPerfilForm] = useState({ nombre: '', apodo: '', foto: '', fotoOrg: '' });
+  const enCurso = useRef(false);
+  useEffect(() => { document.documentElement.classList.toggle('dark', temaOscuro); }, [temaOscuro]);
+
+  const leer = useCallback(async () => {
+    const esVigente = vigenciaContexto();
+    const r = await Promise.all([
+      listarEquipoOrg(espacioId), listarCajasOrg(espacioId), listarMovimientosCajaOrg(espacioId), listarCuentasPorCobrarOrg(espacioId),
+      listarDeudasOrg(espacioId), listarEventosOrg(espacioId), listarParticipantesEventosOrg(espacioId), listarGastosEventosOrg(espacioId),
+      obtenerFotoEspacioOrg(espacioId),
+    ]);
+    const fallo = r.find(x => x?.error)?.error;
+    if (fallo) throw fallo;
+    if (!esVigente()) return null;
+    const [equipo, cajas, movimientos, cuentasPorCobrar, deudas, eventos, participantes, gastosEventos] = r.map(x => x.data || []);
+    return construirVistaOrganizacion({ equipo, cajas, movimientos, cuentasPorCobrar, deudas, eventos, participantes, gastosEventos, fotoEspacio: r[8].data }, usuarioId);
+  }, [espacioId, usuarioId]);
+
+  useEffect(() => {
+    let vigente = true;
+    leer().then(v => { if (vigente && v) cambiarVista(() => v); }).catch(e => { if (vigente) setError(formatearErrorAmigable(e)); });
+    return () => { vigente = false; };
+  }, [leer, cambiarVista]);
+
+  /**
+   * Parche optimista + RPC. Al confirmar, el estado pasa a la lectura fresca del servidor;
+   * si el servidor rechaza, el parche se retira solo y se muestra un aviso amigable.
+   */
+  const operar = useCallback(async (parche, operacion, mensaje) => {
+    if (enCurso.current) return false;
+    enCurso.current = true;
+    const caja = {};
+    try {
+      await cambiarVista(v => caja.fresca ?? parche(v), async () => {
+        const r = await operacion();
+        if (r?.error) throw r.error;
+        caja.fresca = await leer();
+        return r;
+      });
+      feedbackConfirmacion();
+      avisarExito(mensaje);
+      return true;
+    } catch (e) {
+      avisarError(e);
+      return false;
+    } finally {
+      enCurso.current = false;
+    }
+  }, [cambiarVista, leer]);
+
+  if (error) return <div role="alert" className={styles.principal}><p className={styles.texto}>{error}</p><Button onClick={() => window.location.reload()}>Reintentar</Button></div>;
+  if (!vista) return <p role="status" className={styles.principal}>Cargando organización…</p>;
+
+  const { cajas, movimientos, clientes, eventos, roles, perfiles, actor, miembroPorClave, usuarioPorClave } = vista;
+  const actual = SECCIONES_ORGANIZACION.find(s => s.id === pantalla);
+  const perfilActual = perfiles[actor] || { nombre: activo.perfil?.nombre || 'Integrante', apodo: '', foto: '' };
+  const rolActual = roles[actor] || 'Solo ver';
+  const datosHogar = { nombre_familia: activo.nombre, foto_organizacion: vista.fotoEspacio, espacio_id: espacioId, rol: rolInterfaz(rolActual) };
+  const usuarioActual = { id: usuarioId, nombre: perfilActual.nombre, apodo: perfilActual.apodo, foto: perfilActual.foto };
+  const personas = Object.keys(roles);
+  const cajaDe = id => cajas.find(c => c.id === id);
+  const abrir = (tipo, datos) => setModal({ tipo, datos });
+  const cerrar = () => setModal(null);
+  function navegar(id) {
+    setPantalla(id);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+  const sumarCaja = (cs, id, delta) => cs.map(c => c.id === id ? { ...c, saldo: c.saldo + delta } : c);
+  const nuevoMovimiento = datos => ({ id: clave(), fecha: new Date().toISOString().slice(0, 10), persona: actor, usuario_id: usuarioId, moneda: 'PYG', medio: 'transferencia', categoria: 'Diarios', evento: 'Gastos Diarios', comprobante: '', auditoria: [], normalizado: true, ...datos });
+
+  function abrirModalPerfil() {
+    setPerfilForm({ nombre: perfilActual.nombre, apodo: perfilActual.apodo || '', foto: perfilActual.foto || '', fotoOrg: vista.fotoEspacio || '' });
+    abrir('perfil');
+  }
+  function abrirAuditoria(m, anular = false) {
+    setMontoEditar(formatarInput(String(m.monto)));
+    setMotivoReversion('');
+    abrir(anular ? 'reversion' : 'editarMovimiento', m);
+  }
+  function accionEvento(evento, gasto, eliminar = false) {
+    if (gasto.movimientoId) {
+      const movimiento = movimientos.find(m => m.id === gasto.movimientoId);
+      if (movimiento) abrirAuditoria(movimiento, eliminar);
+      return;
+    }
+    setMontoEditar(formatarInput(String(gasto.monto)));
+    abrir(eliminar ? 'eliminarPendiente' : 'editarPendiente', { ...gasto, eventoId: evento.id, origen: 'evento' });
+  }
+
+  async function guardar(tipo, valores) {
+    const monto = Number(valores.get('monto'));
+    const cajaId = valores.get('caja') || obtenerCajaUsuario(cajas, usuarioActual);
+    const caja = cajaDe(cajaId);
+    let hecho = false;
+    if (tipo === 'gasto' || tipo === 'gastoEvento') {
+      const concepto = valores.get('concepto');
+      const monedaGasto = valores.get('moneda') || 'PYG';
+      const tasa = Number(valores.get('tasa')) || 1;
+      const eventoId = valores.get('evento') || (tipo === 'gastoEvento' ? modal.datos.id : '');
+      if (eventoId) {
+        const gasto = { id: clave(), concepto, monto: Math.round(monto * (monedaGasto === 'PYG' ? 1 : tasa)), persona: actor, caja: cajaId, medio: valores.get('medio'), estado: 'Pendiente de OK', comprobante: valores.get('comprobante') };
+        hecho = await operar(v => ({ ...v, eventos: v.eventos.map(ev => ev.id === eventoId ? { ...ev, gastos: [...ev.gastos, gasto] } : ev) }),
+          () => registrarGastoEventoOrg(espacioId, { eventoId, concepto, monto, moneda: monedaGasto, tasa: monedaGasto === 'PYG' ? 1 : tasa, cajaId, medio: valores.get('medio'), comprobante: valores.get('comprobante') }),
+          'Gasto enviado a revisión');
+      } else {
+        const m = normalizarMovimientoCaja(nuevoMovimiento({ concepto, monto, moneda: monedaGasto, tasa, caja: cajaId, medio: valores.get('medio'), tipo: 'Egreso', comprobante: valores.get('comprobante'), normalizado: false }), cajas);
+        const importe = precision(m.importeCuenta, caja?.moneda || 'PYG');
+        hecho = await operar(v => ({ ...v, movimientos: [m, ...v.movimientos], cajas: sumarCaja(v.cajas, cajaId, -importe) }),
+          () => registrarMovimientoCajaOrg(espacioId, { idempotencia: clave(), tipo: 'pago', cuentaId: cajaId, importe, concepto, medio: valores.get('medio'), comprobante: valores.get('comprobante'), tasaBase: caja?.moneda === 'PYG' ? null : caja?.tasa_base, pedirReposicion: valores.has('reposicion') }),
+          valores.has('reposicion') ? 'Gasto guardado · Reposición solicitada' : 'Guardado con éxito');
+      }
+    } else if (tipo === 'cuentaCobrar') {
+      const cliente = valores.get('persona') || valores.get('nombrePersona');
+      hecho = await operar(v => ({ ...v, clientes: [...v.clientes, { id: clave(), nombre: cliente, concepto: valores.get('concepto'), monto, vencimiento: valores.get('vencimiento'), frecuencia: valores.get('frecuencia'), estado: 'Pendiente' }] }),
+        () => guardarCuentaPorCobrarOrg(espacioId, { cliente, concepto: valores.get('concepto'), monto, vencimiento: valores.get('vencimiento'), frecuencia: valores.get('frecuencia') }), 'Guardado con éxito');
+    } else if (tipo === 'programar') {
+      const cliente = valores.get('responsable');
+      hecho = await operar(v => v, () => guardarCuentaPorCobrarOrg(espacioId, { cliente, concepto: valores.get('concepto'), monto, vencimiento: proximaFecha(Number(valores.get('dia')) || 1), frecuencia: 'mensual' }), 'Guardado con éxito');
+    } else if (tipo === 'caja') {
+      const principal = valores.has('principal');
+      const monedaCaja = valores.get('moneda') || 'PYG';
+      hecho = await operar(v => ({ ...v, cajas: [...v.cajas.map(c => ({ ...c, principal: principal ? false : c.principal })), { id: clave(), nombre: valores.get('nombre'), responsable: valores.get('responsable'), principal, moneda: monedaCaja, tasa_base: Number(valores.get('tasa')) || 1, saldo: 0 }] }),
+        () => crearCajaOrg(espacioId, { nombre: valores.get('nombre'), moneda: monedaCaja, responsableMiembroId: miembroPorClave[valores.get('responsable')], esPrincipal: principal, tasaBase: monedaCaja === 'PYG' ? null : Number(valores.get('tasa')) }),
+        'Guardado con éxito');
+    } else if (tipo === 'cobro') {
+      const cliente = modal.datos;
+      if (cliente.estado === 'Cobrado') return;
+      const importe = precision(cliente.monto / (caja?.moneda === 'PYG' ? 1 : caja?.tasa_base || 1), caja?.moneda || 'PYG');
+      hecho = await operar(v => ({ ...v, clientes: v.clientes.map(c => c.id === cliente.id ? { ...c, estado: 'Cobrado' } : c), cajas: sumarCaja(v.cajas, cajaId, importe), movimientos: [nuevoMovimiento({ concepto: cliente.concepto, monto: cliente.monto, caja: cajaId, tipo: 'Ingreso' }), ...v.movimientos] }),
+        () => cobrarCuentaPorCobrarOrg(espacioId, { idempotencia: clave(), id: cliente.id, cuentaId: cajaId, medio: valores.get('medio'), comprobante: valores.get('comprobante'), tasaBase: cliente.moneda === 'PYG' ? null : Number(valores.get('tasa')) }),
+        'Cobro registrado');
+    } else if (tipo === 'reponer') {
+      const r = modal.datos;
+      hecho = await operar(v => ({ ...v, reposiciones: v.reposiciones.map(x => x.id === r.id ? { ...x, estado: 'Enviado' } : x) }),
+        () => reponerDeudaOrg(espacioId, { idempotencia: clave(), id: r.id, medio: valores.get('medio'), comprobante: valores.get('comprobante') }), 'Reposición enviada');
+    } else if (tipo === 'evento') {
+      const involucrados = valores.getAll('integrantes');
+      hecho = await operar(v => ({ ...v, eventos: [...v.eventos, { id: clave(), nombre: valores.get('nombre'), tipo: valores.get('tipo'), fecha: valores.get('fecha'), involucrados, gastos: [] }] }),
+        () => crearEventoOrg(espacioId, { nombre: valores.get('nombre'), tipo: valores.get('tipo'), fecha: valores.get('fecha'), participantes: involucrados.map(k => usuarioPorClave[k]) }), 'Guardado con éxito');
+    } else if (tipo === 'invitacion') {
+      const rol = valores.get('rol');
+      const r = await crearInvitacion(espacioId, plantillaDeRol(rol), 1);
+      if (r.error) { avisarError(r.error); return; }
+      const token = r.data?.[0];
+      setInvitacion({ codigo: token.token, rol, enlace: `${window.location.origin}/invitacion#token=${token.token}`, vence: new Date(token.vence_at).toLocaleDateString('es-PY') });
+      return;
+    } else if (tipo === 'deuda') {
+      const debito = valores.has('debito');
+      hecho = await operar(v => v, () => guardarDeudaOrg(espacioId, { titulo: valores.get('concepto'), monto, vencimiento: valores.get('fecha'), debitoAutomatico: debito, cajaDebitoId: debito ? cajaId : null }), 'Guardado con éxito');
+    }
+    if (hecho) setModal(null);
+  }
+
+  async function aplicarAuditoria(anular) {
+    const m = movimientos.find(v => v.id === modal.datos.id);
+    if (!m || m.anulado) return;
+    const { registro, deltas } = calcularAjusteMovimiento(m, desformatearInput(montoEditar), motivoReversion, actor, anular);
+    const cajaOrigen = cajaDe(m.caja);
+    const nuevoImporte = anular ? null : precision(m.importeCuenta * registro.monto / m.monto, cajaOrigen?.moneda || 'PYG');
+    const hecho = await operar(v => ({ ...v, movimientos: v.movimientos.map(x => x.id === m.id ? registro : x), cajas: v.cajas.map(c => ({ ...c, saldo: c.saldo + deltas.filter(d => d.caja === c.id).reduce((s, d) => s + d.monto, 0) })) }),
+      () => ajustarMovimientoCajaOrg(espacioId, { idempotencia: clave(), operacionId: m.id, motivo: motivoReversion, nuevoImporte }),
+      anular ? 'Registro anulado · Saldo ajustado' : 'Registro ajustado');
+    if (hecho) setModal(null);
+  }
+
+  async function registrarGastoIA(datos) {
+    const cajaId = obtenerCajaUsuario(cajas, usuarioActual);
+    const caja = cajaDe(cajaId);
+      const m = normalizarMovimientoCaja(nuevoMovimiento({ concepto: datos.concepto, monto: Number(datos.monto), moneda: datos.moneda || 'PYG', tasa: datos.tasa_cambio, caja: cajaId, tipo: 'Egreso', normalizado: false }), cajas);
+      const importe = precision(m.importeCuenta, caja?.moneda || 'PYG');
+      await operar(v => ({ ...v, movimientos: [m, ...v.movimientos], cajas: sumarCaja(v.cajas, cajaId, -importe) }), () => registrarMovimientoCajaOrg(espacioId, { idempotencia: clave(), tipo: 'pago', cuentaId: cajaId, importe, concepto: datos.concepto, tasaBase: caja?.moneda === 'PYG' ? null : caja?.tasa_base }), 'Guardado con éxito');
+  }
+
+  const aprobar = (eventoId, ids) => operar(v => ({ ...v, eventos: v.eventos.map(e => e.id === eventoId ? { ...e, gastos: e.gastos.map(g => ids.includes(g.id) && g.estado === 'Pendiente de OK' ? { ...g, estado: `OK por ${actor}` } : g) } : e) }),
+    () => aprobarGastosEventoOrg(espacioId, eventoId, ids), 'Gastos aprobados');
+  const transferir = (eventoId, ids) => operar(v => ({ ...v, eventos: v.eventos.map(e => e.id === eventoId ? { ...e, gastos: e.gastos.map(g => ids.includes(g.id) ? { ...g, estado: 'Transferido' } : g) } : e) }),
+    () => transferirGastosEventoOrg(espacioId, { idempotencia: clave(), eventoId, ids }), 'Transferencia registrada');
+
+  const selectorEspacio = <Select aria-label="Organización activa" value={espacioId} onChange={e => e.target.value !== espacioId && onSeleccionarEspacio?.(e.target.value)}>{(espacios.length ? espacios : [{ id: espacioId, nombre: activo.nombre }]).map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</Select>;
+  const pendientesRevision = eventos.flatMap(e => e.involucrados.includes(actor) ? [] : e.gastos.filter(g => g.estado === 'Pendiente de OK').map(g => ({ ...g, evento: e.nombre })));
+  const reposicionesAbiertas = vista.reposiciones.filter(r => r.estado !== 'Recibido');
+  const cantidadAvisos = pendientesRevision.length + reposicionesAbiertas.length;
+  const notificaciones = <IconButton etiqueta={`Notificaciones (${cantidadAvisos} sin leer)`} onClick={() => setAvisos(true)} className={styles.notificaciones}><Bell size={18} />{cantidadAvisos > 0 && <span className={styles.punto} />}</IconButton>;
+  const reposicionModal = modal?.tipo === 'reponer' ? { titulo: modal.datos.titulo, titular: modal.datos.titular, caja: modal.datos.caja, monto: modal.datos.monto } : undefined;
+
+  return <div className={`prototipo ${styles.aplicacion}`}>
+    <Toaster position="top-center" toastOptions={opcionesToaster} />
+    <Sidebar datosHogar={datosHogar} usuarioActual={usuarioActual} activeTab={pantalla} setActiveTab={navegar} secciones={SECCIONES_ORGANIZACION} selectorEspacio={selectorEspacio} onEditarPerfil={abrirModalPerfil} />
+    <div className={styles.contenedor}>
+      <HeaderMovil selectorEspacio={selectorEspacio} datosHogar={datosHogar} usuarioActual={usuarioActual} acciones={notificaciones} onEditarPerfil={abrirModalPerfil} />
+      <header className={styles.breadcrumb}><div className={styles.ruta}><Building2 size={15} /><span>{activo.nombre}</span><span className={styles.separador}>/</span><span className={styles.actual}>{actual.label}</span></div><div className={styles.contexto}><EntradaRapida onGasto={() => abrir('gasto')} onIngreso={() => { navegar('ingresos'); abrir('cuentaCobrar'); }} onEvento={() => { navegar('eventos'); abrir('evento'); }} onNavegar={navegar} /><Button variante="ghost" tamano="sm" aria-label={temaOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} onClick={() => setTemaOscuro(t => !t)}>{temaOscuro ? 'Modo claro' : 'Modo oscuro'}</Button><div className={styles.soloEscritorio}>{notificaciones}</div></div></header>
+      <main className={styles.principal}>
+        <div className={styles.encabezado}><div><h1 className={styles.titulo}>{actual.label}</h1><p className={styles.subtitulo}>{subtitulos[pantalla]}</p></div><div className={styles.herramientas}>
+          {pantalla === 'inicio' ? <><Cotizacion moneda={moneda} /><Select aria-label="Moneda" className={styles.selectorCorto} value={moneda} onChange={e => setMoneda(e.target.value)}><option value="PYG"> PYG</option><option value="USD"> USD</option><option value="BRL"> BRL</option></Select><Button variante="secondary" onClick={() => setMagico(true)}><Sparkles size={16} />Gasto IA (Voz/Foto)</Button><Button onClick={() => abrir('gasto')}><Plus size={16} />Gasto rápido</Button></> : <span className={styles.secundario}>{mesActual()}</span>}
+        </div></div>
+        {pantalla === 'inicio' && <Inicio organizacion={{ cajas, movimientos, clientes, deudas: [], moneda, actor, perfiles, reposicionPorCaja: vista.reposicionPorCaja, porReponer: vista.porReponer, vencimientos: vista.vencimientos, reposicionDestacada: vista.reposicionDestacada, hoy: new Date(), onTransferir: () => abrir('transferencia'), onNuevaCaja: () => abrir('caja'), onReponer: () => navegar('cuentas'), onNavegar: navegar }} />}
+        {pantalla === 'historial' && <Historial organizacion={{ movimientos, cajas, perfiles, pendienteReponer: vista.porReponer, integrantes: personas, eventosFiltro: [...eventos.map(e => e.nombre), 'Gastos Diarios'], nombreCaja: id => (cajaDe(id)?.nombre || '').replace(/^Caja\s+/i, ''), onComprobante: m => abrir('comprobante', m), onEditar: m => abrirAuditoria(m), onRevertir: m => abrirAuditoria(m, true) }} />}
+        {pantalla === 'ingresos' && <Ingresos organizacion={{ clientes, programados: vista.programados, movimientos, actor, hoy: new Date(), detalleVencidas: vista.detalleVencidas, onRegistrar: () => abrir('cuentaCobrar'), onCobrar: c => abrir('cobro', c), onProgramar: () => abrir('programar'), onEditar: () => abrir('programar'), onAnularIngreso: id => { const m = movimientos.find(v => v.id === id); if (m) abrirAuditoria(m, true); }, onNuevaCuenta: () => abrir('cuentaCobrar'), onEditarCuenta: c => { setMontoEditar(formatarInput(String(c.monto))); abrir('editarPendiente', { ...c, origen: 'cuenta' }); }, onEliminarCuenta: c => abrir('eliminarPendiente', { ...c, origen: 'cuenta' }) }} />}
+        {pantalla === 'cuentas' && <Cuentas organizacion={{ deudas: [], usuarios: [], actor, demo: false, reposiciones: vista.reposiciones, kpis: vista.kpisDeudas, fijos: vista.fijos, archivadas: vista.archivadas, onReponer: r => abrir('reponer', r), onRecibir: r => operar(v => ({ ...v, reposiciones: v.reposiciones.map(x => x.id === r.id ? { ...x, estado: 'Recibido' } : x) }), () => confirmarRecepcionDeudaOrg(espacioId, { idempotencia: clave(), id: r.id }), 'Recepción confirmada'), onPagarFijo: d => d.debito_automatico ? operar(v => v, () => debitarDeudaOrg(espacioId, { idempotencia: clave(), id: d.id }), 'Débito registrado') : abrir('gasto'), onNueva: () => abrir('deuda'), onDetalle: () => {} }} />}
+        {pantalla === 'eventos' && <EventosOrganizacion eventos={eventos} actor={actor} perfiles={perfiles} onNuevo={() => abrir('evento')} onEditar={accionEvento} onEliminar={(e, g) => accionEvento(e, g, true)} onEliminarEvento={ev => { setMotivoReversion(''); abrir('eliminarEvento', ev); }} onComprobante={g => abrir('comprobante', g)} onAprobar={aprobar} onTransferir={transferir} />}
+        {pantalla === 'equipo' && <EquipoOrganizacion roles={roles} cajas={cajas} actor={actor} perfiles={perfiles} onRol={(nombre, rol) => operar(v => ({ ...v, roles: { ...v.roles, [nombre]: rol } }), () => actualizarMiembro(espacioId, miembroPorClave[nombre], { plantilla: plantillaDeRol(rol) }), 'Permiso guardado')} onInvitar={() => { setInvitacion(null); abrir('invitacion'); }} onEditarPerfil={abrirModalPerfil} onEliminar={rolActual === 'Admin' ? nombre => abrir('eliminarMiembro', nombre) : undefined} />}
+      </main>
+      <div className={styles.barraMovil}><Navegacion activeTab={pantalla} setActiveTab={navegar} secciones={SECCIONES_ORGANIZACION} ocultarAvisos /></div>
+    </div>
+    {modal?.tipo === 'transferencia' && <Modal titulo="Transferir / Cambiar moneda" ancho="xl" onClose={cerrar}><PantallaNuevaTransferencia onClose={cerrar} cuentas={cajas.map(c => ({ ...c, activa: true }))} alTransferir={async payload => { if (await operar(v => ({ ...v, cajas: sumarCaja(sumarCaja(v.cajas, payload.cuentaOrigenId, -payload.importeOrigen), payload.cuentaDestinoId, payload.importeDestino) }), () => transferirOrg(espacioId, payload), 'Transferencia registrada')) cerrar(); }} /></Modal>}
+    {['reversion', 'editarMovimiento'].includes(modal?.tipo) && <Modal titulo={modal.tipo === 'reversion' ? 'Anular / Eliminar' : 'Editar / Ajustar'} onClose={cerrar}><form className={styles.formulario} onSubmit={async e => { e.preventDefault(); try { await aplicarAuditoria(modal.tipo === 'reversion'); } catch (err) { avisarError(err); } }}><p className={styles.nombre}>{modal.datos.concepto}</p><p className={styles.texto}>Este registro ya impactó en el saldo de la caja. Para modificarlo o anularlo, indicá el motivo; el saldo de la caja se ajustará automáticamente y quedará registrado el cambio.</p>{modal.tipo !== 'reversion' && <Field label="Nuevo monto">{props => <Input {...props} inputMode="numeric" value={montoEditar} onChange={e => setMontoEditar(formatarInput(e.target.value))} required />}</Field>}<Field label="Motivo">{props => <Input {...props} value={motivoReversion} onChange={e => setMotivoReversion(e.target.value)} required />}</Field><div className={styles.acciones}><Button variante="secondary" onClick={cerrar}>Cancelar</Button><Button type="submit">{modal.tipo === 'reversion' ? 'Confirmar reversión' : 'Guardar monto'}</Button></div></form></Modal>}
+    {['editarPendiente', 'eliminarPendiente'].includes(modal?.tipo) && <Modal titulo={modal.tipo === 'eliminarPendiente' ? 'Eliminar registro pendiente' : 'Editar registro pendiente'} onClose={cerrar}><form className={styles.formulario} onSubmit={async e => {
+        e.preventDefault();
+        const d = modal.datos;
+        const eliminar = modal.tipo === 'eliminarPendiente';
+        const cambio = { concepto: new FormData(e.currentTarget).get('concepto'), monto: desformatearInput(montoEditar) };
+        if (!eliminar && !(cambio.monto > 0)) return;
+        const hecho = d.origen === 'cuenta'
+          ? await operar(v => ({ ...v, clientes: eliminar ? v.clientes.filter(c => c.id !== d.id) : v.clientes.map(c => c.id === d.id ? { ...c, ...cambio } : c) }),
+            () => eliminar ? eliminarCuentaPorCobrarOrg(espacioId, d.id) : guardarCuentaPorCobrarOrg(espacioId, { id: d.id, cliente: d.nombre, concepto: cambio.concepto, monto: cambio.monto, vencimiento: d.vencimiento, frecuencia: d.frecuencia, moneda: d.moneda }), 'Guardado')
+          : await operar(v => ({ ...v, eventos: v.eventos.map(ev => ev.id === d.eventoId ? { ...ev, gastos: eliminar ? ev.gastos.filter(g => g.id !== d.id) : ev.gastos.map(g => g.id === d.id ? { ...g, ...cambio, estado: 'Pendiente de OK' } : g) } : ev) }),
+            () => editarGastoEventoOrg(espacioId, { id: d.id, concepto: cambio.concepto, monto: cambio.monto, eliminar }), 'Guardado');
+        if (hecho) cerrar();
+      }}>{modal.tipo === 'eliminarPendiente' ? <p className={styles.texto}>¿Eliminar {modal.datos.concepto}? Este registro todavía no movió el saldo de una caja.</p> : <><Field label="Concepto">{props => <Input {...props} name="concepto" defaultValue={modal.datos.concepto} required />}</Field><Field label="Monto">{props => <Input {...props} value={montoEditar} onChange={e => setMontoEditar(formatarInput(e.target.value))} required />}</Field></>}<div className={styles.acciones}><Button variante="secondary" onClick={cerrar}>Cancelar</Button><Button type="submit">{modal.tipo === 'eliminarPendiente' ? 'Eliminar' : 'Guardar'}</Button></div></form></Modal>}
+    {modal?.tipo === 'eliminarEvento' && <Modal titulo="Eliminar evento" onClose={cerrar}><form className={styles.formulario} onSubmit={async e => {
+        e.preventDefault();
+        const ev = modal.datos;
+        const conImpacto = ev.gastos.some(g => g.movimientoId && g.estado !== 'Anulado');
+        if (conImpacto && !motivoReversion.trim()) return;
+        if (await operar(v => ({ ...v, eventos: v.eventos.filter(item => item.id !== ev.id) }), () => eliminarEventoOrg(espacioId, { idempotencia: clave(), eventoId: ev.id, motivo: conImpacto ? motivoReversion : null }), conImpacto ? 'Evento eliminado · Saldos revertidos' : 'Evento eliminado')) cerrar();
+      }}><p className={styles.nombre}>{modal.datos.nombre}</p><p className={styles.texto}>{modal.datos.gastos.some(g => g.movimientoId && g.estado !== 'Anulado') ? 'Este evento tiene gastos transferidos. Indicá el motivo para anular sus transferencias y restaurar las cajas antes de eliminarlo.' : '¿Eliminar este evento y sus gastos pendientes? Todavía no impactó en ninguna caja.'}</p>{modal.datos.gastos.some(g => g.movimientoId && g.estado !== 'Anulado') && <Field label="Motivo">{props => <Input {...props} value={motivoReversion} onChange={e => setMotivoReversion(e.target.value)} required />}</Field>}<div className={styles.acciones}><Button variante="secondary" onClick={cerrar}>Cancelar</Button><Button type="submit">Confirmar eliminación</Button></div></form></Modal>}
+    {modal?.tipo === 'eliminarMiembro' && <Modal titulo="Quitar integrante" onClose={cerrar}><form className={styles.formulario} onSubmit={async e => {
+        e.preventDefault();
+        const nombre = modal.datos;
+        if (await operar(v => ({ ...v, roles: Object.fromEntries(Object.entries(v.roles).filter(([k]) => k !== nombre)) }), () => actualizarMiembro(espacioId, miembroPorClave[nombre], { activo: false }), `${nombre} fue quitado del equipo`)) cerrar();
+      }}><p className={styles.texto}>¿Quitar a <strong>{modal.datos}</strong> del equipo? Sus movimientos históricos y su caja asociada se conservan para auditoría.</p><div className={styles.acciones}><Button variante="secondary" onClick={cerrar}>Cancelar</Button><Button type="submit">Quitar integrante</Button></div></form></Modal>}
+    {modal?.tipo === 'perfil' && <Modal titulo="Perfil y organización" onClose={cerrar}><form className={styles.formulario} onSubmit={async e => {
+        e.preventDefault();
+        const nombre = perfilForm.nombre.trim() || perfilActual.nombre;
+        const cambiarFotoEspacio = rolActual === 'Admin' && perfilForm.fotoOrg !== (vista.fotoEspacio || '');
+        const hecho = await operar(v => ({ ...v, perfiles: { ...v.perfiles, [actor]: { nombre, apodo: perfilForm.apodo.trim(), foto: perfilForm.foto } }, fotoEspacio: cambiarFotoEspacio ? perfilForm.fotoOrg : v.fotoEspacio }),
+          () => actualizarPerfilOrg(espacioId, { nombre, apodo: perfilForm.apodo.trim(), fotoUrl: perfilForm.foto, fotoEspacioUrl: perfilForm.fotoOrg, cambiarFotoEspacio }), 'Perfil y organización actualizados');
+        if (hecho) cerrar();
+      }}><div className={styles.contexto}><Avatar nombre={perfilForm.nombre || actor} foto={perfilForm.foto} /><div className={styles.concepto}><p className={styles.nombre}>{perfilForm.nombre || actor} {perfilForm.apodo && <Estado tono="primary">{perfilForm.apodo}</Estado>}</p><p className={styles.secundario}>Integrante activo en {activo.nombre}</p></div></div><Field label="Nombre del usuario">{props => <Input {...props} value={perfilForm.nombre} onChange={e => setPerfilForm(f => ({ ...f, nombre: e.target.value }))} required maxLength={80} />}</Field><Field label="Apodo (aparece como etiqueta al lado del nombre)">{props => <Input {...props} value={perfilForm.apodo} onChange={e => setPerfilForm(f => ({ ...f, apodo: e.target.value }))} placeholder="Ej: @edi o Edi" maxLength={40} />}</Field><div className={styles.contexto}><label className={styles.actor}><Button type="button" variante="secondary" tamano="sm" onClick={() => document.getElementById('input-foto-usuario')?.click()}>Cambiar foto del usuario</Button><input id="input-foto-usuario" aria-label="Foto del usuario" type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) reducirImagen(f).then(foto => setPerfilForm(v => ({ ...v, foto }))).catch(avisarError); }} /></label>{rolActual === 'Admin' && <label className={styles.actor}><Button type="button" variante="secondary" tamano="sm" onClick={() => document.getElementById('input-foto-org')?.click()}>{`Cambiar foto de ${activo.nombre}`}</Button><input id="input-foto-org" aria-label={`Foto de la organización (${activo.nombre})`} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) reducirImagen(f).then(fotoOrg => setPerfilForm(v => ({ ...v, fotoOrg }))).catch(avisarError); }} /></label>}</div><div className={styles.acciones}><Button variante="secondary" onClick={cerrar}>Cancelar</Button><Button type="submit">Guardar perfil</Button></div></form></Modal>}
+    {modal && !['transferencia', 'reversion', 'editarMovimiento', 'editarPendiente', 'eliminarPendiente', 'eliminarEvento', 'eliminarMiembro', 'perfil'].includes(modal.tipo) && (modal.tipo === 'comprobante' ? <Modal titulo="Comprobante" onClose={cerrar} ancho="lg"><VistaPreviaComprobante documento={modal.datos} /></Modal> : <FormulariosPrototipo demo={false} actor={usuarioActual} personas={personas} reposicion={reposicionModal} eventos={eventos} clientes={clientes} previsiones={[]} gastos={movimientos.filter(m => m.tipo === 'Egreso')} tipo={modal.tipo} datos={modal.datos} cajas={cajas} invitacion={invitacion} onGuardar={guardar} onClose={cerrar} />)}
+    {magico && <IngresoMagico isOpen onClose={() => setMagico(false)} monedaGlobal={moneda} onConfirm={datos => registrarGastoIA(datos).catch(avisarError)} />}
+    {avisos && <Modal titulo="Notificaciones" onClose={() => setAvisos(false)}><div className={styles.avisos}>{reposicionesAbiertas.map(r => <div key={r.id} className={styles.aviso}><p className={styles.nombre}>{r.estado === 'Enviado' ? 'Envío por confirmar' : 'Reposición pendiente'}</p><p className={styles.detalle}>{r.titulo} · {<Monto valor={r.monto} />} · {r.titular}</p></div>)}{pendientesRevision.length > 0 && <div className={styles.aviso}><p className={styles.nombre}>Gastos por revisar</p><p className={styles.detalle}>{pendientesRevision.length} gastos esperan tu revisión.</p></div>}{!cantidadAvisos && <p className={styles.texto}>Sin novedades.</p>}<Button className={styles.anchoCompleto} onClick={() => { setAvisos(false); navegar(pendientesRevision.length ? 'eventos' : 'cuentas'); }}>Revisar <ArrowUpRight size={16} /></Button></div></Modal>}
+  </div>;
+}

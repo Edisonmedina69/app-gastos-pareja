@@ -1,0 +1,43 @@
+.formulario,.grupo { display:flex; flex-direction:column; gap:20px; min-width:0; }
+.formulario input:not([type=checkbox]),.formulario textarea { width:100%; min-height:44px; border:1px solid var(--border-subtle); border-radius:var(--radius-base); background:var(--bg-canvas); color:var(--text-main); padding:12px; font:400 1rem var(--font-sans); outline:none; }
+.formulario input:focus { border-color:var(--accent); }
+.formulario input[type=checkbox] { accent-color:var(--accent); width:18px; height:18px; }
+.formulario label,.etiqueta { display:block; margin-bottom:6px; font-size:.8125rem; font-weight:400; color:var(--text-muted); }
+.formulario button,.accion { display:inline-flex; min-height:44px; align-items:center; justify-content:center; gap:8px; padding:10px 14px; border-radius:var(--radius-base); color:var(--text-main); background:var(--bg-elevated); font:500 .8125rem var(--font-sans); border:1px solid transparent; cursor:pointer; }
+.formulario button[type=submit] { background:var(--accent); color:var(--text-on-accent); margin-inline-start:auto; }
+.formulario button[data-active=true] { color:var(--accent); background:var(--accent-soft); border-color:var(--border-subtle); }
+.formulario button:disabled { opacity:.4; pointer-events:none; }
+.fila { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.barra { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.grilla { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.campo { min-width:0; display:flex; flex-direction:column; gap:6px; }
+.montosDeuda { display:grid; grid-template-columns:minmax(0,5fr) minmax(80px,2fr) minmax(75px,2fr) minmax(120px,3fr); gap:16px; align-items:end; }
+.montoPrincipal { min-width:0; }
+.titulo { font:500 1rem var(--font-sans); color:var(--text-main); }
+.importe { font:400 1.375rem var(--font-mono); font-variant-numeric:tabular-nums; }
+.texto { font-size:.8125rem; line-height:1.6; color:var(--text-muted); }
+.icono { display:inline-block; color:var(--text-muted); vertical-align:middle; flex-shrink:0; }
+.acciones { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:12px; border-top:1px solid var(--border-subtle); padding-top:20px; }
+:global(.glass-card).registro { position:relative; padding:24px 0; border:0; border-bottom:1px solid var(--border-subtle); border-radius:0; background:transparent; box-shadow:none; }
+.registro h3,.registro h4 { font:500 .9375rem var(--font-sans); color:var(--text-main); }
+.registro p { font-size:.8125rem; }
+.registro button { min-height:44px; min-width:44px; background:none; color:var(--text-muted); border-radius:var(--radius-base); padding:8px; font-size:.75rem; }
+.registro button:hover { color:var(--accent); background:var(--accent-soft); }
+.registro table { width:100%; border-collapse:collapse; font-size:.75rem; }
+.registro td,.registro th { padding:12px 6px; border-bottom:1px solid var(--border-subtle); font-weight:400; text-align:start; }
+.detalle { padding-block:16px; display:flex; flex-direction:column; gap:16px; border-top:1px solid var(--border-subtle); }
+.vacio { padding-block:40px; text-align:center; color:var(--text-muted); font-size:.875rem; }
+.estado { display:inline-flex; align-items:center; gap:4px; font-size:.6875rem; color:var(--accent); background:var(--accent-soft); border-radius:calc(var(--radius-base) * .5); padding:3px 6px; }
+.cargando { animation:girar .8s linear infinite; }
+@keyframes girar { to { transform:rotate(360deg); } }
+@media(max-width:767px) { .montosDeuda { grid-template-columns:repeat(2,minmax(0,1fr)); } .grilla { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } :global(.glass-card).registro { padding-block:20px; } }
+@media(prefers-reduced-motion:reduce) { .cargando { animation:none; } }
+.control:not([type=checkbox]) { width:100%; min-height:44px; border:1px solid var(--border-subtle); border-radius:var(--radius-base); background:var(--bg-canvas); color:var(--text-main); padding:12px; font:400 1rem var(--font-sans); outline:none; }
+.control:focus { border-color:var(--accent); }
+.control[type=checkbox] { accent-color:var(--accent); width:18px; height:18px; }
+.accion[type=submit] { background:var(--accent); color:var(--text-on-accent); }
+.progreso { display:block; width:100%; height:3px; margin-block:12px; appearance:none; border:0; }
+.progreso::-webkit-progress-bar { background:var(--border-subtle); }
+.progreso::-webkit-progress-value { background:var(--accent); }
+.progreso[data-exceso=true]::-webkit-progress-value { background:var(--color-danger); }
+.progreso::-moz-progress-bar { background:var(--accent); }

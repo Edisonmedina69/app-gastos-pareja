@@ -38,7 +38,7 @@ for (const width of [390, 768, 1440, 1920]) {
     await ingresos.insertarIngresos([{concepto:'QA ingreso',monto:85000,moneda:'PYG',usuario_id:'qa-user'}]);
   });
   await visit('/historial');
-  await page.getByRole('heading',{name:'Libro Mayor'}).waitFor();
+  await page.getByRole('heading',{name:'Movimientos'}).waitFor();
   const dates=await page.locator('table tbody tr td:first-child').allTextContents();
   assert.equal(dates.length,7);
   assert(dates.every(date=>date.trim() && !/invalid/i.test(date)));

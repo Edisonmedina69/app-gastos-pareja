@@ -10,8 +10,8 @@ import { existeAlgunGastoProgramado, insertarGastosProgramados } from "./gastosP
  * existente (verificarPerfil) y el botón "Cargar Deudas Demo" de Deudas Pro.
  */
 export const DEMO_EMAIL = "demo@nandefinanza.com";
-export const NOMBRE_HOGAR_DEMO = "Hogar Demo 🧪";
-export const NOMBRE_PERFIL_DEMO = "Invitado Demo 🧪";
+export const NOMBRE_HOGAR_DEMO = "Hogar Demo ";
+export const NOMBRE_PERFIL_DEMO = "Invitado Demo ";
 
 const mes2 = (n) => String(n).padStart(2, "0");
 

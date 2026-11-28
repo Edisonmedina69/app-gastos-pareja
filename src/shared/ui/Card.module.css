@@ -1,0 +1,3 @@
+.esqueleto { min-height:20px; background:var(--bg-elevated); border-radius:var(--radius-base); animation:respirar 1.8s ease-in-out infinite alternate; }
+@keyframes respirar { from { opacity:.5; } to { opacity:.9; } }
+@media(prefers-reduced-motion:reduce) { .esqueleto { animation:none; } }

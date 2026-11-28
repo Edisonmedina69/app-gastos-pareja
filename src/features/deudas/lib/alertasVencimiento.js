@@ -14,7 +14,7 @@ export function construirAlertasVencimiento(deudas, notisActuales, { espacioId, 
       if (diffDays >= 0 && diffDays <= 2) {
         const msg = `Cuota ${c.numero_cuota} de "${d.titulo}" vence en ${diffDays === 0 ? "hoy" : diffDays + " días"}.`;
         if (!notisActuales.some((n) => n.mensaje === msg)) {
-          alertas.push({ espacio_id: espacioId, usuario_id: usuarioId, titulo: "⚠️ Vencimiento", mensaje: msg, tipo: "alerta" });
+          alertas.push({ espacio_id: espacioId, usuario_id: usuarioId, titulo: " Vencimiento", mensaje: msg, tipo: "alerta" });
         }
       }
     });
