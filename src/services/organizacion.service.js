@@ -32,6 +32,9 @@ export const cobrarCuentaPorCobrarOrg = (espacioId, { idempotencia, id, cuentaId
 export const guardarDeudaOrg = (espacioId, { id = null, titulo, monto, vencimiento, debitoAutomatico = false, cajaDebitoId = null, frecuencia = 'mensual', moneda = 'PYG' }) =>
   supabase.rpc('guardar_deuda_org', { p_espacio_id_esperado: espacioId, p_id: id, p_titulo: titulo, p_monto: monto, p_fecha_vencimiento: vencimiento, p_debito_automatico: debitoAutomatico, p_caja_debito_id: cajaDebitoId, p_frecuencia: frecuencia, p_moneda: moneda });
 export const debitarDeudaOrg = (espacioId, { idempotencia, id, tasaBase = null }) => supabase.rpc('debitar_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_tasa_base: tasaBase });
+export const pagarDeudaOrg = (espacioId, { idempotencia, id, cuentaId = null, medio = 'transferencia', comprobante = null, tasaBase = null }) =>
+  supabase.rpc('pagar_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase });
+export const archivarDeudaOrg = (espacioId, id) => supabase.rpc('archivar_deuda_org', { p_espacio_id_esperado: espacioId, p_id: id });
 export const reponerDeudaOrg = (espacioId, { idempotencia, id, medio = 'transferencia', comprobante = null }) =>
   supabase.rpc('reponer_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_medio_codigo: medio, p_comprobante_nro: comprobante || null });
 export const confirmarRecepcionDeudaOrg = (espacioId, { idempotencia, id }) => supabase.rpc('confirmar_recepcion_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id });

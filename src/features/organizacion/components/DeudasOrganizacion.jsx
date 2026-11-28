@@ -24,6 +24,8 @@ export default function DeudasOrganizacion({
   fijos,
   archivadas,
   onPagarFijo,
+  onEditarFijo,
+  onEliminarFijo,
   demo = true
 }) {
   const location = useLocation();
@@ -74,7 +76,7 @@ export default function DeudasOrganizacion({
         id: actor
       }} usuarios={usuarios} deudaExpandida={expandida} setDeudaExpandida={setExpandida} verificarSiFuePagadaEsteMes={() => false} abrirEdicionMedioPago={onDetalle} iniciarEdicionDeuda={onDetalle} eliminarDeuda={onDetalle} cerrarCicloTarjeta={onDetalle} deshacerCierreTarjeta={onDetalle} onCargarCompra={onDetalle} onAbonar={onDetalle} />)}
     </div>}
-    {!demo && (pestana === 'activas' || pestana === 'fijos') && <ListaGastosFijos deudasFijas={fijos || []} verificarSiFuePagadoEsteMes={d => Boolean(d.pagadoEsteMes)} preCargarPlantillas={onNueva} abrirNuevoFijo={onNueva} abrirEdicionFijo={onDetalle} abrirEdicionMedioPago={onDetalle} abrirPagoFijo={onPagarFijo || onDetalle} eliminarGastoFijo={onDetalle} />}
+    {!demo && (pestana === 'activas' || pestana === 'fijos') && <ListaGastosFijos deudasFijas={fijos || []} verificarSiFuePagadoEsteMes={d => Boolean(d.pagadoEsteMes)} preCargarPlantillas={onNueva} abrirNuevoFijo={onNueva} abrirEdicionFijo={onEditarFijo || onDetalle} abrirEdicionMedioPago={onEditarFijo || onDetalle} abrirPagoFijo={onPagarFijo || onDetalle} eliminarGastoFijo={onEliminarFijo || onDetalle} />}
     {demo && !controlador && pestana === 'activas' && <ListaGastosFijos deudasFijas={[{
       id: 'internet',
       concepto: 'Internet de oficina',

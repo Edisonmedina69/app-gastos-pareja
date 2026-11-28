@@ -3,6 +3,8 @@
 -- El libro (org_operaciones/org_apuntes) sigue inmutable: ajustar = revertir + reemplazar.
 -- Las deudas de organización viven en org_deudas porque deudas_maestras es solo de hogar
 -- (política restrictiva "Solo hogar activo" y trigger validar_escritura_hogar).
+-- Decisión del producto: gasto rápido, cobros, reposiciones y transferencias de eventos
+-- aceptan nro. de comprobante opcional; no exigen comprobante privado verificado.
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
@@ -162,6 +164,7 @@ begin
   select * into v_c from public.org_cuentas where espacio_id = p_espacio and id = p_cuenta;
   if not found then raise exception 'La caja no pertenece a la organización activa' using errcode = '23514'; end if;
   if not v_c.activa then raise exception 'La caja está desactivada' using errcode = '22023'; end if;
+  if p_importe_firmado is null or p_importe_firmado = 0 then raise exception 'El importe debe ser mayor a cero' using errcode = '22023'; end if;
   v_tasa := case when v_c.moneda = 'PYG' then 1 else coalesce(p_tasa, v_c.tasa_base) end;
   perform public.validar_importe_tasa_org(v_c.moneda, abs(p_importe_firmado), v_tasa, 'tasa_caja');
   insert into public.org_apuntes(espacio_id, operacion_id, cuenta_id, importe_firmado, tasa_base, importe_base_firmado, fuente_tasa)
@@ -315,6 +318,7 @@ begin
   v_id := public.reintento_operacion_org(p_espacio_id_esperado, p_idempotencia, v_hash);
   if v_id is not null then return v_id; end if;
   if nullif(trim(p_concepto),'') is null then raise exception 'Ingresá el concepto' using errcode = '22023'; end if;
+  if p_importe is null or p_importe <= 0 then raise exception 'El importe debe ser mayor a cero' using errcode = '22023'; end if;
   perform public.validar_medio_org(p_medio_codigo);
   perform 1 from public.org_cuentas where espacio_id = p_espacio_id_esperado and id = p_cuenta_id for update;
   v_id := public.asentar_operacion_org(p_espacio_id_esperado, p_tipo, p_idempotencia, v_hash, p_fecha_efectiva, p_concepto,
@@ -337,10 +341,12 @@ create table public.cuentas_por_cobrar (
   frecuencia text not null default 'unica' check (frecuencia in ('unica','mensual')),
   estado text not null default 'pendiente' check (estado in ('pendiente','cobrado')),
   movimiento_id uuid,
+  generada_por uuid,
   creado_por uuid not null references public.perfiles(id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint cuentas_por_cobrar_espacio_id_id_key unique (espacio_id, id),
+  constraint cuentas_por_cobrar_generada_fkey foreign key (espacio_id, generada_por) references public.cuentas_por_cobrar(espacio_id, id) on delete cascade,
   constraint cuentas_por_cobrar_movimiento_fkey foreign key (espacio_id, movimiento_id) references public.org_operaciones(espacio_id, id),
   constraint cuentas_por_cobrar_estado_movimiento_check check ((estado = 'cobrado') = (movimiento_id is not null))
 );
@@ -413,12 +419,12 @@ begin
   perform public.validar_importe_tasa_org(v_cc.moneda, v_cc.monto, v_tasa, 'manual_confirmada');
   v_importe := public.importe_en_caja_org(p_espacio_id_esperado, v_caja, v_cc.monto * v_tasa);
   v_op := public.asentar_operacion_org(p_espacio_id_esperado, 'cobro', p_idempotencia, v_hash, current_date,
-    v_cc.cliente_nombre || ' · ' || v_cc.concepto, p_medio_codigo, p_comprobante_nro);
+    left(v_cc.cliente_nombre || ' · ' || v_cc.concepto, 160), p_medio_codigo, p_comprobante_nro);
   perform public.asentar_apunte_org(p_espacio_id_esperado, v_op, v_caja, v_importe);
   update public.cuentas_por_cobrar set estado = 'cobrado', movimiento_id = v_op, updated_at = now() where id = v_cc.id;
   if v_cc.frecuencia = 'mensual' then
-    insert into public.cuentas_por_cobrar(espacio_id, cliente_nombre, concepto, monto, moneda, fecha_vencimiento, frecuencia, creado_por)
-      values(v_cc.espacio_id, v_cc.cliente_nombre, v_cc.concepto, v_cc.monto, v_cc.moneda, (v_cc.fecha_vencimiento + interval '1 month')::date, 'mensual', auth.uid());
+    insert into public.cuentas_por_cobrar(espacio_id, cliente_nombre, concepto, monto, moneda, fecha_vencimiento, frecuencia, generada_por, creado_por)
+      values(v_cc.espacio_id, v_cc.cliente_nombre, v_cc.concepto, v_cc.monto, v_cc.moneda, (v_cc.fecha_vencimiento + interval '1 month')::date, 'mensual', v_cc.id, auth.uid());
   end if;
   return v_op;
 end $$;
@@ -482,6 +488,67 @@ begin
   return v_id;
 end $$;
 
+-- Un pago por período: rechaza si el último pago vigente de la deuda es del mes en curso.
+create function public.validar_pago_unico_periodo_org(p_espacio uuid, p_ultimo uuid)
+returns void language plpgsql stable security definer set search_path = '' as $$
+begin
+  if p_ultimo is not null and exists (
+    select 1 from public.org_operaciones o where o.espacio_id = p_espacio and o.id = p_ultimo
+      and date_trunc('month', o.fecha_efectiva) = date_trunc('month', current_date)
+      and not exists (select 1 from public.org_operaciones r where r.espacio_id = p_espacio and r.reversa_de = o.id)
+  ) then raise exception 'Esta deuda ya se pagó este mes' using errcode = '23505'; end if;
+end $$;
+
+-- Pago de una deuda sin débito automático desde la caja elegida (por defecto la principal).
+create function public.pagar_deuda_org(
+  p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_cuenta_id uuid default null,
+  p_medio_codigo text default 'transferencia', p_comprobante_nro text default null, p_tasa_base numeric default null
+) returns uuid language plpgsql security definer set search_path = '' as $$
+declare v_d public.org_deudas%rowtype; v_op uuid; v_tasa numeric; v_caja uuid;
+  v_hash text := encode(extensions.digest(jsonb_build_array('pagar_deuda',p_id,p_cuenta_id,p_medio_codigo,nullif(trim(p_comprobante_nro),''),p_tasa_base)::text,'sha256'),'hex');
+begin
+  perform public.validar_contexto(p_espacio_id_esperado);
+  if p_idempotencia is null then raise exception 'Falta clave de idempotencia' using errcode = '22023'; end if;
+  perform 1 from public.espacios where id = p_espacio_id_esperado and tipo = 'organizacion' for update;
+  if not public.tiene_permiso(p_espacio_id_esperado,'gastos','pagar') then raise exception 'No tenés permiso para pagar' using errcode = '42501'; end if;
+  v_op := public.reintento_operacion_org(p_espacio_id_esperado, p_idempotencia, v_hash);
+  if v_op is not null then return v_op; end if;
+  select * into v_d from public.org_deudas where espacio_id = p_espacio_id_esperado and id = p_id and activa for update;
+  if not found then raise exception 'Deuda inexistente o archivada' using errcode = '22023'; end if;
+  if v_d.debito_automatico then raise exception 'Esta deuda se paga por débito automático' using errcode = '22023'; end if;
+  perform public.validar_pago_unico_periodo_org(p_espacio_id_esperado, v_d.debito_movimiento_id);
+  perform public.validar_medio_org(p_medio_codigo);
+  v_caja := coalesce(p_cuenta_id, public.caja_principal_org(p_espacio_id_esperado));
+  if v_caja is null then raise exception 'Elegí la caja de pago' using errcode = '22023'; end if;
+  v_tasa := case when v_d.moneda = 'PYG' then 1 else p_tasa_base end;
+  perform public.validar_importe_tasa_org(v_d.moneda, v_d.monto, v_tasa, 'manual_confirmada');
+  v_op := public.asentar_operacion_org(p_espacio_id_esperado, 'pago', p_idempotencia, v_hash, current_date, v_d.titulo, p_medio_codigo, p_comprobante_nro);
+  perform public.asentar_apunte_org(p_espacio_id_esperado, v_op, v_caja, -public.importe_en_caja_org(p_espacio_id_esperado, v_caja, v_d.monto * v_tasa));
+  update public.org_deudas set debito_movimiento_id = v_op,
+      fecha_vencimiento = case when frecuencia = 'mensual' then (fecha_vencimiento + interval '1 month')::date else fecha_vencimiento end,
+      activa = frecuencia = 'mensual'
+    where id = v_d.id;
+  return v_op;
+end $$;
+
+-- Baja de una deuda: queda archivada con su historial; no se archiva con una reposición abierta.
+create function public.archivar_deuda_org(p_espacio_id_esperado uuid, p_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_d public.org_deudas%rowtype;
+begin
+  perform public.validar_contexto(p_espacio_id_esperado);
+  if not public.tiene_permiso(p_espacio_id_esperado,'gastos','editar') then raise exception 'No tenés permiso para eliminar deudas' using errcode = '42501'; end if;
+  select * into v_d from public.org_deudas where espacio_id = p_espacio_id_esperado and id = p_id and activa for update;
+  if not found then raise exception 'Deuda inexistente o archivada' using errcode = '22023'; end if;
+  if v_d.debito_automatico and v_d.debito_movimiento_id is not null and v_d.estado_reposicion <> 'Recibido'
+     and public.caja_principal_org(p_espacio_id_esperado) is distinct from v_d.caja_debito_id then
+    raise exception 'Cerrá la reposición pendiente antes de eliminar la deuda' using errcode = '22023';
+  end if;
+  update public.org_deudas set activa = false where id = v_d.id;
+  insert into public.org_auditoria(espacio_id, actor_id, entidad, entidad_id, accion, cambios)
+    values(p_espacio_id_esperado, auth.uid(), 'deudas', p_id, 'archivar', jsonb_build_object('titulo', v_d.titulo));
+end $$;
+
 -- Ejecuta el débito en la caja asignada (en la fecha de pago o manualmente) y abre la reposición.
 create function public.debitar_deuda_org(p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_tasa_base numeric default null)
 returns uuid language plpgsql security definer set search_path = '' as $$
@@ -500,6 +567,7 @@ begin
      and public.caja_principal_org(p_espacio_id_esperado) is distinct from v_d.caja_debito_id then
     raise exception 'Hay una reposición abierta para esta deuda' using errcode = '22023';
   end if;
+  perform public.validar_pago_unico_periodo_org(p_espacio_id_esperado, v_d.debito_movimiento_id);
   v_tasa := case when v_d.moneda = 'PYG' then 1 else p_tasa_base end;
   perform public.validar_importe_tasa_org(v_d.moneda, v_d.monto, v_tasa, 'manual_confirmada');
   v_op := public.asentar_operacion_org(p_espacio_id_esperado, 'pago', p_idempotencia, v_hash, current_date, v_d.titulo, 'transferencia');
@@ -537,7 +605,7 @@ begin
   if v_principal = v_d.caja_debito_id then raise exception 'El débito salió de la Caja Principal; no requiere reposición' using errcode = '22023'; end if;
   select -importe_base_firmado into v_base from public.org_apuntes where espacio_id = p_espacio_id_esperado and operacion_id = v_d.debito_movimiento_id limit 1;
   v_op := public.asentar_operacion_org(p_espacio_id_esperado, 'pago', p_idempotencia, v_hash, current_date,
-    'Reposición · ' || v_d.titulo, p_medio_codigo, p_comprobante_nro);
+    left('Reposición · ' || v_d.titulo, 160), p_medio_codigo, p_comprobante_nro);
   perform public.asentar_apunte_org(p_espacio_id_esperado, v_op, v_principal, -public.importe_en_caja_org(p_espacio_id_esperado, v_principal, v_base));
   update public.org_deudas set estado_reposicion = 'Enviado', reposicion_movimiento_id = v_op where id = v_d.id;
   return v_op;
@@ -556,13 +624,17 @@ begin
   if v_op is not null then return v_op; end if;
   select * into v_d from public.org_deudas where espacio_id = p_espacio_id_esperado and id = p_id for update;
   if not found or v_d.estado_reposicion <> 'Enviado' then raise exception 'No hay una reposición enviada para confirmar' using errcode = '22023'; end if;
+  -- El titular confirma; si la caja no tiene responsable activo, puede hacerlo un admin.
   if not exists (
     select 1 from public.org_cuentas c join public.espacio_miembros m on m.espacio_id = c.espacio_id and m.id = c.responsable_id
     where c.espacio_id = p_espacio_id_esperado and c.id = v_d.caja_debito_id and m.usuario_id = auth.uid() and m.activo
-  ) then raise exception 'Solo el titular de la caja debitada confirma la recepción' using errcode = '42501'; end if;
+  ) and not (public.es_admin_espacio(p_espacio_id_esperado) and not exists (
+    select 1 from public.org_cuentas c join public.espacio_miembros m on m.espacio_id = c.espacio_id and m.id = c.responsable_id
+    where c.espacio_id = p_espacio_id_esperado and c.id = v_d.caja_debito_id and m.activo
+  )) then raise exception 'Solo el titular de la caja debitada confirma la recepción' using errcode = '42501'; end if;
   select importe_base_firmado into v_base from public.org_apuntes where espacio_id = p_espacio_id_esperado and operacion_id = v_d.reposicion_movimiento_id limit 1;
   v_op := public.asentar_operacion_org(p_espacio_id_esperado, 'cobro', p_idempotencia, v_hash, current_date,
-    'Reposición recibida · ' || v_d.titulo, 'transferencia');
+    left('Reposición recibida · ' || v_d.titulo, 160), 'transferencia');
   perform public.asentar_apunte_org(p_espacio_id_esperado, v_op, v_d.caja_debito_id, public.importe_en_caja_org(p_espacio_id_esperado, v_d.caja_debito_id, -v_base));
   update public.org_deudas set estado_reposicion = 'Recibido', recepcion_movimiento_id = v_op where id = v_d.id;
   return v_op;
@@ -746,7 +818,7 @@ begin
         where c.espacio_id = p_espacio_id_esperado and m.usuario_id = v_g.pagador_id and c.activa and c.id <> v_principal order by c.created_at limit 1));
     if v_destino is null then raise exception 'El integrante que pagó % no tiene una caja asignada', v_g.concepto using errcode = '22023'; end if;
     v_op := public.asentar_operacion_org(p_espacio_id_esperado, 'transferencia', v_clave, v_hash, current_date,
-      'Reposición · ' || v_g.concepto, 'transferencia', null, v_g.pagador_id, v_nombre);
+      left('Reposición · ' || v_g.concepto, 160), 'transferencia', null, v_g.pagador_id, v_nombre);
     perform public.asentar_apunte_org(p_espacio_id_esperado, v_op, v_principal, -public.importe_en_caja_org(p_espacio_id_esperado, v_principal, v_g.monto));
     perform public.asentar_apunte_org(p_espacio_id_esperado, v_op, v_destino, public.importe_en_caja_org(p_espacio_id_esperado, v_destino, v_g.monto));
     update public.org_evento_gastos set estado = 'transferido', movimiento_id = v_op,
@@ -768,7 +840,8 @@ begin
   perform 1 from public.org_eventos where espacio_id = p_espacio_id_esperado and id = p_evento_id and eliminado_at is null for update;
   if not found then raise exception 'Evento inexistente' using errcode = '22023'; end if;
   select exists(select 1 from public.org_evento_gastos where evento_id = p_evento_id and estado = 'transferido') into v_con_impacto;
-  if not public.tiene_permiso(p_espacio_id_esperado,'gastos', case when v_con_impacto then 'anular' else 'editar' end) then
+  if not public.tiene_permiso(p_espacio_id_esperado,'gastos', case when v_con_impacto then 'anular' else 'editar' end)
+     or (v_con_impacto and not public.tiene_permiso(p_espacio_id_esperado,'cuentas','anular')) then
     raise exception 'No tenés permiso para eliminar este evento' using errcode = '42501';
   end if;
   if v_con_impacto and nullif(trim(p_motivo),'') is null then
@@ -816,13 +889,33 @@ begin
   if p_nuevo_importe is not null and (p_nuevo_importe <= 0 or p_nuevo_importe = v_anterior) then
     raise exception 'Ingresá un monto válido.' using errcode = '22023';
   end if;
+  if p_nuevo_importe is null then
+    -- Anular en orden inverso: recepción → reposición → débito/pago; y la cuota siguiente antes que el cobro.
+    if exists (select 1 from public.org_deudas where espacio_id = p_espacio_id_esperado and reposicion_movimiento_id = v_o.id and recepcion_movimiento_id is not null) then
+      raise exception 'Primero anulá la recepción de esta reposición' using errcode = '22023';
+    end if;
+    if exists (select 1 from public.org_deudas where espacio_id = p_espacio_id_esperado and debito_movimiento_id = v_o.id and reposicion_movimiento_id is not null) then
+      raise exception 'Primero anulá la reposición de este débito' using errcode = '22023';
+    end if;
+    if exists (select 1 from public.cuentas_por_cobrar s join public.cuentas_por_cobrar c on c.espacio_id = s.espacio_id and c.id = s.generada_por
+        where c.espacio_id = p_espacio_id_esperado and c.movimiento_id = v_o.id and s.estado = 'cobrado') then
+      raise exception 'Primero anulá el cobro de la cuota siguiente' using errcode = '22023';
+    end if;
+  end if;
   v_rev := public.revertir_operacion_caja_org(p_espacio_id_esperado, public.clave_derivada_org(p_idempotencia,'reversion'), v_o.id, p_motivo);
   if p_nuevo_importe is null then
     update public.org_evento_gastos set estado = 'anulado',
         auditoria = auditoria || jsonb_build_array(jsonb_build_object('accion','Anulado','actor',auth.uid(),'motivo',trim(p_motivo),'fecha',now()))
       where espacio_id = p_espacio_id_esperado and movimiento_id = v_o.id;
+    delete from public.cuentas_por_cobrar s using public.cuentas_por_cobrar c
+      where s.espacio_id = p_espacio_id_esperado and c.espacio_id = s.espacio_id and s.generada_por = c.id
+        and c.movimiento_id = v_o.id and s.estado = 'pendiente';
     update public.cuentas_por_cobrar set estado = 'pendiente', movimiento_id = null, updated_at = now()
       where espacio_id = p_espacio_id_esperado and movimiento_id = v_o.id;
+    -- Pago o débito anulado: la deuda vuelve al período y vencimiento anteriores.
+    update public.org_deudas set debito_movimiento_id = null, estado_reposicion = 'Pendiente', activa = true,
+        fecha_vencimiento = case when frecuencia = 'mensual' then (fecha_vencimiento - interval '1 month')::date else fecha_vencimiento end
+      where espacio_id = p_espacio_id_esperado and debito_movimiento_id = v_o.id;
     update public.org_deudas set estado_reposicion = 'Pendiente', reposicion_movimiento_id = null
       where espacio_id = p_espacio_id_esperado and reposicion_movimiento_id = v_o.id;
     update public.org_deudas set estado_reposicion = 'Enviado', recepcion_movimiento_id = null
@@ -874,13 +967,14 @@ revoke all on function
   public.saldo_cuenta_org(uuid,uuid), public.caja_principal_org(uuid), public.miembro_actual_org(uuid),
   public.asentar_operacion_org(uuid,text,uuid,text,date,text,text,text,uuid,text,uuid,boolean),
   public.asentar_apunte_org(uuid,uuid,uuid,numeric,numeric), public.importe_en_caja_org(uuid,uuid,numeric),
-  public.revertir_operacion_caja_org(uuid,uuid,uuid,text),
+  public.revertir_operacion_caja_org(uuid,uuid,uuid,text), public.validar_pago_unico_periodo_org(uuid,uuid),
   public.actualizar_perfil_org(uuid,text,text,text,text,boolean), public.listar_equipo_org(uuid), public.obtener_foto_espacio_org(uuid),
   public.configurar_caja_org(uuid,uuid,boolean,uuid,boolean,numeric), public.crear_caja_org(uuid,text,text,uuid,boolean,numeric),
   public.registrar_movimiento_caja_org(uuid,uuid,text,uuid,numeric,text,text,text,numeric,date,boolean),
   public.guardar_cuenta_por_cobrar_org(uuid,uuid,text,text,numeric,date,text,text), public.eliminar_cuenta_por_cobrar_org(uuid,uuid),
   public.cobrar_cuenta_por_cobrar_org(uuid,uuid,uuid,uuid,text,text,numeric),
   public.guardar_deuda_org(uuid,uuid,text,numeric,date,boolean,uuid,text,text), public.debitar_deuda_org(uuid,uuid,uuid,numeric),
+  public.pagar_deuda_org(uuid,uuid,uuid,uuid,text,text,numeric), public.archivar_deuda_org(uuid,uuid),
   public.reponer_deuda_org(uuid,uuid,uuid,text,text), public.confirmar_recepcion_deuda_org(uuid,uuid,uuid),
   public.crear_evento_org(uuid,text,text,date,uuid[]),
   public.registrar_gasto_evento_org(uuid,uuid,text,numeric,text,numeric,uuid,text,text,text),
@@ -898,6 +992,7 @@ grant execute on function
   public.guardar_cuenta_por_cobrar_org(uuid,uuid,text,text,numeric,date,text,text), public.eliminar_cuenta_por_cobrar_org(uuid,uuid),
   public.cobrar_cuenta_por_cobrar_org(uuid,uuid,uuid,uuid,text,text,numeric),
   public.guardar_deuda_org(uuid,uuid,text,numeric,date,boolean,uuid,text,text), public.debitar_deuda_org(uuid,uuid,uuid,numeric),
+  public.pagar_deuda_org(uuid,uuid,uuid,uuid,text,text,numeric), public.archivar_deuda_org(uuid,uuid),
   public.reponer_deuda_org(uuid,uuid,uuid,text,text), public.confirmar_recepcion_deuda_org(uuid,uuid,uuid),
   public.crear_evento_org(uuid,text,text,date,uuid[]),
   public.registrar_gasto_evento_org(uuid,uuid,text,numeric,text,numeric,uuid,text,text,text),
@@ -910,6 +1005,6 @@ grant execute on function
   public.caja_principal_org(uuid), public.miembro_actual_org(uuid),
   public.asentar_operacion_org(uuid,text,uuid,text,date,text,text,text,uuid,text,uuid,boolean),
   public.asentar_apunte_org(uuid,uuid,uuid,numeric,numeric), public.importe_en_caja_org(uuid,uuid,numeric),
-  public.revertir_operacion_caja_org(uuid,uuid,uuid,text)
+  public.revertir_operacion_caja_org(uuid,uuid,uuid,text), public.validar_pago_unico_periodo_org(uuid,uuid)
 to service_role;
 commit;

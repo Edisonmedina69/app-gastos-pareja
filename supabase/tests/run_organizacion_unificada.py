@@ -56,7 +56,7 @@ try:
     sql(migration)
     salida = sql((root / 'supabase/tests/organizacion_unificada_test.sql').read_text())
     oks = salida.stderr.count('NOTICE:  OK')
-    assert oks >= 43, f'Se esperaban 43 verificaciones, hubo {oks}'
+    assert oks >= 60, f'Se esperaban 60 verificaciones, hubo {oks}'
     sql(rollback)
     assert dump() == antes, 'El rollback no restauró el esquema previo'
     sql(migration)

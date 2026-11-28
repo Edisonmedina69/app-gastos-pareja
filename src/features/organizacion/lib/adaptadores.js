@@ -2,6 +2,10 @@
  * Adaptadores puros entre las filas de Supabase y la forma exacta que consumen
  * los componentes aprobados del prototipo (claves por nombre visible, estados en texto).
  */
+/** Fecha local YYYY-MM-DD (toISOString usa UTC y adelanta el día desde las 21:00 en Paraguay). */
+export function fechaLocal(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 export const ROLES_EQUIPO = ['Admin', 'Cargar y ver', 'Solo ver'];
 const PLANTILLA_A_ROL = { admin: 'Admin', miembro: 'Cargar y ver', contador: 'Cargar y ver', lectura: 'Solo ver' };
 const ROL_A_PLANTILLA = { Admin: 'admin', 'Cargar y ver': 'miembro', 'Solo ver': 'lectura' };
@@ -119,7 +123,7 @@ export function adaptarMovimientos(filas = [], clavePorUsuario = {}, eventosPorN
 const iniciales = nombre => String(nombre || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
 
 /** Cuentas por cobrar con el estado visible del prototipo (Pendiente | Vencido | Cobrado). */
-export function adaptarCuentasPorCobrar(filas = [], hoy = new Date().toISOString().slice(0, 10)) {
+export function adaptarCuentasPorCobrar(filas = [], hoy = fechaLocal()) {
   return filas.map(f => ({
     id: f.id,
     nombre: f.cliente_nombre,
@@ -212,7 +216,7 @@ const fechaCorta = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
  * Vista completa de la organización a partir de las lecturas crudas de Supabase.
  * `usuarioId` es el usuario logueado (define actor y permisos de interfaz).
  */
-export function construirVistaOrganizacion(raw, usuarioId, hoy = new Date().toISOString().slice(0, 10)) {
+export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
   const equipo = adaptarEquipo(raw.equipo);
   const cajas = adaptarCajas(raw.cajas, equipo.clavePorUsuario);
   const eventos = adaptarEventos(raw.eventos, raw.participantes, raw.gastosEventos, equipo.clavePorUsuario);
@@ -230,7 +234,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = new Date().toIS
   const deudasActivas = raw.deudas.filter(d => d.activa);
   const pagadoMes = movimientos.filter(m => !m.anulado && m.tipo === 'Egreso' && m.fecha.startsWith(mes) && raw.deudas.some(d => d.debito_movimiento_id === m.id));
   const enSieteDias = new Date(`${hoy}T12:00:00`); enSieteDias.setDate(enSieteDias.getDate() + 7);
-  const proximas = deudasActivas.filter(d => d.fecha_vencimiento <= enSieteDias.toISOString().slice(0, 10));
+  const proximas = deudasActivas.filter(d => d.fecha_vencimiento <= fechaLocal(enSieteDias));
   const porReponer = totalPorReponer(reposiciones);
   const vencidas = clientes.filter(c => c.estado === 'Vencido').length;
   return {
@@ -243,7 +247,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = new Date().toIS
       porReponer, detallePorReponer: reposiciones.filter(r => r.estado !== 'Recibido').map(r => r.caja).join(' · ') || 'Sin reposiciones',
       pagado: pagadoMes.reduce((s, m) => s + m.monto, 0), detallePagado: `${pagadoMes.length} ${pagadoMes.length === 1 ? 'compromiso' : 'compromisos'} al día`,
     },
-    fijos: deudasActivas.map(d => ({ id: d.id, concepto: d.titulo, categoria: d.debito_automatico ? 'Débito automático' : 'Fijo', dia_recurrencia: Number(d.fecha_vencimiento.slice(8, 10)), para_quien: cajas.find(c => c.id === d.caja_debito_id)?.nombre || 'Equipo', medio_pago: 'transferencia', monto: numero(d.monto), moneda: d.moneda || 'PYG', debito_automatico: d.debito_automatico, pagadoEsteMes: Boolean(d.debito_movimiento_id) && d.fecha_vencimiento.slice(0, 7) > mes })),
+    fijos: deudasActivas.map(d => ({ id: d.id, concepto: d.titulo, categoria: d.debito_automatico ? 'Débito automático' : 'Fijo', dia_recurrencia: Number(d.fecha_vencimiento.slice(8, 10)), para_quien: cajas.find(c => c.id === d.caja_debito_id)?.nombre || 'Equipo', medio_pago: 'transferencia', monto: numero(d.monto), moneda: d.moneda || 'PYG', debito_automatico: d.debito_automatico, vencimiento: d.fecha_vencimiento, caja_debito_id: d.caja_debito_id, pagadoEsteMes: Boolean(d.debito_movimiento_id) && d.fecha_vencimiento.slice(0, 7) > mes })),
     archivadas: raw.deudas.filter(d => !d.activa).map(d => ({ id: d.id, titulo: d.titulo, monto: numero(d.monto), detalle: `Finalizado · ${fechaCorta(d.fecha_vencimiento)}` })),
     programados: ingresosMensualesDesdeCuentas(clientes),
     detalleVencidas: vencidas === 1 ? '1 mensualidad vencida' : `${vencidas} mensualidades vencidas`,

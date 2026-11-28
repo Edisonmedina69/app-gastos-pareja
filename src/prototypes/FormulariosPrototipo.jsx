@@ -10,6 +10,7 @@ import { Button, Field, Input, Select, Modal, SelectorCatalogo } from '../shared
 import { Avatar, Estado } from '../features/organizacion/components/FinanzasUI';
 import { avisarExito, avisarError } from '../shared/lib/avisos';
 import { personas as personasEjemplo } from './datos';
+import { fechaLocal } from '../features/organizacion/lib/adaptadores';
 const titulos = {
   gasto: 'Gasto rápido',
   gastoEvento: 'Agregar gasto al evento',
@@ -39,13 +40,14 @@ export default function FormulariosPrototipo({
   demo = true
 }) {
   const bloqueo = useRef(false);
-  const titulo = tipo === 'reponer' ? `Reponer a ${reposicion.titular}` : titulos[tipo];
+  const titulo = tipo === 'reponer' ? `Reponer a ${reposicion.titular}` : tipo === 'deuda' && datos?.id ? 'Editar deuda / fijo' : titulos[tipo];
+  const editandoDeuda = tipo === 'deuda' && datos?.id ? datos : null;
   const [guardando, setGuardando] = useState(false);
   const [archivo, setArchivo] = useState(null);
   const [preview, setPreview] = useState('');
-  const [debito, setDebito] = useState(true);
+  const [debito, setDebito] = useState(() => tipo === 'deuda' && datos?.id ? Boolean(datos.debito_automatico) : true);
   const [presupuesto, setPresupuesto] = useState('');
-  const [montoFormateado, setMontoFormateado] = useState('');
+  const [montoFormateado, setMontoFormateado] = useState(() => tipo === 'deuda' && datos?.id ? formatarInput(String(datos.monto)) : '');
   const montoGasto = desformatearInput(montoFormateado) || 0;
   const [moneda, setMoneda] = useState('PYG');
   const [tasaManual, setTasaManual] = useState(null);
@@ -70,7 +72,7 @@ export default function FormulariosPrototipo({
     }
   }
   const campo = (label, name, props = {}) => <Field label={label}>{accesibles => <Input {...accesibles} name={name} {...props} />}</Field>;
-  const selectorCaja = <Field label={tipo === 'deuda' ? '¿De qué caja se debita?' : tipo === 'cobro' ? 'Caja destino' : 'Caja'}>{props => <Select {...props} name="caja" defaultValue={obtenerCajaUsuario(cajas, actor)}>{cajas.map(c => <option key={c.id} value={c.id}>{c.nombre} · {c.responsable}</option>)}</Select>}</Field>;
+  const selectorCaja = <Field label={tipo === 'deuda' ? '¿De qué caja se debita?' : tipo === 'cobro' ? 'Caja destino' : 'Caja'}>{props => <Select {...props} name="caja" defaultValue={editandoDeuda?.caja_debito_id || obtenerCajaUsuario(cajas, actor)}>{cajas.map(c => <option key={c.id} value={c.id}>{c.nombre} · {c.responsable}</option>)}</Select>}</Field>;
   const responsable = <Field label="Responsable">{props => <Select {...props} name="responsable">{personas.map(p => <option key={p}>{p}</option>)}</Select>}</Field>;
   const adjunto = <div className={styles.adjunto}><label className={styles.cargarArchivo}><UploadCloud size={24} className={styles.secundario} /><span className={styles.archivoInfo}><span className={styles.nombre}>{archivo ? archivo.name : 'Adjuntar comprobante'}</span><span className={styles.meta}>Opcional · Imagen o PDF</span></span><input aria-label="Adjunto (opcional)" type="file" accept="image/*,application/pdf" className={styles.oculto} onChange={e => {
         const nuevo = e.target.files[0] || null;
@@ -111,6 +113,7 @@ export default function FormulariosPrototipo({
       {['gasto', 'gastoEvento', 'programar', 'deuda', 'cuentaCobrar'].includes(tipo) && <div className={styles.filaConcepto}><div className={styles.concepto}>{campo('Concepto', 'concepto', {
             placeholder: 'Ej. Compra de insumos',
             required: true,
+            defaultValue: editandoDeuda?.concepto,
             maxLength: 100
           })}</div>{campo('Monto', 'monto', {
           value: montoFormateado,
@@ -138,7 +141,7 @@ export default function FormulariosPrototipo({
       {tipo === 'deuda' && <>{campo('Vencimiento', 'fecha', {
           type: 'date',
           required: true,
-          defaultValue: demo ? '2026-12-05' : new Date().toISOString().slice(0, 10)
+          defaultValue: editandoDeuda?.vencimiento || (demo ? '2026-12-05' : fechaLocal())
         })}<label className={styles.checkbox}><input type="checkbox" name="debito" checked={debito} onChange={e => setDebito(e.target.checked)} /><span className={styles.texto}>¿Tiene débito automático?</span></label>{debito && selectorCaja}</>}
       {['gastoEvento', 'cobro', 'programar'].includes(tipo) && selectorCaja}
       {tipo === 'reponer' && <div className={styles.cajaOrigen}><span className={styles.secundario}>Caja origen</span><span>{cajas.find(c => c.principal)?.nombre}</span></div>}
@@ -159,7 +162,7 @@ export default function FormulariosPrototipo({
         })}<Field label="Tipo">{props => <SelectorCatalogo {...props} grupo="tipo_evento" name="tipo" />}</Field>{campo('Fecha', 'fecha', {
           type: 'date',
           required: true,
-          defaultValue: demo ? '2026-11-27' : new Date().toISOString().slice(0, 10)
+          defaultValue: demo ? '2026-11-27' : fechaLocal()
         })}<fieldset><legend className={styles.legend}>Participantes</legend><div className={styles.participantes}>{participantes.map(p => <span key={p} className={styles.chip}><Avatar nombre={p} className={styles.avatar} /><span className={styles.texto}>{p}</span><button type="button" aria-label={`Quitar a ${p}`} onClick={() => setParticipantes(ps => ps.filter(n => n !== p))} className={styles.quitar}>×</button><input type="hidden" name="integrantes" value={p} /></span>)}</div><Select searchable aria-label="Agregar participante" className={styles.agregarParticipante} value="" onChange={e => {
             if (e.target.value) setParticipantes(ps => [...ps, e.target.value]);
           }}><option value="" disabled>+ Agregar participante</option>{personas.filter(p => !participantes.includes(p)).map(p => <option key={p}>{p}</option>)}</Select></fieldset>{error && <p role="alert" className={styles.error}>{error}</p>}</>}

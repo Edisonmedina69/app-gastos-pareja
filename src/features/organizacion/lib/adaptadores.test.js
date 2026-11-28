@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { construirVistaOrganizacion, adaptarEquipo, adaptarCajas, adaptarMovimientos, adaptarCuentasPorCobrar, adaptarEventos, adaptarReposiciones, totalPorReponer, plantillaDeRol, rolDePlantilla, rolInterfaz, ingresosMensualesDesdeCuentas, proximosVencimientos } from './adaptadores.js';
+import { fechaLocal, construirVistaOrganizacion, adaptarEquipo, adaptarCajas, adaptarMovimientos, adaptarCuentasPorCobrar, adaptarEventos, adaptarReposiciones, totalPorReponer, plantillaDeRol, rolDePlantilla, rolInterfaz, ingresosMensualesDesdeCuentas, proximosVencimientos } from './adaptadores.js';
 import { obtenerCajaUsuario } from '../../../shared/lib/cajas.js';
 
 const equipoFilas = [
@@ -137,4 +137,9 @@ test('vista completa: actor logueado, reposición pendiente por caja y KPIs real
   assert.equal(v.fijos[0].dia_recurrencia, 15);
   assert.equal(v.fotoEspacio, 'https://x/org.png');
   assert.equal(v.movimientos[0].cajaNombre, 'Caja de Edison');
+});
+
+test('fecha local: a las 22:00 de Paraguay sigue siendo el mismo día', () => {
+  assert.equal(fechaLocal(new Date(2026, 10, 28, 22, 30)), '2026-11-28');
+  assert.equal(fechaLocal(new Date(2026, 0, 5, 0, 1)), '2026-01-05');
 });

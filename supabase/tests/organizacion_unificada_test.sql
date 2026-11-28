@@ -115,11 +115,61 @@ select pg_temp.check((select estado_reposicion from public.org_deudas where id=:
 reset role;
 select pg_temp.check(pg_temp.saldo(:'c_edi')=1200000 and pg_temp.saldo(:'c_pri')=8080000,'reposición neta: Edison restituido, principal descontada');
 
+-- Revisión PR #46: correcciones
+select pg_temp.como(1);
+select pg_temp.check(pg_temp.rechaza(format($$select public.registrar_movimiento_caja_org(%L,gen_random_uuid(),'pago',%L,-500000,'Negativo')$$,:'org',:'c_pri')),'importe negativo rechazado');
+select pg_temp.check(pg_temp.rechaza(format($$select public.registrar_movimiento_caja_org(%L,gen_random_uuid(),'cobro',%L,0,'Cero')$$,:'org',:'c_pri')),'importe cero rechazado');
+-- Cobro mensual anulado no duplica la cuota siguiente
+select public.guardar_cuenta_por_cobrar_org(:'org',null,'Cliente Mensual','Soporte',100000,current_date,'mensual') as cxm \gset
+select public.cobrar_cuenta_por_cobrar_org(:'org',gen_random_uuid(),:'cxm') as op_cxm \gset
+select id as cxm_sig from public.cuentas_por_cobrar where generada_por=:'cxm' \gset
+select public.cobrar_cuenta_por_cobrar_org(:'org',gen_random_uuid(),:'cxm_sig') as op_cxm_sig \gset
+select pg_temp.check(pg_temp.rechaza(format($$select public.ajustar_movimiento_caja_org(%L,gen_random_uuid(),%L,'error')$$,:'org',:'op_cxm')),'no se anula un cobro con la cuota siguiente ya cobrada');
+select public.ajustar_movimiento_caja_org(:'org',gen_random_uuid(),:'op_cxm_sig','error');
+select public.ajustar_movimiento_caja_org(:'org',gen_random_uuid(),:'op_cxm','error');
+select pg_temp.check((select count(*) from public.cuentas_por_cobrar where cliente_nombre='Cliente Mensual')=1 and (select estado from public.cuentas_por_cobrar where id=:'cxm')='pendiente','anular el cobro mensual borra la cuota generada');
+-- Concepto largo no rompe el cobro ni la transferencia
+select public.guardar_cuenta_por_cobrar_org(:'org',null,repeat('C',120),repeat('x',160),1000,current_date) as cxl \gset
+select pg_temp.check(public.cobrar_cuenta_por_cobrar_org(:'org',gen_random_uuid(),:'cxl') is not null,'cliente + concepto largos se truncan a 160');
+-- Deuda manual: pagar una vez por mes, anular y archivar
+select public.guardar_deuda_org(:'org',null,'Alquiler',500000,current_date,false,null) as alq \gset
+select public.pagar_deuda_org(:'org',gen_random_uuid(),:'alq') as op_alq \gset
+select pg_temp.check(pg_temp.rechaza(format($$select public.pagar_deuda_org(%L,gen_random_uuid(),%L)$$,:'org',:'alq')),'deuda manual no se paga dos veces en el mes');
+select pg_temp.check((select fecha_vencimiento from public.org_deudas where id=:'alq')=(current_date + interval '1 month')::date,'pago manual avanza el vencimiento');
+select public.ajustar_movimiento_caja_org(:'org',gen_random_uuid(),:'op_alq','pago duplicado');
+select pg_temp.check((select fecha_vencimiento from public.org_deudas where id=:'alq')=current_date and (select debito_movimiento_id from public.org_deudas where id=:'alq') is null,'anular el pago restaura el vencimiento');
+select public.archivar_deuda_org(:'org',:'alq');
+select pg_temp.check(not (select activa from public.org_deudas where id=:'alq'),'deuda archivada');
+-- Débito: un solo débito por mes y anulación en orden inverso
+select public.guardar_deuda_org(:'org',null,'Dominio',100000,current_date,true,:'c_pri') as dom \gset
+select public.debitar_deuda_org(:'org',gen_random_uuid(),:'dom');
+select pg_temp.check(pg_temp.rechaza(format($$select public.debitar_deuda_org(%L,gen_random_uuid(),%L)$$,:'org',:'dom')),'débito automático no se repite en el mes');
+select debito_movimiento_id as op_deb, reposicion_movimiento_id as op_rep, recepcion_movimiento_id as op_rec from public.org_deudas where id=:'deuda' \gset
+select pg_temp.check(pg_temp.rechaza(format($$select public.ajustar_movimiento_caja_org(%L,gen_random_uuid(),%L,'x')$$,:'org',:'op_rep')),'no se anula la reposición antes que la recepción');
+select pg_temp.check(pg_temp.rechaza(format($$select public.ajustar_movimiento_caja_org(%L,gen_random_uuid(),%L,'x')$$,:'org',:'op_deb')),'no se anula el débito antes que la reposición');
+select public.ajustar_movimiento_caja_org(:'org',gen_random_uuid(),:'op_rec','error de recepción');
+select pg_temp.check((select estado_reposicion from public.org_deudas where id=:'deuda')='Enviado','anular la recepción vuelve a Enviado');
+select public.ajustar_movimiento_caja_org(:'org',gen_random_uuid(),:'op_rep','error de reposición');
+select public.ajustar_movimiento_caja_org(:'org',gen_random_uuid(),:'op_deb','débito rechazado por el banco');
+select pg_temp.check((select debito_movimiento_id is null and estado_reposicion='Pendiente' from public.org_deudas where id=:'deuda'),'anular el débito cierra la reposición');
+reset role;
+select pg_temp.check(pg_temp.saldo(:'c_edi')=1200000,'saldo de Edison íntegro tras anular débito, reposición y recepción');
+-- Caja sin responsable: admin confirma la recepción
+select pg_temp.como(1);
+select public.crear_caja_org(:'org','Caja sin responsable','PYG') as c_sin \gset
+select public.guardar_deuda_org(:'org',null,'Licencia',50000,current_date,true,:'c_sin') as lic \gset
+select public.debitar_deuda_org(:'org',gen_random_uuid(),:'lic');
+select public.reponer_deuda_org(:'org',gen_random_uuid(),:'lic');
+select public.confirmar_recepcion_deuda_org(:'org',gen_random_uuid(),:'lic');
+select pg_temp.check((select estado_reposicion from public.org_deudas where id=:'lic')='Recibido','admin confirma si la caja no tiene responsable');
+reset role;
+
+select pg_temp.saldo(:'c_pri') as pri0 \gset
 -- #44 Eventos: OK bloqueado a involucrados y transferencia desde Caja Principal
 select pg_temp.como(2);
 select public.crear_evento_org(:'org','Viaje visita a cliente CDE','viaje',current_date,array['60000000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000004']::uuid[]) as ev \gset
 select public.registrar_gasto_evento_org(:'org',:'ev','Combustible',250000,'PYG',1,:'c_edi') as g1 \gset
-select public.registrar_gasto_evento_org(:'org',:'ev','Hospedaje',280000,'PYG',1,:'c_edi') as g2 \gset
+select public.registrar_gasto_evento_org(:'org',:'ev',repeat('H',160),280000,'PYG',1,:'c_edi') as g2 \gset
 select pg_temp.check(pg_temp.rechaza(format($$select public.aprobar_gastos_evento_org(%L,%L,array[%L]::uuid[])$$,:'org',:'ev',:'g1')),'involucrado no se da el OK');
 reset role;
 select pg_temp.como(4);
@@ -131,15 +181,22 @@ select pg_temp.check(public.aprobar_gastos_evento_org(:'org',:'ev',array[:'g1',:
 select pg_temp.check(pg_temp.rechaza(format($$select public.transferir_gastos_evento_org(%L,gen_random_uuid(),%L,array[%L,%L,%L]::uuid[])$$,:'org',:'ev',:'g1',:'g2',:'g3')),'gasto sin caja destino bloquea la transferencia');
 select pg_temp.check(public.transferir_gastos_evento_org(:'org','65000000-0000-4000-8000-000000000001',:'ev',array[:'g1',:'g2']::uuid[])=2,'transferencia de gastos con OK');
 reset role;
-select pg_temp.check(pg_temp.saldo(:'c_edi')=1730000 and pg_temp.saldo(:'c_pri')=7550000,'transferencia acredita a Edison desde la principal');
+select pg_temp.check(pg_temp.saldo(:'c_edi')=1730000 and pg_temp.saldo(:'c_pri')=:pri0 - 530000,'transferencia acredita a Edison desde la principal');
 select pg_temp.como(4);
 select pg_temp.check(pg_temp.rechaza(format($$select public.editar_gasto_evento_org(%L,%L,'x',1)$$,:'org',:'g1')),'transferido no se edita directo');
+reset role;
+select pg_temp.como(1);
+select id as m_nel from public.espacio_miembros where espacio_id=:'org' and usuario_id='60000000-0000-4000-8000-000000000003' \gset
+select public.actualizar_permisos_miembro(:'org',:'m_nel','[{"recurso":"gastos","accion":"anular","permitido":true}]');
+reset role;
+select pg_temp.como(3);
+select pg_temp.check(pg_temp.rechaza(format($$select public.eliminar_evento_org(%L,gen_random_uuid(),%L,'sin permiso')$$,:'org',:'ev')),'eliminar evento con transferencias exige cuentas.anular');
 reset role;
 select pg_temp.como(1);
 select pg_temp.check(pg_temp.rechaza(format($$select public.eliminar_evento_org(%L,gen_random_uuid(),%L)$$,:'org',:'ev')),'eliminar evento con transferencias exige motivo');
 select public.eliminar_evento_org(:'org','66000000-0000-4000-8000-000000000001',:'ev','Viaje cancelado');
 reset role;
-select pg_temp.check(pg_temp.saldo(:'c_edi')=1200000 and pg_temp.saldo(:'c_pri')=8080000,'eliminar evento revierte saldos');
+select pg_temp.check(pg_temp.saldo(:'c_edi')=1200000 and pg_temp.saldo(:'c_pri')=:pri0,'eliminar evento revierte saldos');
 select pg_temp.check((select count(*) from public.org_evento_gastos where evento_id=:'ev' and estado='anulado')=2,'gastos transferidos quedan anulados con auditoría');
 
 -- #45 Equipo en 1 clic y aislamiento
