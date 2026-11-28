@@ -42,7 +42,12 @@ Por cada hogar, en una transacción y con respaldo previo en el esquema `respald
 3. `gastos` → `pago` en la caja del pagador · `ingresos_mensuales` → `cobro` · deudas/cuotas/tarjetas → tablas de la etapa 1 · `gastos_programados` → gastos fijos / previsiones · `ingresos_programados` + `historial_salarios` → sueldos.
 4. Verificación automática por hogar: cantidades y sumas por mes, persona y moneda iguales antes y después.
 
-Se ensaya primero en réplica local con copia anonimizada. **Decisión pendiente antes de esta etapa:** los saldos de caja resultantes serán ingresos − gastos históricos de cada persona (pueden quedar negativos); alternativa: asiento de saldo inicial confirmado por cada familia.
+Se ensaya primero en réplica local con copia anonimizada.
+
+**Decisión de saldos (28/11/2026):** el historial completo se importa tal cual (Movimientos, reportes y salud financiera siguen mostrando lo de siempre), pero ninguna caja hereda un saldo inventado:
+- Al final de la migración, cada caja recibe un asiento **"Saldo de apertura"** que la deja exactamente en Gs. 0. Ninguna caja queda negativa por datos que la app familiar nunca controló.
+- El primer ingreso de un admin muestra el aviso "Confirmá el saldo real de tus cajas". Cada familia carga lo que realmente tiene con un ingreso "Saldo inicial", usando el flujo existente de la caja (sin pantallas nuevas).
+- Los asientos de apertura quedan en el libro con motivo y se pueden ajustar o anular con el flujo de auditoría, como cualquier otro registro.
 
 ## Etapa 3 — Limpieza (repo sin duplicados)
 
