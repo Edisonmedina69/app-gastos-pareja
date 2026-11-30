@@ -11,12 +11,13 @@ import styles from './InicioOrganizacion.module.css';
 const VENCIMIENTOS_EJEMPLO=[['05','DIC','Equipos de trabajo','Cuota 8 de 12 · Caja Principal',480000],['30','NOV','Internet de oficina','Débito automático · Caja Principal',220000]];
 const REPOSICION_EJEMPLO={titulo:'Servidor Cloud / Hosting',detalle:'Caja de Edison · Débito realizado'};
 // Las props opcionales reciben datos reales; sin ellas se conserva el ejemplo aprobado.
-export default function InicioOrganizacion({cajas,movimientos,clientes,deudas,moneda,reposicion,onNuevaCaja,onReponer,onNavegar,actor='Fernando',perfiles={},onTransferir,reposicionPorCaja,porReponer,vencimientos=VENCIMIENTOS_EJEMPLO,reposicionDestacada=REPOSICION_EJEMPLO,hoy=new Date(2026,10,27)}) {
+export default function InicioOrganizacion({cajas,movimientos,clientes,deudas,moneda,reposicion,onNuevaCaja,onReponer,onNavegar,actor='Fernando',perfiles={},onTransferir,reposicionPorCaja,porReponer,vencimientos=VENCIMIENTOS_EJEMPLO,reposicionDestacada=REPOSICION_EJEMPLO,hoy=new Date(2026,10,27),salud:saludReal}) {
  const [vistaSalud,setVistaSalud]=useState('familiar');
  const oculto=useMontosOcultos();
  const {tasa}=useCotizacion(moneda);
  const ingresos=movimientos.filter(m=>m.tipo==='Ingreso'&&!m.anulado);
- const salud=calcularSaludFinanciera({usuarioActual:{id:actor},deudas,ingresos,gastos:movimientos.filter(m=>m.tipo==='Egreso'&&!m.anulado),gastosProgramados:[]},hoy);
+ // Con datos reales la salud llega calculada (deudas, ingresos y cajas de la organización); el ejemplo la calcula acá.
+ const salud=saludReal||calcularSaludFinanciera({usuarioActual:{id:actor},deudas,ingresos,gastos:movimientos.filter(m=>m.tipo==='Egreso'&&!m.anulado),gastosProgramados:[]},hoy);
  const indice=Math.round(salud[vistaSalud].indice);
  const base=c=>c.saldo*((c.moneda||'PYG')==='PYG'?1:c.tasa_base||0);
  const importe=valor=>tasa?<Monto valor={valor/tasa} moneda={moneda}/>:<span>Consultando…</span>;

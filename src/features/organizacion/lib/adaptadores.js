@@ -1,3 +1,5 @@
+import { calcularSaludFinanciera } from '../../dashboard/lib/saludFinanciera.js';
+
 /**
  * Adaptadores puros entre las filas de Supabase y la forma exacta que consumen
  * los componentes aprobados del prototipo (claves por nombre visible, estados en texto).
@@ -252,6 +254,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
   ];
   const porReponer = totalPorReponer(reposiciones);
   const vencidas = clientes.filter(c => c.estado === 'Vencido').length;
+  const ingresosProgramados = adaptarIngresosProgramados(raw.ingresosProgramados, raw.acreditaciones, raw.historialSalarios, movimientos, cajas, equipo.clavePorUsuario, hoy);
   return {
     ...equipo, actor, cajas, movimientos, clientes, eventos, reposiciones, porReponer,
     reposicionPorCaja: Object.fromEntries(reposiciones.filter(r => r.estado !== 'Recibido').map(r => [r.cajaId, r.estado])),
@@ -281,7 +284,11 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
       ...todosPrestamos.filter(d => d.finalizado).map(d => ({ id: d.id, titulo: d.titulo, monto: d.totalPagado, detalle: `${d.cuotas_detalle.length} de ${d.cuotas_detalle.length} cuotas · Finalizado el ${fechaCorta(d.cuotas_detalle.at(-1)?.fecha_vencimiento)}` })),
     ],
     // Sueldos e ingresos programados reales (etapa 1e) con su acreditación del mes.
-    ...adaptarIngresosProgramados(raw.ingresosProgramados, raw.acreditaciones, raw.historialSalarios, movimientos, cajas, equipo.clavePorUsuario, hoy),
+    ...ingresosProgramados,
+    // Salud financiera con las deudas, ingresos y cajas reales (etapa 1f).
+    salud: saludOrganizacion({ usuarioId, movimientos, cajas, deudas: [...tarjetas, ...prestamos],
+      programados: ingresosProgramados.programados,
+      acreditaciones: raw.acreditaciones, integrantes: Object.keys(equipo.clavePorUsuario).length }, hoy),
     detalleVencidas: vencidas === 1 ? '1 mensualidad vencida' : `${vencidas} mensualidades vencidas`,
     fotoEspacio: raw.fotoEspacio || '',
   };
@@ -428,4 +435,30 @@ export function adaptarIngresosProgramados(programados = [], acreditaciones = []
       motivo: programadoPorId[h.ingreso_programado_id] ? `${h.motivo} · ${programadoPorId[h.ingreso_programado_id].descripcion}` : h.motivo,
     })),
   };
+}
+
+/**
+ * Salud financiera de la organización con datos reales (etapa 1f), con la misma fórmula que la parte familiar:
+ * carga = lo que falta pagar de la cuota vigente de préstamos y tarjetas (pago mínimo); índice = carga / ingresos.
+ * - Organización: toda la carga sobre todos los ingresos del mes.
+ * - Yo: las deudas son del equipo y se reparten entre los integrantes; mis ingresos son los sueldos acreditados
+ *   donde soy beneficiario y los demás cobros que entran a cajas que administro.
+ */
+export function saludOrganizacion({ usuarioId, movimientos = [], cajas = [], deudas = [], programados = [], acreditaciones = [], integrantes = 1 }, hoy = fechaLocal()) {
+  const responsablePorCaja = Object.fromEntries(cajas.map(c => [c.id, c.responsable_id]));
+  const beneficiarioPorOperacion = new Map();
+  for (const a of acreditaciones || []) {
+    const programado = programados.find(p => p.id === a.ingreso_programado_id);
+    if (programado) beneficiarioPorOperacion.set(a.operacion_id, programado.usuario_id || null);
+  }
+  const conMediodia = f => `${f}T12:00:00`;
+  const ingresos = movimientos.filter(m => m.tipo === 'Ingreso' && !m.anulado).map(m => ({
+    ...m, fecha_efectiva: conMediodia(m.fecha), tasa_cambio: 1,
+    usuario_id: beneficiarioPorOperacion.has(m.id) ? beneficiarioPorOperacion.get(m.id) : responsablePorCaja[m.caja] || null,
+  }));
+  const gastos = movimientos.filter(m => m.tipo === 'Egreso' && !m.anulado).map(m => ({ ...m, fecha: conMediodia(m.fecha), tasa_cambio: 1 }));
+  const tasaPorMoneda = Object.fromEntries(cajas.map(c => [c.moneda, c.tasa_base || 1]));
+  const compartidas = deudas.map(d => ({ ...d, alcance: 'familiar', tasa_cambio: d.moneda === 'PYG' ? 1 : tasaPorMoneda[d.moneda] || 1 }));
+  const sueldoPropio = programados.filter(p => p.usuario_id === usuarioId).slice(0, 1);
+  return calcularSaludFinanciera({ usuarioActual: { id: usuarioId }, deudas: compartidas, ingresos, gastos, gastosProgramados: sueldoPropio, participantes: integrantes }, new Date(conMediodia(hoy)));
 }

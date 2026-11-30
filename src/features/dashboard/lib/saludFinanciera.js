@@ -22,10 +22,11 @@ export function montoCuotaRestante(deuda, cuota) {
  * Índice de endeudamiento individual y del hogar.
  *
  * - Ingresos propios: los del ciclo financiero vigente o los del mes calendario.
- * - Carga individual: deudas individuales propias al 100 % y familiares al 50 %.
+ * - Carga individual: deudas individuales propias al 100 % y compartidas divididas entre `participantes`
+ *   (2 por defecto: la pareja, 50 %; en organización, la cantidad de integrantes).
  * - Índice = carga / ingresos × 100 (100 si hay carga y no hay ingresos).
  */
-export function calcularSaludFinanciera({ usuarioActual, deudas, ingresos, gastos, gastosProgramados }, ahora = new Date()) {
+export function calcularSaludFinanciera({ usuarioActual, deudas, ingresos, gastos, gastosProgramados, participantes = 2 }, ahora = new Date()) {
   if (!usuarioActual) return SALUD_FINANCIERA_VACIA;
 
   const mesActual = ahora.getMonth() + 1;
@@ -66,7 +67,7 @@ export function calcularSaludFinanciera({ usuarioActual, deudas, ingresos, gasto
 
     const montoCuotaPYG = montoCuotaRestante(d, cuotaActual) * (d.tasa_cambio || 1);
     if (d.alcance === "individual" && d.creador_id === usuarioActual.id) cargaIndividual += montoCuotaPYG;
-    else if (d.alcance === "familiar") cargaIndividual += montoCuotaPYG * 0.5;
+    else if (d.alcance === "familiar") cargaIndividual += montoCuotaPYG / Math.max(1, participantes);
     cargaTotalHogar += montoCuotaPYG;
   });
 

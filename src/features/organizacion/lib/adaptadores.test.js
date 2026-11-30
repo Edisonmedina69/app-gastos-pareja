@@ -259,3 +259,29 @@ test('sueldos programados: cobrado del mes con cobro vigente, beneficiario por c
   assert.deepEqual(r.programados.map(p => [p.id, p.cobradoEsteMes, p.caja, p.beneficiario, p.monto_descuento]), [['s1', true, 'de Edison', 'Edison', 350000], ['s2', false, 'Principal', '', 0], ['s3', false, 'Principal', '', 0]]);
   assert.deepEqual(r.historialSalarios.map(h => [h.motivo, h.monto_anterior, h.monto_nuevo]), [['Aumento Salarial · Sueldo Edison', 3500000, 4000000]]);
 });
+
+test('salud financiera de organización: deudas reales repartidas entre integrantes e ingresos propios por beneficiario o caja', async () => {
+  const { saludOrganizacion } = await import('./adaptadores.js');
+  const cajas = [{ id: 'cp', responsable_id: 'u1', moneda: 'PYG', tasa_base: 1 }, { id: 'c2', responsable_id: 'u2', moneda: 'PYG', tasa_base: 1 }];
+  const movimientos = [
+    { id: 'op1', tipo: 'Ingreso', monto: 4000000, caja: 'cp', fecha: '2026-11-05', mes: 11, anio: 2026, anulado: false }, // sueldo de u2 acreditado en la caja de u1
+    { id: 'op2', tipo: 'Ingreso', monto: 2000000, caja: 'cp', fecha: '2026-11-10', mes: 11, anio: 2026, anulado: false }, // cobro en caja de u1
+    { id: 'op3', tipo: 'Ingreso', monto: 9000000, caja: 'cp', fecha: '2026-11-11', mes: 11, anio: 2026, anulado: true },
+    { id: 'op4', tipo: 'Ingreso', monto: 1000000, caja: 'c2', fecha: '2026-10-30', mes: 10, anio: 2026, anulado: false }, // otro mes
+    { id: 'g1', tipo: 'Egreso', monto: 500000, caja: 'cp', fecha: '2026-11-01', mes: 11, anio: 2026, anulado: false },
+  ];
+  const deudas = [
+    { id: 'p1', tipo: 'fija', moneda: 'PYG', estado: 'activa', cuotas_detalle: [{ estado: 'pagado', monto_cuota: 1000000, monto_abonado: 1000000 }, { estado: 'pendiente', monto_cuota: 1000000, monto_abonado: 200000 }] },
+    { id: 't1', tipo: 'tarjeta_credito', moneda: 'PYG', estado: 'activa', cuotas_detalle: [{ estado: 'pendiente', monto_cuota: 2000000, monto_abonado: 0, pago_minimo: 200000 }] },
+  ];
+  const programados = [{ id: 's1', usuario_id: 'u2', dia_recurrencia: 5 }];
+  const acreditaciones = [{ ingreso_programado_id: 's1', periodo: '2026-11-01', operacion_id: 'op1' }];
+  const datos = { movimientos, cajas, deudas, programados, acreditaciones, integrantes: 2 };
+  // Carga total: 800.000 (resto de la cuota) + 200.000 (pago mínimo) = 1.000.000; ingresos del mes: 6.000.000.
+  const u1 = saludOrganizacion({ ...datos, usuarioId: 'u1' }, '2026-11-27');
+  assert.deepEqual([u1.familiar.carga, u1.familiar.ingresos, Math.round(u1.familiar.indice * 100) / 100], [1000000, 6000000, 16.67]);
+  assert.deepEqual([u1.individual.carga, u1.individual.ingresos, u1.individual.indice], [500000, 2000000, 25]);
+  const u2 = saludOrganizacion({ ...datos, usuarioId: 'u2' }, '2026-11-27');
+  assert.deepEqual([u2.individual.carga, u2.individual.ingresos, Math.round(u2.individual.indice * 100) / 100], [500000, 4000000, 12.5]);
+  assert.equal(u1.balanceHogar, 6000000 - 500000 - 1000000);
+});
