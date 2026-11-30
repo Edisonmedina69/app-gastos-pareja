@@ -54,7 +54,18 @@ echo 'OK: regresión P0 con sesiones Auth válidas.'
 sql < supabase/migrations/20261129130000_comprobantes_tesoreria.sql >"$local_dir/comprobantes-migracion.log" 2>&1 || { cat "$local_dir/comprobantes-migracion.log"; exit 1; }
 sql < supabase/migrations/20261129140000_catalogos_sistema.sql >"$local_dir/catalogos.log" 2>&1 || { cat "$local_dir/catalogos.log"; exit 1; }
 node supabase/tests/comprobantes_storage.mjs "$local_dir" "$container"
+# Migraciones posteriores a catálogos (organización unificada y siguientes): schema.sql ya las documenta,
+# así que entran al catálogo comparado y se revierten (orden inverso) antes del rollback de etapa 3.
+mapfile -t migraciones_org < <(find supabase/migrations -maxdepth 1 -name '2*.sql' -printf '%f\n' | sort | awk '$0 > "20261129140000_catalogos_sistema.sql"')
+for nombre in "${migraciones_org[@]}"; do
+  sql < "supabase/migrations/$nombre" >"$local_dir/org-$nombre.log" 2>&1 || { cat "$local_dir/org-$nombre.log"; exit 1; }
+done
 python3 supabase/tests/catalogo_local.py "$container" >"$local_dir/catalogo-migrado.json"
+for (( i=${#migraciones_org[@]}-1; i>=0; i-- )); do
+  nombre="${migraciones_org[$i]%.sql}"
+  sql < "supabase/rollback/$nombre.down.sql" >"$local_dir/org-rollback-$nombre.log" 2>&1 || { cat "$local_dir/org-rollback-$nombre.log"; exit 1; }
+done
+echo "OK: ${#migraciones_org[@]} migraciones posteriores a catálogos aplicadas y revertidas."
 if [[ -f qa/etapa3-e2e.mjs ]] && [[ "${SKIP_PLAYWRIGHT_E2E:-0}" != "1" ]] && [[ -n "${PLAYWRIGHT_MODULE:-}" || -d /tmp/gastos-playwright || -d "$HOME/.cache/ms-playwright" ]]; then
   node qa/etapa3-e2e.mjs "$local_dir" "$container"
 fi
@@ -83,7 +94,8 @@ for archivo in supabase/baseline/schema_pre_etapa2.sql \
   supabase/migrations/20261128120000_etapa2_correcciones_revision.sql \
   supabase/migrations/20261128130000_etapa2_m6_baja_invitaciones.sql \
   supabase/releases/tesoreria_comprobantes_desde_m6.sql \
-  supabase/migrations/20261129140000_catalogos_sistema.sql; do
+  supabase/migrations/20261129140000_catalogos_sistema.sql \
+  "${migraciones_org[@]/#/supabase/migrations/}"; do
   sql < "$archivo" >"$local_dir/release.log" 2>&1 || { cat "$local_dir/release.log"; exit 1; }
 done
 python3 supabase/tests/catalogo_local.py "$container" >"$local_dir/catalogo-release.json"

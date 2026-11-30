@@ -15,9 +15,9 @@ queries=[
  "select c.relname,con.conname,pg_get_constraintdef(con.oid) definition from pg_constraint con join pg_class c on c.oid=con.conrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' order by 1,2",
  "select * from pg_indexes where schemaname='public' order by tablename,indexname",
  "select * from pg_policies where schemaname='public' order by tablename,policyname",
- "select p.proname,pg_get_functiondef(p.oid) definition,p.proacl from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind in ('f','p') order by p.proname",
+ "select p.proname,pg_get_functiondef(p.oid) definition,(select array_agg(a::text order by a::text) from unnest(p.proacl) a) proacl from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prokind in ('f','p') order by p.proname",
  "select c.relname,t.tgname,pg_get_triggerdef(t.oid) definition from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and not t.tgisinternal order by 1,2",
- "select c.relname,c.relrowsecurity,c.relforcerowsecurity,c.relacl from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p','v') order by 1",
+ "select c.relname,c.relrowsecurity,c.relforcerowsecurity,(select array_agg(a::text order by a::text) from unnest(c.relacl) a) relacl from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p','v') order by 1",
 ]
 result=[]
 for query in queries:
