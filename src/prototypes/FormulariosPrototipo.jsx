@@ -57,8 +57,9 @@ export default function FormulariosPrototipo({
   const [participantes, setParticipantes] = useState([]);
   const [persona, setPersona] = useState('');
   const prevision = previsiones.find(p => p.id === presupuesto);
-  const consumido = prevision ? gastos.filter(g => g.concepto.startsWith(`[B: ${prevision.concepto.replace('[PRESUPUESTO] ', '')}]`)).reduce((s, g) => s + Number(g.monto), 0) : 0;
-  const exceso = prevision ? consumido + montoGasto - prevision.monto : 0;
+  // Con datos reales la previsión trae su consumo del mes; el prototipo lo calcula por el prefijo del concepto.
+  const consumido = prevision ? prevision.consumido ?? gastos.filter(g => g.concepto.startsWith(`[B: ${prevision.concepto.replace('[PRESUPUESTO] ', '')}]`)).reduce((s, g) => s + Number(g.monto), 0) : 0;
+  const exceso = prevision ? consumido + montoGasto * (moneda === 'PYG' ? 1 : Number(tasaManual ?? tasa) || 1) - prevision.monto : 0;
   const [error, setError] = useState('');
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview);

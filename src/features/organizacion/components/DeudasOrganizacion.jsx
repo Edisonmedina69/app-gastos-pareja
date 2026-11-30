@@ -29,6 +29,9 @@ export default function DeudasOrganizacion({
   onEliminarFijo,
   onNuevoFijo,
   onNuevaPrevision,
+  previsiones,
+  onEditarPrevision,
+  onEliminarPrevision,
   tarjetasCredito,
   prestamos,
   accionesTarjeta = {},
@@ -97,7 +100,7 @@ export default function DeudasOrganizacion({
       moneda: 'PYG'
     }]} verificarSiFuePagadoEsteMes={() => false} preCargarPlantillas={onNueva} abrirNuevoFijo={onNueva} abrirEdicionFijo={onDetalle} abrirEdicionMedioPago={onDetalle} abrirPagoFijo={onDetalle} eliminarGastoFijo={onDetalle} />}
     {controlador && pestana !== 'reposiciones' && <CuentasHogar {...controlador} pestanaControlada={pestana === 'previsiones' ? 'presupuestos' : pestana === 'archivadas' ? 'archivadas' : pestana === 'fijos' ? 'fijos' : 'activas'} onCambiarPestana={v => setPestana(v === 'presupuestos' ? 'previsiones' : v === 'archivadas' ? 'archivadas' : v === 'fijos' ? 'fijos' : 'activas')} />}
-    {!demo && pestana === 'previsiones' && <ListaPrevisiones previsiones={[]} calcularGastoPrevision={() => 0} obtenerNombreDestinatario={() => 'Equipo'} abrirNuevaPrevision={onNueva} abrirEdicionPrevision={onDetalle} eliminarPrevision={onDetalle} />}
+    {!demo && pestana === 'previsiones' && <ListaPrevisiones previsiones={previsiones || []} calcularGastoPrevision={nombre => (previsiones || []).find(p => p.nombre === nombre)?.consumido || 0} obtenerNombreDestinatario={p => p.para_quien} abrirNuevaPrevision={onNuevaPrevision || onNueva} abrirEdicionPrevision={onEditarPrevision || onDetalle} eliminarPrevision={onEliminarPrevision || onDetalle} />}
     {demo && !controlador && pestana === 'previsiones' && <ListaPrevisiones previsiones={[{
       id: 'presupuesto',
       concepto: '[PRESUPUESTO] Gastos de oficina',

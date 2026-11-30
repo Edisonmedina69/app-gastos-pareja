@@ -224,3 +224,18 @@ test('medio de pago: fijos, tarjetas y préstamos exponen el medio habitual y lo
   const [f] = v.fijos;
   assert.deepEqual([f.medio_pago, f.tipo_cuenta, f.nro_cuenta, f.nombre_titular, f.ci_titular], ['transferencia', 'nro_cuenta', '001-1', 'Tigo S.A.', '800']);
 });
+
+test('previsiones: consumo del mes con gastos vinculados no anulados y destinatario por clave', async () => {
+  const { adaptarPrevisiones } = await import('./adaptadores.js');
+  const previsiones = [{ id: 'pv1', nombre: 'Oficina', monto: '1000000', responsable_usuario_id: null }, { id: 'pv2', nombre: 'Viáticos', monto: 300000, responsable_usuario_id: 'u2' }];
+  const vinculos = [{ operacion_id: 'g1', prevision_id: 'pv1' }, { operacion_id: 'g2', prevision_id: 'pv1' }, { operacion_id: 'g3', prevision_id: 'pv1' }, { operacion_id: 'g4', prevision_id: 'pv2' }];
+  const movimientos = [
+    { id: 'g1', tipo: 'Egreso', monto: 600000, fecha: '2026-11-03', anulado: false },
+    { id: 'g2', tipo: 'Egreso', monto: 500000, fecha: '2026-11-20', anulado: true },
+    { id: 'g3', tipo: 'Egreso', monto: 900000, fecha: '2026-10-30', anulado: false },
+    { id: 'g4', tipo: 'Egreso', monto: 120000, fecha: '2026-11-05', anulado: false },
+    { id: 'x', tipo: 'Egreso', monto: 50000, fecha: '2026-11-05', anulado: false },
+  ];
+  const r = adaptarPrevisiones(previsiones, vinculos, movimientos, { u2: 'Edison' }, '2026-11');
+  assert.deepEqual(r.map(p => [p.nombre, p.concepto, p.monto, p.para_quien, p.consumido]), [['Oficina', 'Oficina', 1000000, 'Ambos', 600000], ['Viáticos', 'Viáticos', 300000, 'Edison', 120000]]);
+});

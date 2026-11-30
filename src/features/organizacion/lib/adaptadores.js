@@ -268,6 +268,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
     }), cajas),
     tarjetas,
     prestamos,
+    previsiones: adaptarPrevisiones(raw.previsiones, raw.gastosPrevision, movimientos, equipo.clavePorUsuario, mes),
     reposicionDestacada: reposiciones.find(r => r.estado !== 'Recibido') ? { titulo: reposiciones.find(r => r.estado !== 'Recibido').titulo, detalle: `${reposiciones.find(r => r.estado !== 'Recibido').caja} · Débito realizado` } : null,
     kpisDeudas: {
       proximas: proximas.reduce((s, m) => s + m, 0), detalleProximas: `${proximas.length} ${proximas.length === 1 ? 'vence' : 'vencen'} en 7 días`,
@@ -377,4 +378,25 @@ export function primerVencimientoPrestamo({ fechaInicio, diaVencimiento, cuotasP
   const ultimo = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0)).getUTCDate();
   base.setUTCDate(Math.min(diaCobro, ultimo));
   return base.toISOString().slice(0, 10);
+}
+
+/**
+ * Previsiones en la forma de ListaPrevisiones y del gasto rápido: consumo del mes = gastos vinculados no anulados
+ * (un gasto ajustado ya viene con su monto nuevo). Sin destinatario es del equipo ("Compartido").
+ */
+export function adaptarPrevisiones(previsiones = [], vinculos = [], movimientos = [], clavePorUsuario = {}, mes = fechaLocal().slice(0, 7)) {
+  const porPrevision = new Map();
+  for (const v of vinculos || []) porPrevision.set(v.operacion_id, v.prevision_id);
+  const consumo = new Map();
+  for (const m of movimientos) {
+    const prevision = porPrevision.get(m.id);
+    if (!prevision || m.anulado || m.tipo !== 'Egreso' || !m.fecha.startsWith(mes)) continue;
+    consumo.set(prevision, (consumo.get(prevision) || 0) + m.monto);
+  }
+  return (previsiones || []).map(p => ({
+    id: p.id, nombre: p.nombre, concepto: p.nombre, monto: numero(p.monto), moneda: 'PYG',
+    responsable_usuario_id: p.responsable_usuario_id || null,
+    para_quien: p.responsable_usuario_id ? clavePorUsuario[p.responsable_usuario_id] || 'Ex integrante' : 'Ambos',
+    consumido: consumo.get(p.id) || 0,
+  }));
 }

@@ -17,7 +17,9 @@ export default function ModalPrevision({
   datosHogar,
   monedaGlobal,
   onClose,
-  onGuardado
+  onGuardado,
+  destinatarios,
+  alGuardar
 }) {
   const [ini] = useState(() => valoresInicialesPrevision(prevision, monedaGlobal));
   const idPrevisionEditando = ini.idPrevisionEditando;
@@ -26,6 +28,8 @@ export default function ModalPrevision({
   const [previsionMontoFormateado, setPrevisionMontoFormateado] = useState(ini.previsionMontoFormateado);
   const [previsionMoneda, setPrevisionMoneda] = useState(ini.previsionMoneda);
   const [previsionParaQuien, setPrevisionParaQuien] = useState(ini.previsionParaQuien);
+  // Organización (alGuardar): destinatario = un integrante o todo el equipo (valor vacío).
+  const [destinatario, setDestinatario] = useState(prevision?.responsable_usuario_id || '');
   const guardarPrevision = async e => {
     e.preventDefault();
     const montoLimpio = previsionMontoFormateado ? desformatearInput(previsionMontoFormateado) : 0;
@@ -33,6 +37,12 @@ export default function ModalPrevision({
     setGuardando(true);
     const toastId = toast.loading("Guardando previsión...");
     try {
+      if (alGuardar) {
+        await alGuardar({ nombre: previsionConcepto.trim(), monto: montoLimpio, destinatario });
+        toast.success(idPrevisionEditando ? "¡Previsión ajustada! " : "¡Previsión creada! ", { id: toastId });
+        onGuardado();
+        return;
+      }
       const conceptoFinal = `[PRESUPUESTO] ${previsionConcepto.trim()}`;
       if (idPrevisionEditando) {
         const {
@@ -83,18 +93,25 @@ export default function ModalPrevision({
       <form onSubmit={guardarPrevision} className={styles.formulario}>
         <div className={styles.campo}>
           <label className={styles.etiqueta}>Nombre de la Previsión / Sobre</label>
-          <input type="text" placeholder="Ej: Belleza, Ocio, Cine, Ropa..." value={previsionConcepto} onChange={e => setPrevisionConcepto(e.target.value)} required className={styles.control} />
+          <input type="text" aria-label="Nombre de la previsión" placeholder="Ej: Belleza, Ocio, Cine, Ropa..." value={previsionConcepto} onChange={e => setPrevisionConcepto(e.target.value)} required className={styles.control} />
         </div>
 
         <div className={styles.campo}>
           <label className={styles.etiqueta}>Monto Límite Mensual</label>
           <div>
-            <input type="text" value={previsionMontoFormateado} onChange={e => setPrevisionMontoFormateado(formatarInput(e.target.value))} placeholder="0" required className={styles.control} />
+            <input type="text" aria-label="Monto límite mensual" value={previsionMontoFormateado} onChange={e => setPrevisionMontoFormateado(formatarInput(e.target.value))} placeholder="0" required className={styles.control} />
             <span>{previsionMoneda}</span>
           </div>
         </div>
 
-        <div className={styles.grilla}>
+        {alGuardar && <div className={styles.campo}>
+          <label htmlFor="prevision-destino" className={styles.etiqueta}>Destinado a</label>
+          <Select id="prevision-destino" aria-label="Destinado a" value={destinatario} onChange={e => setDestinatario(e.target.value)}>
+            {(destinatarios || []).map(d => <option key={d.valor || 'equipo'} value={d.valor}>{d.etiqueta}</option>)}
+          </Select>
+        </div>}
+
+        {!alGuardar && <div className={styles.grilla}>
           <div className={styles.campo}>
             <label className={styles.etiqueta}>Moneda</label>
             <Select value={previsionMoneda} onChange={e => setPrevisionMoneda(e.target.value)} disabled={!!idPrevisionEditando}>
@@ -110,7 +127,7 @@ export default function ModalPrevision({
               {otroUsuario && <option value="Pareja">{otroUsuario.nombre} (Pareja)</option>}
             </Select>
           </div>
-        </div>
+        </div>}
 
         <button type="submit" disabled={guardando} className={styles.accion}>
           {guardando ? <Loader2 className={styles.cargando} /> : "GUARDAR PREVISIÓN"}

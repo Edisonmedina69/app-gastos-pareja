@@ -80,3 +80,12 @@ export const guardarPrestamoOrg = (espacioId, { id = null, titulo, flexible, mon
 // Etapa 1c: medio de pago habitual y datos de cuenta de un gasto fijo, préstamo o tarjeta.
 export const actualizarMedioPagoDeudaOrg = (espacioId, { id, medio, tipoCuenta = null, alias = null, nroCuenta = null, nombreTitular = null, ciTitular = null }) =>
   supabase.rpc('actualizar_medio_pago_deuda_org', { p_espacio_id_esperado: espacioId, p_id: id, p_medio_codigo: medio, p_tipo_cuenta: tipoCuenta, p_alias: alias, p_nro_cuenta: nroCuenta, p_nombre_titular: nombreTitular, p_ci_titular: ciTitular });
+
+// Etapa 1d: previsiones (topes de gasto mensuales, en PYG) y gastos imputados a ellas.
+export const listarPrevisionesOrg = espacioId => supabase.from('org_previsiones').select('id,nombre,monto,responsable_usuario_id,created_at').eq('espacio_id', espacioId).eq('activa', true).order('nombre');
+export const listarGastosPrevisionOrg = espacioId => supabase.from('org_prevision_gastos').select('operacion_id,prevision_id').eq('espacio_id', espacioId);
+export const guardarPrevisionOrg = (espacioId, { id = null, nombre, monto, responsableUsuarioId = null }) =>
+  supabase.rpc('guardar_prevision_org', { p_espacio_id_esperado: espacioId, p_id: id, p_nombre: nombre, p_monto: monto, p_responsable_usuario_id: responsableUsuarioId });
+export const archivarPrevisionOrg = (espacioId, id) => supabase.rpc('archivar_prevision_org', { p_espacio_id_esperado: espacioId, p_id: id });
+export const registrarGastoPrevisionOrg = (espacioId, { idempotencia, previsionId, cuentaId, importe, concepto, medio = 'transferencia', comprobante = null, tasaBase = null, pedirReposicion = false }) =>
+  supabase.rpc('registrar_gasto_prevision_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_prevision_id: previsionId, p_cuenta_id: cuentaId, p_importe: importe, p_concepto: concepto, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_pedir_reposicion: pedirReposicion });
