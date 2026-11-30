@@ -24,8 +24,19 @@ export default function DeudasOrganizacion({
   fijos,
   archivadas,
   onPagarFijo,
+  onMedioPago,
   onEditarFijo,
   onEliminarFijo,
+  onNuevoFijo,
+  onNuevaPrevision,
+  previsiones,
+  onEditarPrevision,
+  onEliminarPrevision,
+  tarjetasCredito,
+  prestamos,
+  accionesTarjeta = {},
+  usuarioActual,
+  datosHogar,
   demo = true
 }) {
   const location = useLocation();
@@ -57,8 +68,8 @@ export default function DeudasOrganizacion({
         setPestana(v);
         navigate(v === 'previsiones' ? '/previsiones' : v === 'fijos' ? '/fijos' : '/deudas');
       }} /><Button onClick={() => {
-        if (pestana === 'fijos') navigate('/fijos/nuevo');
-        else if (pestana === 'previsiones') navigate('/previsiones/nueva');
+        if (pestana === 'fijos') onNuevoFijo ? onNuevoFijo() : navigate('/fijos/nuevo');
+        else if (pestana === 'previsiones') onNuevaPrevision ? onNuevaPrevision() : navigate('/previsiones/nueva');
         else onNueva();
       }}><Plus size={16} />{pestana === 'fijos' ? 'Nuevo gasto fijo' : pestana === 'previsiones' ? 'Nueva previsión' : 'Nueva deuda / fijo'}</Button></div>
     {(pestana === 'activas' || pestana === 'reposiciones') && <div className={styles.columnasDos}>
@@ -70,13 +81,14 @@ export default function DeudasOrganizacion({
         <p className={styles.texto}>{r.estado === 'Pendiente' ? `Pendiente de reponer a ${r.titular}` : r.estado === 'Enviado' ? `${r.titular} debe confirmar la recepción` : `Reposición recibida por ${r.titular}`}</p>
         <div className={styles.acciones}><Button visual="secundario" disabled={r.estado !== 'Pendiente'} onClick={() => onReponer(r)}>Pagar / Reponer <ArrowRight size={15} /></Button><Button variante="secondary" disabled={r.estado !== 'Enviado' || !r.puedeRecibir} onClick={() => onRecibir(r)}><Check size={15} />Recibido</Button></div>
       </Panel>)}
-      {demo && !controlador && pestana === 'activas' && deudas.map(d => <TarjetaDeuda key={d.id} d={d} pestana="activas" datosHogar={controlador?.datosHogar || {
+      {!demo && pestana === 'activas' && [...(tarjetasCredito || []), ...(prestamos || [])].map(d => <TarjetaDeuda key={d.id} d={d} pestana="activas" datosHogar={datosHogar} usuarioActual={usuarioActual} usuarios={usuarios} deudaExpandida={expandida} setDeudaExpandida={setExpandida} verificarSiFuePagadaEsteMes={() => false} abrirEdicionMedioPago={onMedioPago || accionesTarjeta.onEditar} iniciarEdicionDeuda={accionesTarjeta.onEditar} eliminarDeuda={accionesTarjeta.onEliminar} cerrarCicloTarjeta={accionesTarjeta.onCerrarCiclo} deshacerCierreTarjeta={accionesTarjeta.onDeshacerCierre} onCargarCompra={accionesTarjeta.onComprar} onAbonar={accionesTarjeta.onPagar} onAuditarPago={accionesTarjeta.onAuditarPago} />)}
+    {demo && !controlador && pestana === 'activas' && deudas.map(d => <TarjetaDeuda key={d.id} d={d} pestana="activas" datosHogar={controlador?.datosHogar || {
         rol: actor === 'Fernando' ? 'admin_hogar' : 'miembro'
       }} usuarioActual={{
         id: actor
       }} usuarios={usuarios} deudaExpandida={expandida} setDeudaExpandida={setExpandida} verificarSiFuePagadaEsteMes={() => false} abrirEdicionMedioPago={onDetalle} iniciarEdicionDeuda={onDetalle} eliminarDeuda={onDetalle} cerrarCicloTarjeta={onDetalle} deshacerCierreTarjeta={onDetalle} onCargarCompra={onDetalle} onAbonar={onDetalle} />)}
     </div>}
-    {!demo && (pestana === 'activas' || pestana === 'fijos') && <ListaGastosFijos deudasFijas={fijos || []} verificarSiFuePagadoEsteMes={d => Boolean(d.pagadoEsteMes)} preCargarPlantillas={onNueva} abrirNuevoFijo={onNueva} abrirEdicionFijo={onEditarFijo || onDetalle} abrirEdicionMedioPago={onEditarFijo || onDetalle} abrirPagoFijo={onPagarFijo || onDetalle} eliminarGastoFijo={onEliminarFijo || onDetalle} />}
+    {!demo && (pestana === 'activas' || pestana === 'fijos') && <ListaGastosFijos deudasFijas={fijos || []} verificarSiFuePagadoEsteMes={d => Boolean(d.pagadoEsteMes)} preCargarPlantillas={onNueva} abrirNuevoFijo={onNueva} abrirEdicionFijo={onEditarFijo || onDetalle} abrirEdicionMedioPago={onMedioPago || onEditarFijo || onDetalle} abrirPagoFijo={onPagarFijo || onDetalle} eliminarGastoFijo={onEliminarFijo || onDetalle} />}
     {demo && !controlador && pestana === 'activas' && <ListaGastosFijos deudasFijas={[{
       id: 'internet',
       concepto: 'Internet de oficina',
@@ -88,7 +100,7 @@ export default function DeudasOrganizacion({
       moneda: 'PYG'
     }]} verificarSiFuePagadoEsteMes={() => false} preCargarPlantillas={onNueva} abrirNuevoFijo={onNueva} abrirEdicionFijo={onDetalle} abrirEdicionMedioPago={onDetalle} abrirPagoFijo={onDetalle} eliminarGastoFijo={onDetalle} />}
     {controlador && pestana !== 'reposiciones' && <CuentasHogar {...controlador} pestanaControlada={pestana === 'previsiones' ? 'presupuestos' : pestana === 'archivadas' ? 'archivadas' : pestana === 'fijos' ? 'fijos' : 'activas'} onCambiarPestana={v => setPestana(v === 'presupuestos' ? 'previsiones' : v === 'archivadas' ? 'archivadas' : v === 'fijos' ? 'fijos' : 'activas')} />}
-    {!demo && pestana === 'previsiones' && <ListaPrevisiones previsiones={[]} calcularGastoPrevision={() => 0} obtenerNombreDestinatario={() => 'Equipo'} abrirNuevaPrevision={onNueva} abrirEdicionPrevision={onDetalle} eliminarPrevision={onDetalle} />}
+    {!demo && pestana === 'previsiones' && <ListaPrevisiones previsiones={previsiones || []} calcularGastoPrevision={nombre => (previsiones || []).find(p => p.nombre === nombre)?.consumido || 0} obtenerNombreDestinatario={p => p.para_quien} abrirNuevaPrevision={onNuevaPrevision || onNueva} abrirEdicionPrevision={onEditarPrevision || onDetalle} eliminarPrevision={onEliminarPrevision || onDetalle} />}
     {demo && !controlador && pestana === 'previsiones' && <ListaPrevisiones previsiones={[{
       id: 'presupuesto',
       concepto: '[PRESUPUESTO] Gastos de oficina',

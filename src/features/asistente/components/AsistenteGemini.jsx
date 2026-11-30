@@ -4,7 +4,7 @@ import { toast } from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import { Bot, Send, Sparkles, Zap, AlertTriangle, HeartPulse } from '../../../shared/ui/Iconos';
 
-export default function AsistenteGemini({ usuarioActual, gastos, ingresos, monedaGlobal, saludFinanciera }) {
+export default function AsistenteGemini({ usuarioActual, gastos, ingresos, monedaGlobal, saludFinanciera, compromisos, enModal = false }) {
   const [mensajes, setMensajes] = useState([
     { role: "asistente", text: `¡Haku la polenta, ${usuarioActual?.nombre || "kapé"}!  Soy tu asistente. ¿Cómo viene la mano hoy?` }
   ]);
@@ -26,6 +26,8 @@ export default function AsistenteGemini({ usuarioActual, gastos, ingresos, moned
         ingresos: ingresos || [],
         gastos: gastos || [],
         moneda: monedaGlobal || 'PYG',
+        // Organización: préstamos y tarjetas con su cuota pendiente y atrasos.
+        ...(compromisos ? { compromisos } : {}),
         salud: {
           indice_endeudamiento: saludFinanciera.indice,
           carga_mensual: saludFinanciera.carga,
@@ -45,36 +47,36 @@ export default function AsistenteGemini({ usuarioActual, gastos, ingresos, moned
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-180px)] max-w-2xl mx-auto">
-      <div className="glass-card mb-4 p-4 border-l-4 border-l-indigo-500 flex items-center justify-between">
+    <div className={`flex flex-col ${enModal ? "h-[70vh]" : "h-[calc(100vh-180px)]"} max-w-2xl mx-auto`}>
+      <div className="glass-card mb-4 p-4 border-l-4 border-l-primary flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-indigo-600/20 rounded-xl flex items-center justify-center text-indigo-400"><Bot size={24} /></div>
+          <div className="w-10 h-10 bg-primary/15 rounded-xl flex items-center justify-center text-primary"><Bot size={24} /></div>
           <div>
-            <h2 className="text-sm font-bold text-white leading-none">ÑandeAsistente</h2>
-            <div className="flex items-center gap-1 mt-1"><span className="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span><span className="text-xs text-slate-400 font-bold uppercase">En línea</span></div>
+            <h2 className="text-sm font-bold text-foreground leading-none">ÑandeAsistente</h2>
+            <div className="flex items-center gap-1 mt-1"><span className="w-1.5 h-1.5 bg-success rounded-full"></span><span className="text-xs text-muted-foreground font-bold uppercase">En línea</span></div>
           </div>
         </div>
         {/* Widget Salud en Chat */}
         <div className="text-right">
-          <div className={`text-xs font-black ${saludFinanciera.indice > 40 ? 'text-red-400' : 'text-emerald-400'}`}>{saludFinanciera.indice.toFixed(0)}% Endeudado</div>
-          <div className="text-xs text-slate-400 uppercase font-bold">Salud Financiera</div>
+          <div className={`text-xs font-black ${saludFinanciera.indice > 40 ? 'text-destructive' : 'text-success'}`}>{saludFinanciera.indice.toFixed(0)}% Endeudado</div>
+          <div className="text-xs text-muted-foreground uppercase font-bold">Salud Financiera</div>
         </div>
       </div>
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto space-y-4 mb-4 pr-2 custom-scrollbar">
         {mensajes.map((m, i) => (
           <motion.div key={i} initial={{ opacity: 0, x: m.role === 'usuario' ? 10 : -10 }} animate={{ opacity: 1, x: 0 }} className={`flex ${m.role === 'usuario' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] p-4 rounded-2xl text-sm leading-relaxed ${m.role === 'usuario' ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-white/5 text-slate-200 border border-white/10 rounded-tl-none'}`}>
+            <div className={`max-w-[85%] p-4 rounded-2xl text-sm leading-relaxed ${m.role === 'usuario' ? 'bg-primary text-primary-foreground rounded-tr-none' : 'bg-muted text-foreground border border-border rounded-tl-none'}`}>
               {m.text}
             </div>
           </motion.div>
         ))}
-        {cargando && <div className="flex justify-start"><div className="bg-white/5 p-4 rounded-2xl animate-pulse text-indigo-400"><Zap size={18} className="animate-bounce" /></div></div>}
+        {cargando && <div className="flex justify-start"><div role="status" aria-label="El asistente está escribiendo" className="bg-muted p-4 rounded-2xl animate-pulse text-primary"><Zap size={18} className="animate-bounce" /></div></div>}
       </div>
 
       <div className="relative">
-        <input type="text" value={input} onChange={(e) => setInput(e.target.value)} onKeyPress={(e) => e.key === 'Enter' && enviarMensaje()} placeholder="Preguntame lo que quieras, kape..." className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-5 pr-14 text-white outline-none focus:border-indigo-500 transition-all placeholder:text-slate-400 text-base" />
-        <button onClick={enviarMensaje} className="absolute right-2 top-2 w-10 h-10 bg-indigo-600 text-white rounded-xl flex items-center justify-center hover:bg-indigo-600 transition-all"><Send size={18} /></button>
+        <input type="text" aria-label="Mensaje para el asistente" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && enviarMensaje()} placeholder="Preguntame lo que quieras, kape..." className="w-full bg-card border border-border rounded-2xl py-4 pl-5 pr-14 text-foreground outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring transition-all placeholder:text-muted-foreground text-base" />
+        <button type="button" aria-label="Enviar mensaje" onClick={enviarMensaje} disabled={cargando || !input.trim()} className="absolute right-2 top-2 w-10 h-10 bg-primary text-primary-foreground rounded-xl flex items-center justify-center hover:bg-primary/90 active:scale-95 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 transition-all"><Send size={18} /></button>
       </div>
     </div>
   );

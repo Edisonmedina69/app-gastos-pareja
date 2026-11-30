@@ -14,7 +14,8 @@ export default function ModalCompra({
   usuarioActual,
   datosHogar,
   onClose,
-  onGuardado
+  onGuardado,
+  alGuardar
 }) {
   const [compraConcepto, setCompraConcepto] = useState('');
   const [compraMontoFormateado, setCompraMontoFormateado] = useState('');
@@ -28,6 +29,12 @@ export default function ModalCompra({
     const toastId = toast.loading("Registrando compra con tarjeta...");
     setGuardando(true);
     try {
+      if (alGuardar) {
+        await alGuardar({ concepto: compraConcepto.trim(), monto: montoCompra, categoria: compraCategoria });
+        toast.success("¡Compra registrada y disponible actualizado! ", { id: toastId });
+        onGuardado();
+        return;
+      }
       const eid = datosHogar.espacio_id;
       const {
         error: errG

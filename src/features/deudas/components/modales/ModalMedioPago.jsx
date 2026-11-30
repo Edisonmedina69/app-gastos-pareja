@@ -15,7 +15,8 @@ export default function ModalMedioPago({
   item,
   tipo,
   onClose,
-  onGuardado
+  onGuardado,
+  alGuardar
 }) {
   const [ini] = useState(() => valoresInicialesMedioPago(item));
   const medioPagoEditItem = {
@@ -35,6 +36,19 @@ export default function ModalMedioPago({
     setMpGuardando(true);
     const toastId = toast.loading("Actualizando medio de pago...");
     try {
+      const datos = {
+        medio: mpEditMedioPago,
+        tipoCuenta: mpEditMedioPago === 'transferencia' ? mpEditTipoCuenta : null,
+        alias: mpEditAlias.trim() || null, nroCuenta: mpEditNroCuenta.trim() || null,
+        nombreTitular: mpEditNombreTitular.trim() || null, ciTitular: mpEditCiTitular.trim() || null
+      };
+      // Con alGuardar la persistencia la decide quien abre el formulario (organización vía RPC).
+      if (alGuardar) {
+        await alGuardar(datos);
+        toast.success("¡Medio de pago actualizado! ", { id: toastId });
+        onGuardado();
+        return;
+      }
       const actualizar = medioPagoEditItem.type === 'gasto_fijo' ? gastosProgramadosService.actualizarGastoProgramado : deudasService.actualizarDeuda;
       const {
         error

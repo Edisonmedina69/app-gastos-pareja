@@ -40,14 +40,16 @@ export default function FormulariosPrototipo({
   demo = true
 }) {
   const bloqueo = useRef(false);
-  const titulo = tipo === 'reponer' ? `Reponer a ${reposicion.titular}` : tipo === 'deuda' && datos?.id ? 'Editar deuda / fijo' : titulos[tipo];
+  const titulo = tipo === 'reponer' ? `Reponer a ${reposicion.titular}` : tipo === 'deuda' && datos?.id ? 'Editar deuda / fijo' : tipo === 'programar' && datos?.id ? 'Editar ingreso programado' : titulos[tipo];
   const editandoDeuda = tipo === 'deuda' && datos?.id ? datos : null;
+  // Edición de un ingreso programado (datos reales): precarga concepto, monto, caja, responsable, día y descuento.
+  const editandoProgramado = tipo === 'programar' && datos?.id ? datos : null;
   const [guardando, setGuardando] = useState(false);
   const [archivo, setArchivo] = useState(null);
   const [preview, setPreview] = useState('');
   const [debito, setDebito] = useState(() => tipo === 'deuda' && datos?.id ? Boolean(datos.debito_automatico) : true);
   const [presupuesto, setPresupuesto] = useState('');
-  const [montoFormateado, setMontoFormateado] = useState(() => tipo === 'deuda' && datos?.id ? formatarInput(String(datos.monto)) : '');
+  const [montoFormateado, setMontoFormateado] = useState(() => (tipo === 'deuda' || tipo === 'programar') && datos?.id ? formatarInput(String(datos.monto)) : '');
   const montoGasto = desformatearInput(montoFormateado) || 0;
   const [moneda, setMoneda] = useState('PYG');
   const [tasaManual, setTasaManual] = useState(null);
@@ -57,8 +59,9 @@ export default function FormulariosPrototipo({
   const [participantes, setParticipantes] = useState([]);
   const [persona, setPersona] = useState('');
   const prevision = previsiones.find(p => p.id === presupuesto);
-  const consumido = prevision ? gastos.filter(g => g.concepto.startsWith(`[B: ${prevision.concepto.replace('[PRESUPUESTO] ', '')}]`)).reduce((s, g) => s + Number(g.monto), 0) : 0;
-  const exceso = prevision ? consumido + montoGasto - prevision.monto : 0;
+  // Con datos reales la previsión trae su consumo del mes; el prototipo lo calcula por el prefijo del concepto.
+  const consumido = prevision ? prevision.consumido ?? gastos.filter(g => g.concepto.startsWith(`[B: ${prevision.concepto.replace('[PRESUPUESTO] ', '')}]`)).reduce((s, g) => s + Number(g.monto), 0) : 0;
+  const exceso = prevision ? consumido + montoGasto * (moneda === 'PYG' ? 1 : Number(tasaManual ?? tasa) || 1) - prevision.monto : 0;
   const [error, setError] = useState('');
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview);
@@ -72,8 +75,8 @@ export default function FormulariosPrototipo({
     }
   }
   const campo = (label, name, props = {}) => <Field label={label}>{accesibles => <Input {...accesibles} name={name} {...props} />}</Field>;
-  const selectorCaja = <Field label={tipo === 'deuda' ? '¿De qué caja se debita?' : tipo === 'cobro' ? 'Caja destino' : 'Caja'}>{props => <Select {...props} name="caja" defaultValue={editandoDeuda?.caja_debito_id || obtenerCajaUsuario(cajas, actor)}>{cajas.map(c => <option key={c.id} value={c.id}>{c.nombre} · {c.responsable}</option>)}</Select>}</Field>;
-  const responsable = <Field label="Responsable">{props => <Select {...props} name="responsable">{personas.map(p => <option key={p}>{p}</option>)}</Select>}</Field>;
+  const selectorCaja = <Field label={tipo === 'deuda' ? '¿De qué caja se debita?' : tipo === 'cobro' ? 'Caja destino' : 'Caja'}>{props => <Select {...props} name="caja" defaultValue={editandoDeuda?.caja_debito_id || editandoProgramado?.caja_id || obtenerCajaUsuario(cajas, actor)}>{cajas.map(c => <option key={c.id} value={c.id}>{c.nombre} · {c.responsable}</option>)}</Select>}</Field>;
+  const responsable = <Field label="Responsable">{props => <Select {...props} name="responsable" defaultValue={editandoProgramado?.beneficiario || undefined}>{personas.map(p => <option key={p}>{p}</option>)}</Select>}</Field>;
   const adjunto = <div className={styles.adjunto}><label className={styles.cargarArchivo}><UploadCloud size={24} className={styles.secundario} /><span className={styles.archivoInfo}><span className={styles.nombre}>{archivo ? archivo.name : 'Adjuntar comprobante'}</span><span className={styles.meta}>Opcional · Imagen o PDF</span></span><input aria-label="Adjunto (opcional)" type="file" accept="image/*,application/pdf" className={styles.oculto} onChange={e => {
         const nuevo = e.target.files[0] || null;
         setPreview(nuevo?.type.startsWith('image/') ? URL.createObjectURL(nuevo) : '');
@@ -113,7 +116,7 @@ export default function FormulariosPrototipo({
       {['gasto', 'gastoEvento', 'programar', 'deuda', 'cuentaCobrar'].includes(tipo) && <div className={styles.filaConcepto}><div className={styles.concepto}>{campo('Concepto', 'concepto', {
             placeholder: 'Ej. Compra de insumos',
             required: true,
-            defaultValue: editandoDeuda?.concepto,
+            defaultValue: editandoDeuda?.concepto ?? editandoProgramado?.descripcion,
             maxLength: 100
           })}</div>{campo('Monto', 'monto', {
           value: montoFormateado,
@@ -154,8 +157,16 @@ export default function FormulariosPrototipo({
           min: 1,
           max: 31,
           required: true,
-          defaultValue: 5
-        })}<p className={styles.ayuda}><CalendarClock size={15} />Ajuste al día hábil anterior.</p></>}
+          defaultValue: editandoProgramado?.dia_recurrencia ?? 5
+        })}<p className={styles.ayuda}><CalendarClock size={15} />Ajuste al día hábil anterior.</p>{!demo && <div className={styles.grilla}>{campo('Descuento automático (opcional)', 'descuento', {
+          inputMode: 'numeric',
+          placeholder: '0',
+          defaultValue: editandoProgramado?.monto_descuento ? formatarInput(String(editandoProgramado.monto_descuento)) : ''
+        })}{campo('Concepto del descuento', 'conceptoDescuento', {
+          placeholder: 'Ej. Cuota del préstamo',
+          maxLength: 120,
+          defaultValue: editandoProgramado?.concepto_descuento || ''
+        })}</div>}</>}
       {tipo === 'evento' && <>{campo('Nombre del evento', 'nombre', {
           required: true,
           placeholder: 'Ej. Visita a cliente'

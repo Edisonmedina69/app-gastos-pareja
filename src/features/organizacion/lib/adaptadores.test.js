@@ -143,3 +143,188 @@ test('fecha local: a las 22:00 de Paraguay sigue siendo el mismo día', () => {
   assert.equal(fechaLocal(new Date(2026, 10, 28, 22, 30)), '2026-11-28');
   assert.equal(fechaLocal(new Date(2026, 0, 5, 0, 1)), '2026-01-05');
 });
+
+test('tarjetas: ciclos como cuotas, disponible calculado, compras como egreso y pago como transferencia', async () => {
+  const { adaptarTarjetas, movimientosDeCompras } = await import('./adaptadores.js');
+  const deudas = [{ id: 't1', tipo: 'tarjeta', activa: true, titulo: 'Visa Oro', moneda: 'PYG', linea_credito: '5000000', dia_cierre: 25, dia_vencimiento: 5, tasa_interes: '36', nro_tarjeta: '4321', creado_por: 'u1', fecha_vencimiento: '2026-12-07', monto: 5000000, debito_automatico: false }];
+  const cuotas = [
+    { id: 'c1', deuda_id: 't1', numero: 1, saldo_inicial: '800000', compras: '1000000', abonado: '300000', interes: '45000', estado: 'cerrada', fecha_vencimiento: '2026-11-05' },
+    { id: 'c2', deuda_id: 't1', numero: 2, saldo_inicial: '1545000', compras: '55000', abonado: '0', interes: '0', estado: 'pendiente', fecha_vencimiento: '2026-12-07', fecha_cierre: '2026-11-25' },
+  ];
+  const [t] = adaptarTarjetas(deudas, cuotas);
+  assert.equal(t.tipo, 'tarjeta_credito');
+  assert.equal(t.linea_credito_disponible, 3400000);
+  assert.deepEqual(t.cuotas_detalle.map(c => [c.numero_cuota, c.monto_cuota, c.estado, c.pago_minimo]), [[1, 1800000, 'pagado', 180000], [2, 1600000, 'pendiente', 160000]]);
+  const [m] = movimientosDeCompras([{ id: 'k1', deuda_id: 't1', cuota_id: 'c2', concepto: 'Farmacia', monto: '55000', fecha: '2026-11-20', persona_id: 'u2', anulada: false }, { id: 'k2', deuda_id: 't1', cuota_id: 'c2', concepto: 'Anulada', monto: '1', fecha: '2026-11-20', anulada: true }], deudas, { u2: 'Edison' }, cuotas);
+  assert.deepEqual([m.tipo, m.monto, m.cajaNombre, m.persona, m.compraId, m.cicloAbierto], ['Egreso', 55000, 'Visa Oro', 'Edison', 'k1', true]);
+  const v = construirVistaOrganizacion({
+    equipo: [{ id: 'm1', usuario_id: 'u1', nombre: 'Fernando', rol_plantilla: 'admin', activo: true }],
+    cajas: [{ id: 'cp', nombre: 'Caja Principal', es_principal: true, moneda: 'PYG', saldo: 0, activa: true }],
+    movimientos: [{ id: 'op1', tipo: 'pago', concepto: 'Pago tarjeta · Visa Oro', cuenta_id: 'cp', importe_firmado: -300000, importe_base_firmado: -300000, registrado_por: 'u1', fecha_efectiva: '2026-11-10' }],
+    cuentasPorCobrar: [], deudas, eventos: [], participantes: [], gastosEventos: [], cuotasDeudas: cuotas,
+    comprasTarjeta: [{ id: 'k1', deuda_id: 't1', cuota_id: 'c2', concepto: 'Farmacia', monto: 55000, fecha: '2026-11-20', persona_id: 'u1' }],
+    pagosDeudas: [{ deuda_id: 't1', cuota_id: 'c1', operacion_id: 'op1', monto: 300000 }],
+  }, 'u1', '2026-11-27');
+  assert.deepEqual(v.movimientos.map(x => [x.concepto, x.tipo]), [['Farmacia', 'Egreso'], ['Pago tarjeta · Visa Oro', 'Transferencia']]);
+  assert.equal(v.tarjetas.length, 1);
+  assert.equal(v.fijos.length, 0);
+  assert.deepEqual(v.vencimientos.map(x => [x[2], x[4]]), [['Visa Oro', 1600000]]);
+});
+
+test('préstamos: cuotas en la forma de TarjetaDeuda, mora, finalizados, vencimientos y KPIs', async () => {
+  const { adaptarPrestamos, primerVencimientoPrestamo } = await import('./adaptadores.js');
+  const deudas = [
+    { id: 'p1', tipo: 'prestamo_fijo', activa: true, titulo: 'Vehículo', moneda: 'PYG', tasa_interes: '24', monto: 1000000, fecha_vencimiento: '2026-11-10', creado_por: 'u1', debito_automatico: false },
+    { id: 'p2', tipo: 'prestamo_flexible', activa: true, titulo: 'Juan', moneda: 'PYG', tasa_interes: '0', monto: 500000, fecha_vencimiento: '2026-10-10', creado_por: 'u1', debito_automatico: false },
+  ];
+  const cuotas = [
+    { id: 'a1', deuda_id: 'p1', numero: 1, saldo_inicial: '1000000', compras: '0', abonado: '1000000', cargos: '4500', estado: 'pagada', fecha_vencimiento: '2026-10-12' },
+    { id: 'a2', deuda_id: 'p1', numero: 2, saldo_inicial: '1000000', compras: '0', abonado: '0', cargos: '4500', estado: 'pendiente', fecha_vencimiento: '2026-11-10' },
+    { id: 'a3', deuda_id: 'p1', numero: 3, saldo_inicial: '1000000', compras: '0', abonado: '0', cargos: '4500', estado: 'pendiente', fecha_vencimiento: '2026-12-10' },
+    { id: 'b1', deuda_id: 'p2', numero: 1, saldo_inicial: '500000', compras: '0', abonado: '500000', cargos: '0', estado: 'pagada', fecha_vencimiento: '2026-10-10' },
+  ];
+  const pagos = [{ deuda_id: 'p1', cuota_id: 'a1', operacion_id: 'op1', monto: 1000000 }, { deuda_id: 'p2', cuota_id: 'b1', operacion_id: 'op2', monto: 500000 }];
+  const [fijo, flexible] = adaptarPrestamos(deudas, cuotas, 'u1', pagos, '2026-11-27');
+  assert.deepEqual([fijo.tipo, fijo.alcance, fijo.tasa_interes, fijo.permite_pago_parcial, fijo.operaciones], ['fija', null, 24, false, ['op1']]);
+  assert.deepEqual(fijo.cuotas_detalle.map(c => [c.numero_cuota, c.monto_cuota, c.monto_abonado, c.cargos, c.estado]), [[1, 1000000, 1000000, 4500, 'pagado'], [2, 1000000, 0, 4500, 'pendiente'], [3, 1000000, 0, 4500, 'pendiente']]);
+  assert.deepEqual(fijo.mora, { cuotas: 1, monto: 1000000, desde: '2026-11-10' });
+  assert.equal(fijo.cuotaActual.id, 'a2');
+  assert.deepEqual([flexible.tipo, flexible.finalizado, flexible.totalPagado], ['flexible', true, 500000]);
+
+  // Sin fecha: próximo día de cobro (este mes si no pasó) menos las cuotas ya pagadas; día 31 recortado.
+  assert.equal(primerVencimientoPrestamo({ fechaInicio: '2026-12-05', diaVencimiento: 10 }, '2026-11-27'), '2026-12-05');
+  assert.equal(primerVencimientoPrestamo({ diaVencimiento: 30 }, '2026-11-27'), '2026-11-30');
+  assert.equal(primerVencimientoPrestamo({ diaVencimiento: 5 }, '2026-11-27'), '2026-12-05');
+  assert.equal(primerVencimientoPrestamo({ diaVencimiento: 31, cuotasPagadas: 9 }, '2026-11-27'), '2026-02-28');
+
+  const v = construirVistaOrganizacion({
+    equipo: [{ id: 'm1', usuario_id: 'u1', nombre: 'Fernando', rol_plantilla: 'admin', activo: true }],
+    cajas: [{ id: 'cp', nombre: 'Caja Principal', es_principal: true, moneda: 'PYG', saldo: 0, activa: true }],
+    movimientos: [{ id: 'op1', tipo: 'pago', concepto: 'Pago cuota 1 · Vehículo', cuenta_id: 'cp', importe_firmado: -1000000, importe_base_firmado: -1000000, registrado_por: 'u1', fecha_efectiva: '2026-11-05' }],
+    cuentasPorCobrar: [], deudas, eventos: [], participantes: [], gastosEventos: [], cuotasDeudas: cuotas, comprasTarjeta: [], pagosDeudas: pagos,
+  }, 'u1', '2026-11-27');
+  assert.deepEqual(v.prestamos.map(p => p.id), ['p1']);
+  assert.equal(v.fijos.length, 0);
+  assert.deepEqual(v.archivadas.map(a => [a.titulo, a.monto, a.detalle]), [['Juan', 500000, '1 de 1 cuotas · Finalizado el 10/10']]);
+  assert.deepEqual(v.vencimientos.map(x => [x[2], x[4]]), [['Vehículo', 1000000]]);
+  assert.deepEqual([v.kpisDeudas.proximas, v.kpisDeudas.pagado], [1000000, 1000000]);
+  assert.equal(v.movimientos[0].tipo, 'Egreso');
+});
+
+test('medio de pago: fijos, tarjetas y préstamos exponen el medio habitual y los datos de cuenta', async () => {
+  const { medioDePago } = await import('./adaptadores.js');
+  assert.deepEqual(medioDePago({}), { medio_pago: 'transferencia', tipo_cuenta: null, alias_cuenta: null, nro_cuenta: null, nombre_titular: null, ci_titular: null });
+  const v = construirVistaOrganizacion({
+    equipo: [{ id: 'm1', usuario_id: 'u1', nombre: 'Fernando', rol_plantilla: 'admin', activo: true }],
+    cajas: [{ id: 'cp', nombre: 'Caja Principal', es_principal: true, moneda: 'PYG', saldo: 0, activa: true }],
+    movimientos: [], cuentasPorCobrar: [], eventos: [], participantes: [], gastosEventos: [], cuotasDeudas: [], comprasTarjeta: [], pagosDeudas: [],
+    deudas: [{ id: 'f1', tipo: 'fijo', activa: true, titulo: 'Internet', moneda: 'PYG', monto: 220000, fecha_vencimiento: '2026-12-05', debito_automatico: false,
+      medio_codigo: 'transferencia', tipo_cuenta: 'nro_cuenta', nro_cuenta: '001-1', nombre_titular: 'Tigo S.A.', ci_titular: '800' }],
+  }, 'u1', '2026-11-27');
+  const [f] = v.fijos;
+  assert.deepEqual([f.medio_pago, f.tipo_cuenta, f.nro_cuenta, f.nombre_titular, f.ci_titular], ['transferencia', 'nro_cuenta', '001-1', 'Tigo S.A.', '800']);
+});
+
+test('previsiones: consumo del mes con gastos vinculados no anulados y destinatario por clave', async () => {
+  const { adaptarPrevisiones } = await import('./adaptadores.js');
+  const previsiones = [{ id: 'pv1', nombre: 'Oficina', monto: '1000000', responsable_usuario_id: null }, { id: 'pv2', nombre: 'Viáticos', monto: 300000, responsable_usuario_id: 'u2' }];
+  const vinculos = [{ operacion_id: 'g1', prevision_id: 'pv1' }, { operacion_id: 'g2', prevision_id: 'pv1' }, { operacion_id: 'g3', prevision_id: 'pv1' }, { operacion_id: 'g4', prevision_id: 'pv2' }];
+  const movimientos = [
+    { id: 'g1', tipo: 'Egreso', monto: 600000, fecha: '2026-11-03', anulado: false },
+    { id: 'g2', tipo: 'Egreso', monto: 500000, fecha: '2026-11-20', anulado: true },
+    { id: 'g3', tipo: 'Egreso', monto: 900000, fecha: '2026-10-30', anulado: false },
+    { id: 'g4', tipo: 'Egreso', monto: 120000, fecha: '2026-11-05', anulado: false },
+    { id: 'x', tipo: 'Egreso', monto: 50000, fecha: '2026-11-05', anulado: false },
+  ];
+  const r = adaptarPrevisiones(previsiones, vinculos, movimientos, { u2: 'Edison' }, '2026-11');
+  assert.deepEqual(r.map(p => [p.nombre, p.concepto, p.monto, p.para_quien, p.consumido]), [['Oficina', 'Oficina', 1000000, 'Ambos', 600000], ['Viáticos', 'Viáticos', 300000, 'Edison', 120000]]);
+});
+
+test('sueldos programados: cobrado del mes con cobro vigente, beneficiario por clave e historial con descripción', async () => {
+  const { adaptarIngresosProgramados } = await import('./adaptadores.js');
+  const programados = [
+    { id: 's1', descripcion: 'Sueldo Edison', monto: '4000000', moneda: 'PYG', dia_recurrencia: 1, solo_dias_habiles: false, ajuste_dia_habil: 'anterior', categoria: 'Sueldo', caja_id: 'c2', beneficiario_usuario_id: 'u2', monto_descuento: '350000', concepto_descuento: 'Cuota préstamo' },
+    { id: 's2', descripcion: 'Alquiler cochera', monto: 500000, moneda: 'PYG', dia_recurrencia: 10, caja_id: 'cp', beneficiario_usuario_id: null, monto_descuento: 0 },
+    { id: 's3', descripcion: 'Honorarios', monto: 900000, dia_recurrencia: 5, caja_id: 'cp' },
+  ];
+  const acreditaciones = [
+    { ingreso_programado_id: 's1', periodo: '2026-11-01', operacion_id: 'op1' },
+    { ingreso_programado_id: 's2', periodo: '2026-11-01', operacion_id: 'op2' },
+    { ingreso_programado_id: 's3', periodo: '2026-10-01', operacion_id: 'op3' },
+  ];
+  const movimientos = [{ id: 'op1', anulado: false }, { id: 'op2', anulado: true }, { id: 'op3', anulado: false }];
+  const cajas = [{ id: 'c2', nombre: 'Caja de Edison' }, { id: 'cp', nombre: 'Caja Principal' }];
+  const historial = [{ id: 'h1', ingreso_programado_id: 's1', monto_anterior: 3500000, monto_nuevo: '4000000', moneda: 'PYG', motivo: 'Aumento Salarial', created_at: '2026-11-02T10:00:00Z' }];
+  const r = adaptarIngresosProgramados(programados, acreditaciones, historial, movimientos, cajas, { u2: 'Edison' }, '2026-11-27');
+  assert.deepEqual(r.programados.map(p => [p.id, p.cobradoEsteMes, p.caja, p.beneficiario, p.monto_descuento]), [['s1', true, 'de Edison', 'Edison', 350000], ['s2', false, 'Principal', '', 0], ['s3', false, 'Principal', '', 0]]);
+  assert.deepEqual(r.historialSalarios.map(h => [h.motivo, h.monto_anterior, h.monto_nuevo]), [['Aumento Salarial · Sueldo Edison', 3500000, 4000000]]);
+});
+
+test('salud financiera de organización: deudas reales repartidas entre integrantes e ingresos propios por beneficiario o caja', async () => {
+  const { saludOrganizacion } = await import('./adaptadores.js');
+  const cajas = [{ id: 'cp', responsable_id: 'u1', moneda: 'PYG', tasa_base: 1 }, { id: 'c2', responsable_id: 'u2', moneda: 'PYG', tasa_base: 1 }];
+  const movimientos = [
+    { id: 'op1', tipo: 'Ingreso', monto: 4000000, caja: 'cp', fecha: '2026-11-05', mes: 11, anio: 2026, anulado: false }, // sueldo de u2 acreditado en la caja de u1
+    { id: 'op2', tipo: 'Ingreso', monto: 2000000, caja: 'cp', fecha: '2026-11-10', mes: 11, anio: 2026, anulado: false }, // cobro en caja de u1
+    { id: 'op3', tipo: 'Ingreso', monto: 9000000, caja: 'cp', fecha: '2026-11-11', mes: 11, anio: 2026, anulado: true },
+    { id: 'op4', tipo: 'Ingreso', monto: 1000000, caja: 'c2', fecha: '2026-10-30', mes: 10, anio: 2026, anulado: false }, // otro mes
+    { id: 'g1', tipo: 'Egreso', monto: 500000, caja: 'cp', fecha: '2026-11-01', mes: 11, anio: 2026, anulado: false },
+  ];
+  const deudas = [
+    { id: 'p1', tipo: 'fija', moneda: 'PYG', estado: 'activa', cuotas_detalle: [{ estado: 'pagado', monto_cuota: 1000000, monto_abonado: 1000000 }, { estado: 'pendiente', monto_cuota: 1000000, monto_abonado: 200000 }] },
+    { id: 't1', tipo: 'tarjeta_credito', moneda: 'PYG', estado: 'activa', cuotas_detalle: [{ estado: 'pendiente', monto_cuota: 2000000, monto_abonado: 0, pago_minimo: 200000 }] },
+  ];
+  const programados = [{ id: 's1', usuario_id: 'u2', dia_recurrencia: 5 }];
+  const acreditaciones = [{ ingreso_programado_id: 's1', periodo: '2026-11-01', operacion_id: 'op1' }];
+  const datos = { movimientos, cajas, deudas, programados, acreditaciones, integrantes: 2 };
+  // Carga total: 800.000 (resto de la cuota) + 200.000 (pago mínimo) = 1.000.000; ingresos del mes: 6.000.000.
+  const u1 = saludOrganizacion({ ...datos, usuarioId: 'u1' }, '2026-11-27');
+  assert.deepEqual([u1.familiar.carga, u1.familiar.ingresos, Math.round(u1.familiar.indice * 100) / 100], [1000000, 6000000, 16.67]);
+  assert.deepEqual([u1.individual.carga, u1.individual.ingresos, u1.individual.indice], [500000, 2000000, 25]);
+  const u2 = saludOrganizacion({ ...datos, usuarioId: 'u2' }, '2026-11-27');
+  assert.deepEqual([u2.individual.carga, u2.individual.ingresos, Math.round(u2.individual.indice * 100) / 100], [500000, 4000000, 12.5]);
+  assert.equal(u1.balanceHogar, 6000000 - 500000 - 1000000);
+});
+
+test('asistente: contexto compacto de 60 días sin anulados y resumen de compromisos', async () => {
+  const { contextoAsistente } = await import('./adaptadores.js');
+  const vista = {
+    movimientos: [
+      { id: 'a', tipo: 'Egreso', concepto: 'Insumos', monto: 85000, fecha: '2026-11-20', cajaNombre: 'Caja de Edison', anulado: false, auditoria: [{ x: 1 }] },
+      { id: 'b', tipo: 'Egreso', concepto: 'Viejo', monto: 1, fecha: '2026-08-01', anulado: false },
+      { id: 'c', tipo: 'Egreso', concepto: 'Anulado', monto: 1, fecha: '2026-11-21', anulado: true },
+      { id: 'd', tipo: 'Ingreso', concepto: 'Cobro', monto: 2400000, fecha: '2026-11-27', anulado: false },
+    ],
+    prestamos: [{ titulo: 'Vehículo', tipo: 'fija', moneda: 'PYG', mora: { cuotas: 1 }, cuotas_detalle: [{ estado: 'pendiente', monto_cuota: 1000000, monto_abonado: 200000, fecha_vencimiento: '2026-11-10' }] }],
+    tarjetas: [],
+  };
+  const c = contextoAsistente(vista, '2026-11-27');
+  assert.deepEqual(c.gastos, [{ concepto: 'Insumos', monto: 85000, fecha: '2026-11-20', caja: 'Caja de Edison' }]);
+  assert.deepEqual(c.ingresos.map(i => i.concepto), ['Cobro']);
+  assert.deepEqual(c.compromisos, [{ titulo: 'Vehículo', tipo: 'fija', moneda: 'PYG', cuota_pendiente: 800000, vence: '2026-11-10', cuotas_atrasadas: 1 }]);
+});
+
+test('avisos: leído según las lecturas propias', async () => {
+  const { adaptarAvisos } = await import('./adaptadores.js');
+  const r = adaptarAvisos([{ id: 'a1', tipo: 'alerta', titulo: 'Vencimiento', mensaje: 'X', created_at: '2026-11-30T10:00:00Z' }, { id: 'a2', tipo: 'exito', titulo: 'Ingreso acreditado', mensaje: 'Y', created_at: '2026-11-29T10:00:00Z' }], [{ aviso_id: 'a2' }]);
+  assert.deepEqual(r.map(a => [a.id, a.leido]), [['a1', false], ['a2', true]]);
+});
+
+test('invitaciones: solo las vigentes (sin revocar, sin vencer y con usos)', async () => {
+  const { invitacionesVigentes } = await import('./adaptadores.js');
+  const r = invitacionesVigentes([
+    { id: 'i1', rol: 'miembro', vence_at: '2026-12-05T10:00:00Z', max_usos: 2, usos: 1, revocada_at: null },
+    { id: 'i2', rol: 'lectura', vence_at: '2026-12-05T10:00:00Z', max_usos: 1, usos: 1, revocada_at: null },
+    { id: 'i3', rol: 'admin', vence_at: '2026-11-20T10:00:00Z', max_usos: 1, usos: 0, revocada_at: null },
+    { id: 'i4', rol: 'miembro', vence_at: '2026-12-05T10:00:00Z', max_usos: 1, usos: 0, revocada_at: '2026-11-29T10:00:00Z' },
+  ], '2026-11-30');
+  assert.deepEqual(r, [{ id: 'i1', rol: 'Cargar y ver', usos: 1, maxUsos: 2, vence: '2026-12-05' }]);
+});
+
+test('saldo de apertura (ajuste): tipo propio con su signo; no cuenta como ingreso ni egreso', () => {
+  const [salida, entrada] = adaptarMovimientos([
+    { id: 'a1', tipo: 'ajuste', concepto: 'Saldo de apertura', cuenta_id: 'c1', importe_firmado: -4850000, importe_base_firmado: -4850000, registrado_por: 'u1', fecha_efectiva: '2026-12-01' },
+    { id: 'a2', tipo: 'ajuste', concepto: 'Saldo de apertura', cuenta_id: 'c2', importe_firmado: 270000, importe_base_firmado: 270000, registrado_por: 'u1', fecha_efectiva: '2026-12-01' },
+  ], {}, {});
+  assert.deepEqual([salida.tipo, salida.entrada, salida.monto, entrada.tipo, entrada.entrada], ['Ajuste', false, 4850000, 'Ajuste', true]);
+});

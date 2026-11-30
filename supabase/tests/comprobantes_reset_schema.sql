@@ -10,6 +10,7 @@ drop policy if exists org_comprobantes_delete_guard on storage.objects;
 drop policy if exists org_comprobantes_anon_guard on storage.objects;
 delete from storage.objects where bucket_id='org-comprobantes';
 delete from storage.buckets where id='org-comprobantes';
+drop schema if exists respaldo cascade; -- etapa 2: respaldo de hogares migrados
 drop schema public cascade;
 create schema public;
 grant usage on schema public to public;

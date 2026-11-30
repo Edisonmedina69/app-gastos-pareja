@@ -30,7 +30,8 @@ export default function Espacios({ espacios, seleccionar, errorCarga, refrescar 
       else if (hogar) resultado = await crearEspacioPropio(valores.get('nombre'));
       else resultado = await unirseAEspacio(valores.get('codigo'));
       if (resultado.error) throw resultado.error;
-      if (resultado.data?.error) throw new Error(resultado.data.error);
+      // Las RPC de espacios devuelven {error} con un texto para el usuario: se muestra como validación.
+      if (resultado.data?.error) throw Object.assign(new Error(resultado.data.error), { code: '22023' });
       const id = resultado.data?.espacio_id || resultado.data;
       if (invitacion) {
         setToken('');

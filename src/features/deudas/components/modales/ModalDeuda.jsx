@@ -28,7 +28,9 @@ export default function ModalDeuda({
   onGuardado,
   cajas,
   onCrearCaja,
-  onGuardarContexto
+  onGuardarContexto,
+  alGuardar,
+  tiposPermitidos = ['fija', 'flexible', 'tarjeta_credito']
 }) {
   const [debitoAutomatico, setDebitoAutomatico] = useState(Boolean(deudaEditando?.debito_automatico));
   const [cajaDebito, setCajaDebito] = useState(deudaEditando?.caja_debito_id || obtenerCajaUsuario(cajas, usuarioActual));
@@ -38,7 +40,7 @@ export default function ModalDeuda({
   const [modoAvanzadoDeuda, setModoAvanzadoDeuda] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [titulo, setTitulo] = useState(ini.titulo);
-  const [tipoDeuda, setTipoDeuda] = useState(ini.tipoDeuda);
+  const [tipoDeuda, setTipoDeuda] = useState(tiposPermitidos.includes(ini.tipoDeuda) ? ini.tipoDeuda : tiposPermitidos[0]);
   const [alcanceDeuda, setAlcanceDeuda] = useState(ini.alcanceDeuda);
   const [nroTarjeta, setNroTarjeta] = useState(ini.nroTarjeta);
   const [tasaInteres, setTasaInteres] = useState(ini.tasaInteres);
@@ -107,22 +109,6 @@ export default function ModalDeuda({
     setGuardando(true);
     const toastId = toast.loading(deudaEditandoId ? "Actualizando compromiso..." : "Registrando compromiso financiero...");
     try {
-      if (deudaEditandoId && deudaEditando.cuotas_detalle?.some(c => Number(c.monto_abonado) > 0)) {
-        const res = await deudasService.actualizarDeuda(deudaEditandoId, {
-          titulo: titulo.trim(),
-          medio_pago: deudaMedioPago
-        });
-        if (res.error) throw res.error;
-        await onGuardarContexto?.(deudaEditandoId, {
-          debito_automatico: debitoAutomatico,
-          caja_debito_id: debitoAutomatico ? cajaDebito : null
-        });
-        toast.success('Datos actualizados · Pagos conservados', {
-          id: toastId
-        });
-        onGuardado();
-        return;
-      }
       const eid = datosHogar.espacio_id;
       const numCuotas = parseInt(cantidadCuotas) || 1;
       const yaPagadas = parseInt(cuotasPagadas) || 0;
@@ -141,6 +127,36 @@ export default function ModalDeuda({
           totalMonto = inputMonto;
           montoCuota = inputMonto / numCuotas;
         }
+      }
+      // Con alGuardar, la persistencia la decide quien abre el asistente (organización vía RPC).
+      if (alGuardar) {
+        await alGuardar({
+          id: deudaEditandoId || null, tipo: tipoDeuda, titulo: titulo.trim(), moneda: monedaDeuda,
+          linea: lineaTotal || 0, diaCierre: parseInt(fechaCierreTarjeta), diaVencimiento: parseInt(diaVencimiento),
+          tasaInteres: parseFloat(tasaInteres) || 0, nroTarjeta: nroTarjeta.trim(), montoTotal: totalMonto, montoCuota,
+          cantidadCuotas: numCuotas, cuotasPagadas: yaPagadas, fechaInicio: fechaInicioDeuda || null, medioPago: deudaMedioPago,
+          cargos: desformatearInput(cargosMensualesFormateado) || 0,
+          debitoAutomatico, cajaDebito: debitoAutomatico ? cajaDebito : null
+        });
+        toast.success(deudaEditandoId ? "¡Deuda actualizada con éxito! " : "¡Deuda registrada con éxito! ", { id: toastId });
+        onGuardado();
+        return;
+      }
+      if (deudaEditandoId && deudaEditando.cuotas_detalle?.some(c => Number(c.monto_abonado) > 0)) {
+        const res = await deudasService.actualizarDeuda(deudaEditandoId, {
+          titulo: titulo.trim(),
+          medio_pago: deudaMedioPago
+        });
+        if (res.error) throw res.error;
+        await onGuardarContexto?.(deudaEditandoId, {
+          debito_automatico: debitoAutomatico,
+          caja_debito_id: debitoAutomatico ? cajaDebito : null
+        });
+        toast.success('Datos actualizados · Pagos conservados', {
+          id: toastId
+        });
+        onGuardado();
+        return;
       }
       let maestraId = deudaEditandoId;
       if (deudaEditandoId) {
@@ -264,23 +280,25 @@ export default function ModalDeuda({
       </div>
 
       <form onSubmit={guardarDeudaPro} className={styles.formulario}>
-        {cajas && pasoDeuda === 3 && <section className={styles.grupo}><label className={styles.etiqueta}><input type="checkbox" checked={debitoAutomatico} onChange={e => setDebitoAutomatico(e.target.checked)} className={styles.control} />¿Tiene débito automático?</label>{debitoAutomatico && <><Field label="¿De qué caja se debita?">{props => <Select {...props} value={cajaDebito} onChange={e => setCajaDebito(e.target.value)} required>{cajas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</Select>}</Field><Button variante="ghost" onClick={onCrearCaja}>+ Crear caja rápida</Button></>}</section>}
+        {/* En organización préstamos y tarjetas no usan débito automático (lo rechaza el servidor). */}
+        {cajas && !alGuardar && pasoDeuda === 3 && <section className={styles.grupo}><label className={styles.etiqueta}><input type="checkbox" checked={debitoAutomatico} onChange={e => setDebitoAutomatico(e.target.checked)} className={styles.control} />¿Tiene débito automático?</label>{debitoAutomatico && <><Field label="¿De qué caja se debita?">{props => <Select {...props} value={cajaDebito} onChange={e => setCajaDebito(e.target.value)} required>{cajas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</Select>}</Field><Button variante="ghost" onClick={onCrearCaja}>+ Crear caja rápida</Button></>}</section>}
 
         {/* ── PASO 1: Alcance, Tipo y Descripción ── */}
         {pasoDeuda === 1 && <div className={styles.grupo}>
-            <div className={styles.campo}>
+            {/* En organización (alGuardar) no hay alcance familiar/individual: la deuda es del equipo. */}
+            {!alGuardar && <div className={styles.campo}>
               <label className={styles.etiqueta}>1. Alcance de la Deuda</label>
               <div className={styles.fila}>
                 {['familiar', 'individual'].map(a => <button key={a} type="button" onClick={() => setAlcanceDeuda(a)} className={styles.fila} data-active={alcanceDeuda === a}>
                     {a === 'familiar' ? ' Compartida (Familiar)' : ' Individual'}
                   </button>)}
               </div>
-            </div>
+            </div>}
 
             <div className={styles.campo}>
-              <label className={styles.etiqueta}>2. Tipo de Compromiso</label>
+              <label className={styles.etiqueta}>{alGuardar ? '1.' : '2.'} Tipo de Compromiso</label>
               <div className={styles.fila}>
-                {['fija', 'flexible', 'tarjeta_credito'].map(t => {
+                {tiposPermitidos.map(t => {
               let label = t;
               if (t === 'fija') label = 'Cuota Fija';else if (t === 'flexible') label = 'Flexible';else if (t === 'tarjeta_credito') label = 'Tarjeta Crédito';
               return <button key={t} type="button" onClick={() => setTipoDeuda(t)} className={styles.fila} data-active={tipoDeuda === t}>
@@ -291,7 +309,7 @@ export default function ModalDeuda({
             </div>
 
             <div className={styles.campo}>
-              <label className={styles.etiqueta}>3. Nombre / Descripción del Préstamo o Tarjeta</label>
+              <label className={styles.etiqueta}>{alGuardar ? '2.' : '3.'} Nombre / Descripción del Préstamo o Tarjeta</label>
               <input type="text" placeholder="Ej: Préstamo Vehículo Itaú, Tarjeta Continental..." aria-label="Nombre de la deuda" value={titulo} onChange={e => setTitulo(e.target.value)} required className={styles.control} />
               {tipoDeuda === 'fija' && <div className={styles.fila}>
                   <span>Sugeridos:</span>

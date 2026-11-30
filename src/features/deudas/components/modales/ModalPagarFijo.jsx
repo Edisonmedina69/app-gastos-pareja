@@ -10,6 +10,7 @@ import { formatarInput, desformatearInput } from '../../../../shared/lib/formatt
 import { insertarGastos } from '../../../../services/gastos.service';
 import { valoresInicialesPagoFijo } from '../../lib/formularios';
 import { FormPage } from '../../../../shared/ui/FormPage';
+import { obtenerCajaUsuario } from '../../../../shared/lib/cajas';
 
 /** Registra el pago real del mes de un gasto fijo. */
 export default function ModalPagarFijo({
@@ -19,7 +20,9 @@ export default function ModalPagarFijo({
   datosHogar,
   onClose,
   onGuardado,
-  onEditarMedioPago
+  onEditarMedioPago,
+  cajas,
+  alGuardar
 }) {
   const [ini] = useState(() => valoresInicialesPagoFijo(gastoFijoAPagar, usuarioActual?.id));
   const [pagarMontoFormateado, setPagarMontoFormateado] = useState(ini.pagarMontoFormateado);
@@ -27,12 +30,23 @@ export default function ModalPagarFijo({
   const [pagarPagadorId, setPagarPagadorId] = useState(ini.pagarPagadorId);
   const [pagarParaQuien, setPagarParaQuien] = useState(ini.pagarParaQuien);
   const [pagarMedioPago, setPagarMedioPago] = useValorCatalogo('medio_pago', gastoFijoAPagar?.medio_pago ?? undefined);
+  // Organización (alGuardar): el pago sale de una caja; por defecto, la del usuario.
+  const [cajaPago, setCajaPago] = useState(() => obtenerCajaUsuario(cajas, usuarioActual) || cajas?.[0]?.id || '');
+  const [guardando, setGuardando] = useState(false);
   const registrarPagoGastoFijo = async e => {
     e.preventDefault();
     const montoLimpio = desformatearInput(pagarMontoFormateado);
     if (!montoLimpio || !gastoFijoAPagar || !usuarioActual || !datosHogar) return;
+    if (guardando) return;
     const toastId = toast.loading("Registrando pago de servicio...");
+    setGuardando(true);
     try {
+      if (alGuardar) {
+        await alGuardar({ monto: montoLimpio, medio: pagarMedioPago, cajaId: cajaPago || null });
+        toast.success("¡Pago registrado y guardado! ", { id: toastId });
+        onGuardado();
+        return;
+      }
       const {
         error
       } = await insertarGastos([{
@@ -60,6 +74,8 @@ export default function ModalPagarFijo({
       avisarError(err, {
         id: toastId
       });
+    } finally {
+      setGuardando(false);
     }
   };
   return <FormPage resumen={<><p className={styles.texto}>{gastoFijoAPagar.concepto}</p><p className={styles.importe}>{pagarMontoFormateado || "0"} {pagarMoneda}</p><p className={styles.texto}>{pagarMedioPago}</p></>} onClose={onClose} ariaLabel="Pagar servicio">
@@ -71,12 +87,19 @@ export default function ModalPagarFijo({
         <div className={styles.campo}>
           <label className={styles.etiqueta}>Monto Real a Pagar (Factura)</label>
           <div>
-            <input type="text" value={pagarMontoFormateado} onChange={e => setPagarMontoFormateado(formatarInput(e.target.value))} placeholder="0" required className={styles.control} />
+            <input type="text" aria-label="Monto real a pagar" value={pagarMontoFormateado} onChange={e => setPagarMontoFormateado(formatarInput(e.target.value))} placeholder="0" required className={styles.control} />
             <span>{pagarMoneda}</span>
           </div>
         </div>
 
-        <div className={styles.grilla}>
+        {alGuardar && <div className={styles.campo}>
+          <label htmlFor="pago-fijo-caja" className={styles.etiqueta}>Caja de pago</label>
+          <Select id="pago-fijo-caja" aria-label="Caja de pago" value={cajaPago} onChange={e => setCajaPago(e.target.value)} required>
+            {(cajas || []).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+          </Select>
+        </div>}
+
+        {!alGuardar && <div className={styles.grilla}>
           <div className={styles.campo}>
             <label className={styles.etiqueta}>Moneda</label>
             <Select value={pagarMoneda} onChange={e => setPagarMoneda(e.target.value)}>
@@ -91,16 +114,16 @@ export default function ModalPagarFijo({
               {otroUsuario && <option value={otroUsuario.id}>{otroUsuario.nombre}</option>}
             </Select>
           </div>
-        </div>
+        </div>}
 
-        <div className={styles.campo}>
+        {!alGuardar && <div className={styles.campo}>
           <label className={styles.etiqueta}>Alcance del Gasto</label>
           <Select value={pagarParaQuien} onChange={e => setPagarParaQuien(e.target.value)}>
             <option value="Ambos">Ambos (Compartido 50/50)</option>
             <option value="Yo">Solo Yo</option>
             <option value="Pareja">Pareja</option>
           </Select>
-        </div>
+        </div>}
 
         {/* ── MEDIO DE PAGO ── */}
         <div className={styles.campo}>
@@ -165,7 +188,7 @@ export default function ModalPagarFijo({
             <p className={styles.texto}>Pago en efectivo — no requiere datos de cuenta</p>
           </div>}
 
-        <button type="submit" className={styles.accion}>
+        <button type="submit" disabled={guardando} className={styles.accion}>
           CONFIRMAR PAGO
         </button>
       </form>

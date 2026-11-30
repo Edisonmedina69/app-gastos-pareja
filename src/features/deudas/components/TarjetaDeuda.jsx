@@ -40,7 +40,7 @@ export default function TarjetaDeuda({
         <div onClick={() => setDeudaExpandida(estaExpandida ? null : d.id)} className={styles.fila}>
           <div className={styles.fila}>
             <h4 className={styles.titulo}>{d.titulo}</h4>
-            {d.alcance === 'individual' ? <div className={styles.fila}><Lock size={10} /> {esMia ? 'Mía' : `De ${nombreCreador}`}</div> : <div className={styles.fila}><Users size={10} /> Familiar</div>}
+            {d.alcance === 'individual' ? <div className={styles.fila}><Lock size={10} /> {esMia ? 'Mía' : `De ${nombreCreador}`}</div> : d.alcance && <div className={styles.fila}><Users size={10} /> Familiar</div>}
             {pagadaEsteMes && <div>
                  Este mes pagado
               </div>}
@@ -49,7 +49,7 @@ export default function TarjetaDeuda({
             {d.tipo === 'tarjeta_credito' ? ' Tarjeta de Crédito' : d.tipo === 'fija' ? ' Préstamo Fijo' : ' Crédito Flexible'}
             {d.nro_tarjeta && ` • Term. ${d.nro_tarjeta}`}
             {d.tasa_interes > 0 && ` • Interés: ${d.tasa_interes}%`}
-            {` • ${d.alcance}`}
+            {d.alcance && ` • ${d.alcance}`}
           </p>
           {d.medio_pago === 'transferencia' ? <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} className={styles.fila}>
               {d.tipo_cuenta === 'alias' && d.alias_cuenta && <><Hash size={10} /> Alias: {d.alias_cuenta} <Edit2 size={9} className={styles.icono} /></>}
@@ -338,7 +338,7 @@ export default function TarjetaDeuda({
               <div>{etiquetaMonto}</div>
               <div className={styles.importe}>{<Monto valor={montoAPagar} moneda={d.moneda} />}</div>
             </div>
-            {pestana === 'activas' && cuotaActual && (d.alcance === 'familiar' || esMia) && (() => {
+            {pestana === 'activas' && cuotaActual && (d.alcance !== 'individual' || esMia) && (() => {
           let mostrarCerrarCiclo = false;
           if (d.tipo === 'tarjeta_credito' && d.fecha_cierre_tarjeta) {
             const cierreActualStr = obtenerFechaCierreExacta(cuotaActual.fecha_vencimiento, d.fecha_cierre_tarjeta);
@@ -434,7 +434,7 @@ export default function TarjetaDeuda({
                     </div>
                     <div className={styles.fila}>
                       <span>{<Monto valor={c.monto_cuota} moneda={d.moneda} />}</span>
-                      {c.estado === 'pendiente' && (d.alcance === 'familiar' || esMia) && <button type="button" onClick={e => {
+                      {c.estado === 'pendiente' && (d.alcance !== 'individual' || esMia) && <button type="button" onClick={e => {
                 e.stopPropagation();
                 onAbonar(c, d);
               }} className={styles.accion}>

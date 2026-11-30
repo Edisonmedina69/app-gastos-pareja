@@ -1,7 +1,6 @@
 import { Monto } from "../../../shared/ui/Monto";
 import styles from "../../../shared/ui/Registros.module.css";
 import { Calendar, Trash2, Edit2 } from '../../../shared/ui/Iconos';
-import { formatearNumero } from '../../../shared/lib/formatters';
 
 /** Pestaña "Previsiones": topes de gasto mensuales y su consumo. */
 export default function ListaPrevisiones({
@@ -66,7 +65,7 @@ export default function ListaPrevisiones({
                 <div className={styles.barra}>
                   <span>Consumido este mes</span>
                   <span>
-                    {<Monto valor={consumido} moneda={p.moneda} />} / <span>{limite > 0 ? formatearNumero(limite, p.moneda) : 'Variable'}</span>
+                    {<Monto valor={consumido} moneda={p.moneda} />} / <span>{limite > 0 ? <Monto valor={limite} moneda={p.moneda} /> : 'Variable'}</span>
                   </span>
                 </div>
 
@@ -74,7 +73,7 @@ export default function ListaPrevisiones({
                     <progress className={styles.progreso} value={Math.min(100,porc)} max="100" aria-label={`Consumo de ${nombreLimpio}`} data-exceso={porc>100}/>
     <div className={styles.barra}>
                       <span>
-                        {porc > 100 ? `Excedido por ${formatearNumero(consumido - limite, p.moneda)}` : `Disponible: ${formatearNumero(limite - consumido, p.moneda)}`}
+                        {porc > 100 ? <>Excedido por <Monto valor={consumido - limite} moneda={p.moneda} /></> : <>Disponible: <Monto valor={limite - consumido} moneda={p.moneda} /></>}
                       </span>
                       <span>
                         {porc.toFixed(0)}%
