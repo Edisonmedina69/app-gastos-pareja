@@ -27,8 +27,10 @@ try {
   async function navegar(nombre) {
     await page.getByRole('navigation', { name: page.viewportSize().width >= 1024 ? 'Pantallas' : 'Pantallas móvil', exact: true }).getByRole('button', { name: nombre, exact: true }).click();
     await page.getByRole('heading', { name: nombre, exact: true, level: 1 }).waitFor();
+    await page.getByRole('status').filter({ hasText: /^Cargando/ }).waitFor({ state: 'hidden' });
   }
   async function captura(nombre, width) {
+    await page.getByRole('status').filter({ hasText: /^Cargando/ }).waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${nombre} desborda a ${width}`);
     const dialogo = await page.getByRole('dialog').count();
     await page.screenshot({ path: new URL(`${nombre}-${width}.png`, out).pathname, fullPage: !dialogo, animations: 'disabled' });
@@ -39,6 +41,25 @@ try {
     await page.goto(`${base}/qa/prototipos.html?reiniciar=1`);
     for (const pantalla of ['Inicio', 'Movimientos', 'Ingresos', 'Deudas', 'Eventos', 'Equipo']) {
       await navegar(pantalla);
+      if (pantalla === 'Movimientos') {
+        if (width >= 1101) {
+          const tabla = page.locator('main table:visible');
+          assert.equal(await tabla.locator('tbody').evaluate(el => getComputedStyle(el).display), 'table-row-group');
+          const columnas = await tabla.evaluate(el => {
+            const encabezados = [...el.querySelectorAll('thead th')];
+            return [...el.querySelectorAll('tbody tr')].every(fila => [...fila.cells].every((celda, i) => Math.abs(celda.getBoundingClientRect().x - encabezados[i].getBoundingClientRect().x) <= 1));
+          });
+          assert.equal(columnas, true, 'Las columnas deben alinearse con sus encabezados');
+        } else {
+          const tarjetas = page.locator('main article:visible');
+          assert(await tarjetas.count() > 1, 'Debe haber varios movimientos para verificar su separación');
+          assert.equal(await tarjetas.evaluateAll(elementos => elementos.every((el, i) => {
+            const estilo = getComputedStyle(el);
+            return parseFloat(estilo.borderTopWidth) >= 1 && (i === 0 || el.getBoundingClientRect().top - elementos[i - 1].getBoundingClientRect().bottom >= 10);
+          })), true, 'Cada movimiento debe tener borde y espacio respecto del anterior');
+        }
+        resultados.push(`Movimientos: ${width}px con divisiones y columnas conservadas`);
+      }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${pantalla} desborda a ${width}`);
       assert.equal(await page.locator('button').evaluateAll(botones => botones.filter(b => b.getClientRects().length).every(b => b.getBoundingClientRect().height >= 44)), true);
       await captura(pantalla.toLowerCase(), width);

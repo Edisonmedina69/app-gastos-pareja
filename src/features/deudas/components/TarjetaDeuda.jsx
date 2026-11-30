@@ -38,7 +38,7 @@ export default function TarjetaDeuda({
   const pagadaEsteMes = verificarSiFuePagadaEsteMes(d);
   return <motion.div key={d.id} layout className={`glass-card ${styles.registro}`}>
       <div className={styles.barra}>
-        <div onClick={() => setDeudaExpandida(estaExpandida ? null : d.id)} className={styles.fila}>
+        <button type="button" aria-expanded={estaExpandida} className={styles.encabezadoDeuda} onClick={() => setDeudaExpandida(estaExpandida ? null : d.id)}>
           <div className={styles.fila}>
             <h4 className={styles.titulo}>{d.titulo}</h4>
             {d.alcance === 'individual' ? <div className={styles.fila}><Lock size={10} /> {esMia ? 'Mía' : `De ${nombreCreador}`}</div> : d.alcance && <div className={styles.fila}><Users size={10} /> Familiar</div>}
@@ -61,7 +61,7 @@ export default function TarjetaDeuda({
             </button> : <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} className={styles.fila}>
               {d.medio_pago ? <NombreCatalogo grupo="medio_pago" codigo={d.medio_pago} /> : 'Sin medio de pago'} <Edit2 size={9} />
             </button>}
-        </div>
+        </button>
         <div className={styles.barra}>
           {(() => {
           const hoy = new Date();
@@ -100,7 +100,7 @@ export default function TarjetaDeuda({
                 <span> / {<Monto valor={d.linea_credito_total} moneda={d.moneda} />}</span>
               </div>
             </div>
-            <button type="button" onClick={() => setDeudaExpandida(estaExpandida ? null : d.id)} className={styles.accion}>
+            <button type="button" aria-expanded={estaExpandida} onClick={() => setDeudaExpandida(estaExpandida ? null : d.id)} className={`${styles.accion} ${styles.accionDetalle}`}>
               <span>{estaExpandida ? 'Ocultar Detalles' : 'Ver Detalles'}</span>
               {estaExpandida ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
             </button>
@@ -297,7 +297,7 @@ export default function TarjetaDeuda({
         </div> : <div>
           <div className={styles.barra}>
             <span>Progreso ({cuotasPagadasCount}/{cuotasTotalesCount} cuotas) · {porcProgreso.toFixed(0)}%</span>
-            <button type="button" onClick={() => setDeudaExpandida(estaExpandida ? null : d.id)} className={styles.accion}>
+            <button type="button" aria-expanded={estaExpandida} onClick={() => setDeudaExpandida(estaExpandida ? null : d.id)} className={`${styles.accion} ${styles.accionDetalle}`}>
               <span>{estaExpandida ? 'Ocultar Detalles' : 'Ver Detalles'}</span>
               {estaExpandida ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
             </button>
@@ -369,7 +369,7 @@ export default function TarjetaDeuda({
           </div>;
     })()}
 
-      {estaExpandida && <motion.div initial={{
+      {estaExpandida && <motion.div id={`detalle-deuda-${d.id}`} initial={{
       opacity: 0,
       height: 0
     }} animate={{

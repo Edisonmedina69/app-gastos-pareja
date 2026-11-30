@@ -20,8 +20,14 @@
 .acciones { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:12px; border-top:1px solid var(--border-subtle); padding-top:20px; }
 :global(.glass-card).registro { position:relative; padding:20px; margin-bottom:14px; border:1px solid var(--border-subtle); border-radius:var(--radius-base); background:var(--bg-surface); box-shadow:var(--shadow-surface); }
 .registro h3,.registro h4 { font:600 1rem var(--font-sans); color:var(--text-main); }
+.encabezadoDeuda { display:flex; width:100%; flex-direction:column; align-items:stretch; gap:10px; padding:12px; border:1px solid var(--border-subtle); border-radius:var(--radius-base); background:var(--bg-elevated); color:var(--text-main); text-align:start; cursor:pointer; }
+.encabezadoDeuda:hover { border-color:var(--accent); background:var(--accent-soft); }
+.encabezadoDeuda:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.encabezadoDeuda>div { width:100%; }
+.accionDetalle { min-width:132px; border-color:var(--accent) !important; background:var(--accent-soft) !important; color:var(--text-main) !important; box-shadow:var(--shadow-surface); }
+.accionDetalle[aria-expanded=true] { background:var(--accent) !important; color:var(--text-on-accent) !important; }
 .registro p { font-size:.8125rem; }
-.registro button:not(.accion) { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; min-width:44px; background:var(--bg-elevated); border:1px solid var(--border-subtle); color:var(--text-main); border-radius:var(--radius-base); padding:8px 12px; font:500 .75rem var(--font-sans); cursor:pointer; }
+.registro button:not(.accion) { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; min-width:44px; background:var(--bg-elevated); border:1px solid var(--border-subtle); color:var(--text-main); border-radius:var(--radius-base); padding:8px 12px; font:500 .75rem var(--font-sans); cursor:pointer; box-shadow:var(--shadow-surface); }
 .registro button:not(.accion):hover { color:var(--accent); background:var(--accent-soft); border-color:var(--accent); }
 .registro button.accion { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:10px 14px; border-radius:var(--radius-base); border:1px solid var(--border-subtle); background:var(--bg-elevated); color:var(--text-main); font:600 .8125rem var(--font-sans); cursor:pointer; }
 .registro button.accionPrimaria { background:var(--accent) !important; color:var(--text-on-accent) !important; border-color:transparent !important; box-shadow:0 2px 6px -1px oklch(from var(--accent) l c h / .35); }
@@ -30,7 +36,15 @@
 .estadoDeuda { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; padding:3px 9px; border-radius:999px; font:600 .75rem/1.3 var(--font-sans); background:var(--accent-soft); color:var(--accent); border:1px solid oklch(from var(--accent) l c h / .24); }
 .estadoDeuda[data-tono=warning] { background:oklch(from var(--color-warning) l c h / .14); color:var(--color-warning); border-color:oklch(from var(--color-warning) l c h / .28); }
 .estadoDeuda[data-tono=danger] { background:oklch(from var(--color-danger) l c h / .14); color:var(--color-danger); border-color:oklch(from var(--color-danger) l c h / .28); }
-.panelDetalles { margin-top:14px; padding:14px; border-radius:var(--radius-base); background:var(--bg-elevated); border:1px solid var(--border-subtle); display:flex; flex-direction:column; gap:10px; }
+.panelDetalles { margin-top:14px; padding:16px; border-radius:var(--radius-base); background:var(--bg-elevated); border:1px solid var(--border-subtle); box-shadow:var(--shadow-surface); display:flex; flex-direction:column; gap:12px; }
+.panelDetalles>.barra,.panelDetalles>.grilla,.panelDetalles>.campo { padding:12px 14px; border:1px solid var(--border-subtle); border-radius:var(--radius-base); background:var(--bg-surface); }
+.grilla>div { min-width:0; padding:12px; border-inline-start:1px solid var(--border-subtle); }
+.grilla>div:first-child { border-inline-start:0; }
+.grilla>div>div+div { margin-top:8px; font-weight:600; font-variant-numeric:tabular-nums; }
+.cuotaFila .barra { padding-bottom:8px; border-bottom:1px solid var(--border-subtle); }
+.cuotaFila .barra+ .pagoCuota { margin-top:4px; }
+.cuotaFila> .pagoCuota+ .pagoCuota { border-top-style:dashed; }
+.registro button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .cuotaFila { display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:var(--radius-base); background:var(--bg-surface); border:1px solid var(--border-subtle); border-inline-start:3px solid var(--border-subtle); }
 .cuotaFila[data-estado=pagado] { border-inline-start-color:var(--accent); }
 .cuotaFila[data-estado=vencida] { border-inline-start-color:var(--color-danger); background:oklch(from var(--color-danger) l c h / .04); }
@@ -38,6 +52,8 @@
 .pagoCuota { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; font-size:.75rem; color:var(--text-main); padding:8px 10px; border-radius:calc(var(--radius-base) * .7); background:var(--bg-elevated); border:1px solid var(--border-subtle); }
 .registro table { width:100%; border-collapse:collapse; font-size:.75rem; }
 .registro td,.registro th { padding:12px 6px; border-bottom:1px solid var(--border-subtle); font-weight:400; text-align:start; }
+.registro th { background:var(--bg-elevated); position:sticky; top:0; font-weight:600; }
+.registro tbody tr:nth-child(even) { background:var(--bg-elevated); }
 .detalle { padding-block:16px; display:flex; flex-direction:column; gap:16px; border-top:1px solid var(--border-subtle); }
 .vacio { padding-block:40px; text-align:center; color:var(--text-muted); font-size:.875rem; }
 .estado { display:inline-flex; align-items:center; gap:4px; font-size:.6875rem; color:var(--accent); background:var(--accent-soft); border-radius:calc(var(--radius-base) * .5); padding:3px 6px; }
