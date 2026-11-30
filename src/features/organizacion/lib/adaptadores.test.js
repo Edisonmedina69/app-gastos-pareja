@@ -303,3 +303,9 @@ test('asistente: contexto compacto de 60 días sin anulados y resumen de comprom
   assert.deepEqual(c.ingresos.map(i => i.concepto), ['Cobro']);
   assert.deepEqual(c.compromisos, [{ titulo: 'Vehículo', tipo: 'fija', moneda: 'PYG', cuota_pendiente: 800000, vence: '2026-11-10', cuotas_atrasadas: 1 }]);
 });
+
+test('avisos: leído según las lecturas propias', async () => {
+  const { adaptarAvisos } = await import('./adaptadores.js');
+  const r = adaptarAvisos([{ id: 'a1', tipo: 'alerta', titulo: 'Vencimiento', mensaje: 'X', created_at: '2026-11-30T10:00:00Z' }, { id: 'a2', tipo: 'exito', titulo: 'Ingreso acreditado', mensaje: 'Y', created_at: '2026-11-29T10:00:00Z' }], [{ aviso_id: 'a2' }]);
+  assert.deepEqual(r.map(a => [a.id, a.leido]), [['a1', false], ['a2', true]]);
+});

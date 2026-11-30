@@ -31,3 +31,7 @@
 @media(min-width:1024px) { .contenedor { padding-left:232px; } .barraMovil { display:none; } .soloEscritorio { display:block; } .principal { padding-bottom:32px; } }
 @media(max-width:767px) { .breadcrumb { padding:12px 16px; } .breadcrumb .ruta { display:none; } .principal { padding:24px 16px 110px; } .herramientas { width:100%; } .herramientas>button { flex:1; } .encabezado { gap:16px; } }
 .toast { background:var(--bg-elevated); color:var(--text-main); border:1px solid var(--border-subtle); border-radius:var(--radius-base); }
+/* Avisos persistentes (etapa 1h): punto de "sin leer" y acento por tipo. */
+.sinLeer { display:inline-block; width:8px; height:8px; margin-right:8px; border-radius:50%; background:var(--accent); vertical-align:middle; }
+.aviso[data-tipo="alerta"] { border-left:3px solid var(--color-warning, var(--color-danger)); padding-left:12px; }
+.aviso[data-tipo="exito"] { border-left:3px solid var(--accent); padding-left:12px; }

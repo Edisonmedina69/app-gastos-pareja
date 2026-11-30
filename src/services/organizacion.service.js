@@ -99,3 +99,9 @@ export const guardarIngresoProgramadoOrg = (espacioId, { id = null, descripcion,
 export const archivarIngresoProgramadoOrg = (espacioId, id) => supabase.rpc('archivar_ingreso_programado_org', { p_espacio_id_esperado: espacioId, p_id: id });
 export const acreditarIngresoProgramadoOrg = (espacioId, { idempotencia, id }) => supabase.rpc('acreditar_ingreso_programado_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id });
 export const acreditarIngresosProgramadosOrg = espacioId => supabase.rpc('acreditar_ingresos_programados_org', { p_espacio_id_esperado: espacioId });
+
+// Etapa 1h: avisos persistentes (generados en el servidor; leído por persona).
+export const generarAvisosOrg = espacioId => supabase.rpc('generar_avisos_org', { p_espacio_id_esperado: espacioId });
+export const listarAvisosOrg = espacioId => supabase.from('org_avisos').select('id,tipo,titulo,mensaje,created_at').eq('espacio_id', espacioId).order('created_at', { ascending: false }).limit(30);
+export const listarLecturasAvisosOrg = espacioId => supabase.from('org_aviso_lecturas').select('aviso_id').eq('espacio_id', espacioId);
+export const marcarAvisosLeidosOrg = (espacioId, ids = null) => supabase.rpc('marcar_avisos_leidos_org', { p_espacio_id_esperado: espacioId, p_ids: ids });

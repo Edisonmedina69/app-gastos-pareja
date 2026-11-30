@@ -30,7 +30,7 @@ Cada función se marca ✅ solo cuando tiene RPC/tablas con prueba SQL, adaptado
 | 1e | Sueldos automáticos por día hábil e historial salarial (`sueldosProgramados.js`, `PanelHistorialSalarial`) | `org_ingresos_programados` + `org_ingreso_acreditaciones` (una por mes) + `org_historial_salarios`; acreditación automática al abrir y cobro manual | ✅ Verificada (31 pruebas SQL, prueba unitaria, navegador 1440). Sin aplicar en producción |
 | 1f | Salud financiera Yo / Familia (`saludFinanciera.js`) | Inicio con préstamos y tarjetas reales; "Yo" reparte la deuda del equipo entre integrantes y usa sueldos propios y cobros en mis cajas | ✅ Verificada (prueba unitaria, navegador 390/1440). Sin cambios de base de datos |
 | 1g | Gasto IA (voz/foto) y Asistente IA (`IngresoMagico`, `AsistenteGemini`, `ia.service`) | Asistente IA en organización (contexto compacto: 60 días, compromisos y salud real); gasto IA con cotización para USD/BRL | ✅ Verificada (prueba unitaria, navegador 390/1440). Sin cambios de base de datos |
-| 1h | Notificaciones (`notificaciones.service`) | Avisos de organización persistentes | Pendiente |
+| 1h | Notificaciones (`notificaciones.service`) | `org_avisos` + `org_aviso_lecturas`: generados en el servidor (vencimientos, atrasos, fijos, previsiones excedidas, sueldos acreditados), sin duplicados y leído por persona | ✅ Verificada (17 pruebas SQL, prueba unitaria, navegador 390/1440). Sin aplicar en producción |
 | 1i | Superadmin: espacios, usuarios, mantenimiento (`SuperadminPanel`) | Sobre organizaciones | Pendiente |
 | 1j | Crear/unirse a espacio (`Espacios.jsx`, `ConfiguracionHogar`) | Solo "Crear organización"; invitación por enlace | Pendiente |
 

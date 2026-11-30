@@ -271,6 +271,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
     }), cajas),
     tarjetas,
     prestamos,
+    avisos: adaptarAvisos(raw.avisos, raw.lecturasAvisos),
     previsiones: adaptarPrevisiones(raw.previsiones, raw.gastosPrevision, movimientos, equipo.clavePorUsuario, mes),
     reposicionDestacada: reposiciones.find(r => r.estado !== 'Recibido') ? { titulo: reposiciones.find(r => r.estado !== 'Recibido').titulo, detalle: `${reposiciones.find(r => r.estado !== 'Recibido').caja} · Débito realizado` } : null,
     kpisDeudas: {
@@ -481,4 +482,10 @@ export function contextoAsistente(vista, hoy = fechaLocal()) {
         vence: cuota?.fecha_vencimiento || null, cuotas_atrasadas: d.mora?.cuotas || 0 };
     }),
   };
+}
+
+/** Avisos persistentes con su estado de leído para quien mira (las lecturas ya vienen filtradas por persona). */
+export function adaptarAvisos(avisos = [], lecturas = []) {
+  const leidos = new Set((lecturas || []).map(l => l.aviso_id));
+  return (avisos || []).map(a => ({ id: a.id, tipo: a.tipo, titulo: a.titulo, mensaje: a.mensaje, fecha: a.created_at, leido: leidos.has(a.id) }));
 }

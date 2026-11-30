@@ -10,6 +10,9 @@ import { Cotizacion } from '../../../shared/ui/Cotizacion';
 import { Button, Field, IconButton, Input, Modal, Select } from '../../../shared/ui';
 import { Bell, Plus, Sparkles, Building2, ArrowUpRight, Bot } from '../../../shared/ui/Iconos';
 import { obtenerCotizacion } from '../../../services/cotizaciones.service';
+import { useMontosOcultos } from '../../../shared/hooks/useMontosOcultos';
+// Los avisos traen montos en el texto ("Gs. 1.250.000"): con valores ocultos se enmascaran como en el resto de la app.
+const enmascararMontos = texto => texto.replace(/(Gs\.|USD|BRL) [\d.,]+/g, '$1 *****');
 import { formatarInput, desformatearInput } from '../../../shared/lib/formatters';
 import { avisarExito, avisarError, opcionesToaster } from '../../../shared/lib/avisos';
 import { formatearErrorAmigable } from '../../../shared/lib/erroresAmigables';
@@ -52,7 +55,7 @@ import {
   ajustarCompraTarjetaOrg, pagarCuotaDeudaOrg, cerrarCicloTarjetaOrg, cerrarCiclosVencidosOrg, deshacerCierreTarjetaOrg, guardarPrestamoOrg, actualizarMedioPagoDeudaOrg,
   listarPrevisionesOrg, listarGastosPrevisionOrg, guardarPrevisionOrg, archivarPrevisionOrg, registrarGastoPrevisionOrg,
   listarIngresosProgramadosOrg, listarAcreditacionesOrg, listarHistorialSalariosOrg, guardarIngresoProgramadoOrg, archivarIngresoProgramadoOrg,
-  acreditarIngresoProgramadoOrg, acreditarIngresosProgramadosOrg,
+  acreditarIngresoProgramadoOrg, acreditarIngresosProgramadosOrg, generarAvisosOrg, listarAvisosOrg, listarLecturasAvisosOrg, marcarAvisosLeidosOrg,
 } from '../../../services/organizacion.service';
 
 const subtitulos = {
@@ -78,6 +81,9 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
   const [modal, setModal] = useState(null);
   const [magico, setMagico] = useState(false);
   const [asistente, setAsistente] = useState(false);
+  // Avisos que estaban sin leer al abrir la campana: se resaltan mientras el panel sigue abierto.
+  const [avisosNuevos, setAvisosNuevos] = useState([]);
+  const montosOcultos = useMontosOcultos();
   const [invitacion, setInvitacion] = useState(null);
   const [avisos, setAvisos] = useState(false);
   const [temaOscuro, setTemaOscuro] = useState(() => document.documentElement.classList.contains('dark'));
@@ -93,12 +99,15 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
     await cerrarCiclosVencidosOrg(espacioId);
     // Acreditación automática de sueldos e ingresos programados del mes (sin permiso de cobro no hace nada).
     await acreditarIngresosProgramadosOrg(espacioId);
+    // Avisos del día (vencimientos, atrasos, previsiones excedidas, sueldos acreditados); sin duplicados.
+    await generarAvisosOrg(espacioId);
     const r = await Promise.all([
       listarEquipoOrg(espacioId), listarCajasOrg(espacioId), listarMovimientosCajaOrg(espacioId), listarCuentasPorCobrarOrg(espacioId),
       listarDeudasOrg(espacioId), listarEventosOrg(espacioId), listarParticipantesEventosOrg(espacioId), listarGastosEventosOrg(espacioId),
       obtenerFotoEspacioOrg(espacioId), listarCuotasDeudasOrg(espacioId), listarComprasTarjetaOrg(espacioId), listarPagosDeudasOrg(espacioId),
       listarPrevisionesOrg(espacioId), listarGastosPrevisionOrg(espacioId),
       listarIngresosProgramadosOrg(espacioId), listarAcreditacionesOrg(espacioId), listarHistorialSalariosOrg(espacioId),
+      listarAvisosOrg(espacioId), listarLecturasAvisosOrg(espacioId),
     ]);
     const fallo = r.find(x => x?.error)?.error;
     if (fallo) throw fallo;
@@ -106,7 +115,8 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
     const [equipo, cajas, movimientos, cuentasPorCobrar, deudas, eventos, participantes, gastosEventos] = r.map(x => x.data || []);
     return construirVistaOrganizacion({ equipo, cajas, movimientos, cuentasPorCobrar, deudas, eventos, participantes, gastosEventos, fotoEspacio: r[8].data,
       cuotasDeudas: r[9].data || [], comprasTarjeta: r[10].data || [], pagosDeudas: r[11].data || [], previsiones: r[12].data || [], gastosPrevision: r[13].data || [],
-      ingresosProgramados: r[14].data || [], acreditaciones: r[15].data || [], historialSalarios: r[16].data || [] }, usuarioId);
+      ingresosProgramados: r[14].data || [], acreditaciones: r[15].data || [], historialSalarios: r[16].data || [],
+      avisos: r[17].data || [], lecturasAvisos: r[18].data || [] }, usuarioId);
   }, [espacioId, usuarioId]);
 
   useEffect(() => {
@@ -289,8 +299,15 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
   const selectorEspacio = <Select aria-label="Organización activa" value={espacioId} onChange={e => e.target.value !== espacioId && onSeleccionarEspacio?.(e.target.value)}>{(espacios.length ? espacios : [{ id: espacioId, nombre: activo.nombre }]).map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</Select>;
   const pendientesRevision = eventos.flatMap(e => e.involucrados.includes(actor) ? [] : e.gastos.filter(g => g.estado === 'Pendiente de OK').map(g => ({ ...g, evento: e.nombre })));
   const reposicionesAbiertas = vista.reposiciones.filter(r => r.estado !== 'Recibido');
-  const cantidadAvisos = pendientesRevision.length + reposicionesAbiertas.length;
-  const notificaciones = <IconButton etiqueta={`Notificaciones (${cantidadAvisos} sin leer)`} onClick={() => setAvisos(true)} className={styles.notificaciones}><Bell size={18} />{cantidadAvisos > 0 && <span className={styles.punto} />}</IconButton>;
+  const avisosSinLeer = vista.avisos.filter(a => !a.leido).length;
+  const cantidadAvisos = pendientesRevision.length + reposicionesAbiertas.length + avisosSinLeer;
+  // Al abrir la campana se marcan leídos los avisos guardados (las tareas pendientes siguen hasta resolverse).
+  const abrirAvisos = () => {
+    setAvisos(true);
+    setAvisosNuevos(vista.avisos.filter(a => !a.leido).map(a => a.id));
+    if (avisosSinLeer) cambiarVista(v => ({ ...v, avisos: v.avisos.map(a => ({ ...a, leido: true })) }), async () => { const r = await marcarAvisosLeidosOrg(espacioId); if (r?.error) throw r.error; return r; }).catch(() => {});
+  };
+  const notificaciones = <IconButton etiqueta={`Notificaciones (${cantidadAvisos} sin leer)`} onClick={abrirAvisos} className={styles.notificaciones}><Bell size={18} />{cantidadAvisos > 0 && <span className={styles.punto} />}</IconButton>;
   const reposicionModal = modal?.tipo === 'reponer' ? { titulo: modal.datos.titulo, titular: modal.datos.titular, caja: modal.datos.caja, monto: modal.datos.monto } : undefined;
 
   // Formularios de deudas: son páginas completas (FormPage) y reemplazan la pantalla dentro del área principal.
@@ -399,6 +416,6 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
       <AsistenteGemini enModal usuarioActual={usuarioActual} monedaGlobal={moneda} saludFinanciera={vista.salud} {...contextoAsistente(vista)} />
     </Suspense></Modal>}
     {magico && <IngresoMagico isOpen onClose={() => setMagico(false)} monedaGlobal={moneda} onConfirm={datos => registrarGastoIA(datos).catch(avisarError)} />}
-    {avisos && <Modal titulo="Notificaciones" onClose={() => setAvisos(false)}><div className={styles.avisos}>{reposicionesAbiertas.map(r => <div key={r.id} className={styles.aviso}><p className={styles.nombre}>{r.estado === 'Enviado' ? 'Envío por confirmar' : 'Reposición pendiente'}</p><p className={styles.detalle}>{r.titulo} · {<Monto valor={r.monto} />} · {r.titular}</p></div>)}{pendientesRevision.length > 0 && <div className={styles.aviso}><p className={styles.nombre}>Gastos por revisar</p><p className={styles.detalle}>{pendientesRevision.length} gastos esperan tu revisión.</p></div>}{!cantidadAvisos && <p className={styles.texto}>Sin novedades.</p>}<Button className={styles.anchoCompleto} onClick={() => { setAvisos(false); navegar(pendientesRevision.length ? 'eventos' : 'cuentas'); }}>Revisar <ArrowUpRight size={16} /></Button></div></Modal>}
+    {avisos && <Modal titulo="Notificaciones" onClose={() => setAvisos(false)}><div className={styles.avisos}>{vista.avisos.slice(0, 15).map(a => <div key={a.id} className={styles.aviso} data-tipo={a.tipo}><p className={styles.nombre}>{avisosNuevos.includes(a.id) && <span className={styles.sinLeer} role="img" aria-label="Nuevo" />}{a.titulo}</p><p className={styles.detalle}>{montosOcultos ? enmascararMontos(a.mensaje) : a.mensaje} · {new Date(a.fecha).toLocaleDateString('es-PY', { day: '2-digit', month: 'short' })}</p></div>)}{reposicionesAbiertas.map(r => <div key={r.id} className={styles.aviso}><p className={styles.nombre}>{r.estado === 'Enviado' ? 'Envío por confirmar' : 'Reposición pendiente'}</p><p className={styles.detalle}>{r.titulo} · {<Monto valor={r.monto} />} · {r.titular}</p></div>)}{pendientesRevision.length > 0 && <div className={styles.aviso}><p className={styles.nombre}>Gastos por revisar</p><p className={styles.detalle}>{pendientesRevision.length} gastos esperan tu revisión.</p></div>}{!cantidadAvisos && <p className={styles.texto}>Sin novedades.</p>}<Button className={styles.anchoCompleto} onClick={() => { setAvisos(false); navegar(pendientesRevision.length ? 'eventos' : 'cuentas'); }}>Revisar <ArrowUpRight size={16} /></Button></div></Modal>}
   </div>;
 }
