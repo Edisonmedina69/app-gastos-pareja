@@ -272,6 +272,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
     tarjetas,
     prestamos,
     avisos: adaptarAvisos(raw.avisos, raw.lecturasAvisos),
+    invitaciones: invitacionesVigentes(raw.invitaciones, hoy),
     previsiones: adaptarPrevisiones(raw.previsiones, raw.gastosPrevision, movimientos, equipo.clavePorUsuario, mes),
     reposicionDestacada: reposiciones.find(r => r.estado !== 'Recibido') ? { titulo: reposiciones.find(r => r.estado !== 'Recibido').titulo, detalle: `${reposiciones.find(r => r.estado !== 'Recibido').caja} · Débito realizado` } : null,
     kpisDeudas: {
@@ -488,4 +489,11 @@ export function contextoAsistente(vista, hoy = fechaLocal()) {
 export function adaptarAvisos(avisos = [], lecturas = []) {
   const leidos = new Set((lecturas || []).map(l => l.aviso_id));
   return (avisos || []).map(a => ({ id: a.id, tipo: a.tipo, titulo: a.titulo, mensaje: a.mensaje, fecha: a.created_at, leido: leidos.has(a.id) }));
+}
+
+/** Invitaciones que todavía permiten unirse (sin revocar, sin vencer y con usos disponibles). Solo admins las reciben. */
+export function invitacionesVigentes(invitaciones = [], hoy = fechaLocal()) {
+  const ahora = new Date(`${hoy}T12:00:00`);
+  return (invitaciones || []).filter(i => !i.revocada_at && new Date(i.vence_at) > ahora && Number(i.usos) < Number(i.max_usos))
+    .map(i => ({ id: i.id, rol: rolDePlantilla(i.rol), usos: Number(i.usos), maxUsos: Number(i.max_usos), vence: String(i.vence_at).slice(0, 10) }));
 }

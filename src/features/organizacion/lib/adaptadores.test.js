@@ -309,3 +309,14 @@ test('avisos: leído según las lecturas propias', async () => {
   const r = adaptarAvisos([{ id: 'a1', tipo: 'alerta', titulo: 'Vencimiento', mensaje: 'X', created_at: '2026-11-30T10:00:00Z' }, { id: 'a2', tipo: 'exito', titulo: 'Ingreso acreditado', mensaje: 'Y', created_at: '2026-11-29T10:00:00Z' }], [{ aviso_id: 'a2' }]);
   assert.deepEqual(r.map(a => [a.id, a.leido]), [['a1', false], ['a2', true]]);
 });
+
+test('invitaciones: solo las vigentes (sin revocar, sin vencer y con usos)', async () => {
+  const { invitacionesVigentes } = await import('./adaptadores.js');
+  const r = invitacionesVigentes([
+    { id: 'i1', rol: 'miembro', vence_at: '2026-12-05T10:00:00Z', max_usos: 2, usos: 1, revocada_at: null },
+    { id: 'i2', rol: 'lectura', vence_at: '2026-12-05T10:00:00Z', max_usos: 1, usos: 1, revocada_at: null },
+    { id: 'i3', rol: 'admin', vence_at: '2026-11-20T10:00:00Z', max_usos: 1, usos: 0, revocada_at: null },
+    { id: 'i4', rol: 'miembro', vence_at: '2026-12-05T10:00:00Z', max_usos: 1, usos: 0, revocada_at: '2026-11-29T10:00:00Z' },
+  ], '2026-11-30');
+  assert.deepEqual(r, [{ id: 'i1', rol: 'Cargar y ver', usos: 1, maxUsos: 2, vence: '2026-12-05' }]);
+});

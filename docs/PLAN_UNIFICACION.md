@@ -32,7 +32,7 @@ Cada función se marca ✅ solo cuando tiene RPC/tablas con prueba SQL, adaptado
 | 1g | Gasto IA (voz/foto) y Asistente IA (`IngresoMagico`, `AsistenteGemini`, `ia.service`) | Asistente IA en organización (contexto compacto: 60 días, compromisos y salud real); gasto IA con cotización para USD/BRL | ✅ Verificada (prueba unitaria, navegador 390/1440). Sin cambios de base de datos |
 | 1h | Notificaciones (`notificaciones.service`) | `org_avisos` + `org_aviso_lecturas`: generados en el servidor (vencimientos, atrasos, fijos, previsiones excedidas, sueldos acreditados), sin duplicados y leído por persona | ✅ Verificada (17 pruebas SQL, prueba unitaria, navegador 390/1440). Sin aplicar en producción |
 | 1i | Superadmin: espacios, usuarios, mantenimiento (`SuperadminPanel`) | Pestaña "Organizaciones" (también en la app de organización): métricas, integrantes, plantilla, baja con motivo y renombrar vía RPC con `es_superadmin()` y auditoría; sin "vaciar transacciones" (libro inmutable) | ✅ Verificada (16 pruebas SQL, navegador 390/1440). Sin aplicar en producción |
-| 1j | Crear/unirse a espacio (`Espacios.jsx`, `ConfiguracionHogar`) | Solo "Crear organización"; invitación por enlace | Pendiente |
+| 1j | Crear/unirse a espacio (`Espacios.jsx`, `ConfiguracionHogar`) | Crear organización e invitación por enlace (ya existían) + invitaciones vigentes con revocar, renombrar (admin) y salir en Equipo; el último admin no puede salir dejando integrantes | ✅ Verificada (8 pruebas SQL, prueba unitaria, navegador 390/1440). Sin aplicar en producción |
 
 ## Etapa 2 — Migrar los 17 hogares
 
