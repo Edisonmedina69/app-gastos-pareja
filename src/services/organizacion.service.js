@@ -105,3 +105,10 @@ export const generarAvisosOrg = espacioId => supabase.rpc('generar_avisos_org', 
 export const listarAvisosOrg = espacioId => supabase.from('org_avisos').select('id,tipo,titulo,mensaje,created_at').eq('espacio_id', espacioId).order('created_at', { ascending: false }).limit(30);
 export const listarLecturasAvisosOrg = espacioId => supabase.from('org_aviso_lecturas').select('aviso_id').eq('espacio_id', espacioId);
 export const marcarAvisosLeidosOrg = (espacioId, ids = null) => supabase.rpc('marcar_avisos_leidos_org', { p_espacio_id_esperado: espacioId, p_ids: ids });
+
+// Etapa 1i: superadmin sobre organizaciones (cada RPC exige es_superadmin() y deja auditoría).
+export const listarOrganizacionesSuperadmin = () => supabase.rpc('superadmin_organizaciones_org');
+export const listarMiembrosSuperadmin = espacioId => supabase.rpc('superadmin_miembros_org', { p_espacio: espacioId });
+export const cambiarPlantillaSuperadmin = (espacioId, miembroId, plantilla) => supabase.rpc('superadmin_cambiar_plantilla_org', { p_espacio: espacioId, p_miembro_id: miembroId, p_plantilla: plantilla });
+export const desactivarMiembroSuperadmin = (espacioId, miembroId, motivo) => supabase.rpc('superadmin_desactivar_miembro_org', { p_espacio: espacioId, p_miembro_id: miembroId, p_motivo: motivo });
+export const renombrarOrganizacionSuperadmin = (espacioId, nombre) => supabase.rpc('superadmin_renombrar_org', { p_espacio: espacioId, p_nombre: nombre });

@@ -17,6 +17,7 @@ import {
 } from '../../../shared/ui/Iconos';
 import TabMantenimiento from './TabMantenimiento';
 import TabHogares from './TabHogares';
+import SuperadminOrganizaciones from './SuperadminOrganizaciones';
 import ModalVincularUsuario from './modales/ModalVincularUsuario';
 import ModalEditarPerfil from './modales/ModalEditarPerfil';
 import ModalEditarHogar from './modales/ModalEditarHogar';
@@ -68,7 +69,7 @@ export default function SuperadminPanel({ datosHogar }) {
   const [usuarioRol, setUsuarioRol] = useState("miembro"); // 'admin_hogar' | 'miembro'
 
   // --- SECCIONES Y MANTENIMIENTO ---
-  const [tabAdmin, setTabAdmin] = useState("hogares"); // "hogares" | "mantenimiento"
+  const [tabAdmin, setTabAdmin] = useState("hogares"); // "hogares" | "organizaciones" | "mantenimiento"
   const [perfilesHuerfanos, setPerfilesHuerfanos] = useState([]);
   const [limpiezaEspacioId, setLimpiezaEspacioId] = useState("");
   const [limpiandoTransacciones, setLimpiandoTransacciones] = useState(false);
@@ -533,6 +534,13 @@ export default function SuperadminPanel({ datosHogar }) {
         </button>
         <button
           type="button"
+          onClick={() => setTabAdmin("organizaciones")}
+          className={`flex items-center gap-2 pb-3 px-4 font-bold text-xs uppercase tracking-wider border-b-2 transition-all ${tabAdmin === "organizaciones" ? "border-indigo-500 text-white" : "border-transparent text-slate-400 hover:text-slate-300"}`}
+        >
+          <Settings size={14} /> Organizaciones
+        </button>
+        <button
+          type="button"
           onClick={() => setTabAdmin("mantenimiento")}
           className={`flex items-center gap-2 pb-3 px-4 font-bold text-xs uppercase tracking-wider border-b-2 transition-all ${tabAdmin === "mantenimiento" ? "border-indigo-500 text-white" : "border-transparent text-slate-400 hover:text-slate-300"}`}
         >
@@ -540,7 +548,7 @@ export default function SuperadminPanel({ datosHogar }) {
         </button>
       </div>
 
-      {tabAdmin === "hogares" ? (
+      {tabAdmin === "organizaciones" ? <SuperadminOrganizaciones /> : tabAdmin === "hogares" ? (
         <>
           <TabHogares busqueda={busqueda} cargando={cargando} datosHogar={datosHogar} desvincularMiembro={desvincularMiembro} eliminarEspacio={eliminarEspacio} espaciosPaginados={espaciosPaginados} paginaActual={paginaActual} setBusqueda={setBusqueda} setPaginaActual={setPaginaActual} totalPaginas={totalPaginas} abrirEditarEspacio={abrirEditarEspacio} abrirCrearUsuario={abrirCrearUsuario} abrirVincularExistente={abrirVincularExistente} abrirEditarPerfil={abrirEditarPerfil} />
         </>
