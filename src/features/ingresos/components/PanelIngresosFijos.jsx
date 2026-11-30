@@ -61,9 +61,9 @@ export default function PanelIngresosFijos({
                       Monto libre estimado: {<Monto valor={p.monto - p.monto_descuento} moneda={p.moneda} />}
                     </div>}
                 </div>
-                {cobrado ? <div className={styles.fila}>
+                {cobrado ? <div className={styles.estadoDeuda}>
                     <CheckCircle size={14} /> COBRADO
-                  </div> : automaticos ? <span className={styles.estado}>Programado</span> : <button onClick={() => confirmarRecepcion(p)} className={styles.fila}>
+                  </div> : automaticos ? <span className={styles.estado}>Programado</span> : <button type="button" onClick={() => confirmarRecepcion(p)} className={`${styles.accion} ${styles.accionPrimaria}`}>
                     <CheckCircle size={14} /> COBRAR
                   </button>}
               </div>

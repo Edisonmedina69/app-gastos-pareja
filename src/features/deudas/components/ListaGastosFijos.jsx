@@ -78,9 +78,9 @@ export default function ListaGastosFijos({
                   {f.monto > 0 ? formatearNumero(f.monto, f.moneda) : 'Monto Variable '}
                 </div>
 
-                {!pagado ? <button onClick={() => abrirPagoFijo(f)} className={styles.fila}>
+                {!pagado ? <button type="button" onClick={() => abrirPagoFijo(f)} className={`${styles.accion} ${styles.accionPrimaria}`}>
                     <CheckCircle size={14} /> PAGAR / REGISTRAR
-                  </button> : <div className={styles.fila}>
+                  </button> : <div className={styles.estadoDeuda}>
                     <CheckCircle size={12} /> ABONADO EN EL MES
                   </div>}
               </div>

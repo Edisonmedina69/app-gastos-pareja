@@ -100,7 +100,7 @@ export default function TarjetaDeuda({
                 <span> / {<Monto valor={d.linea_credito_total} moneda={d.moneda} />}</span>
               </div>
             </div>
-            <button type="button" onClick={() => setDeudaExpandida(estaExpandida ? null : d.id)} className={styles.fila}>
+            <button type="button" onClick={() => setDeudaExpandida(estaExpandida ? null : d.id)} className={styles.accion}>
               <span>{estaExpandida ? 'Ocultar Detalles' : 'Ver Detalles'}</span>
               {estaExpandida ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
             </button>
@@ -296,8 +296,11 @@ export default function TarjetaDeuda({
           </AnimatePresence>
         </div> : <div>
           <div className={styles.barra}>
-            <span>Progreso ({cuotasPagadasCount}/{cuotasTotalesCount} cuotas)</span>
-            <span>{porcProgreso.toFixed(0)}%</span>
+            <span>Progreso ({cuotasPagadasCount}/{cuotasTotalesCount} cuotas) · {porcProgreso.toFixed(0)}%</span>
+            <button type="button" onClick={() => setDeudaExpandida(estaExpandida ? null : d.id)} className={styles.accion}>
+              <span>{estaExpandida ? 'Ocultar Detalles' : 'Ver Detalles'}</span>
+              {estaExpandida ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            </button>
           </div>
           <progress className={styles.progreso} value={porcProgreso} max="100" aria-label="Cuotas pagadas" />
         </div>}
@@ -412,18 +415,25 @@ export default function TarjetaDeuda({
             })()}
                 </tbody>
               </table>
-            </div> : <div className={styles.campo}>
+            </div> : <div className={styles.panelDetalles}>
               {d.cuotas_detalle?.sort((a, b) => a.numero_cuota - b.numero_cuota).map(c => {
           const closedCuotas = d.cuotas_detalle?.filter(x => x.estado === 'pagado') || [];
           const maxClosedNum = closedCuotas.length > 0 ? Math.max(...closedCuotas.map(x => x.numero_cuota)) : -1;
           const nextPendiente = d.cuotas_detalle?.find(x => x.numero_cuota === c.numero_cuota + 1 && x.estado === 'pendiente');
           const pagosCuota = c.pagos || [];
           const abonadoPrevio = Number(c.monto_abonado) > 0 && pagosCuota.length === 0;
-          return <div key={c.id} className={styles.cuotaFila}>
+          const hoy = new Date();
+          hoy.setHours(0, 0, 0, 0);
+          const fv = c.fecha_vencimiento ? new Date(c.fecha_vencimiento) : null;
+          if (fv) fv.setHours(0, 0, 0, 0);
+          const esVencida = c.estado !== 'pagado' && fv && fv < hoy;
+          const estadoVisual = c.estado === 'pagado' ? 'pagado' : esVencida ? 'vencida' : 'pendiente';
+          return <div key={c.id} className={styles.cuotaFila} data-estado={estadoVisual}>
                     <div className={styles.barra}>
                       <div className={styles.fila}>
-                        <span>
-                          Cuota {c.numero_cuota} • {c.estado === 'pagado' ? 'Pagado' : `Vence: ${formatearFechaCorta(c.fecha_vencimiento)}`}
+                        <strong>Cuota {c.numero_cuota}</strong>
+                        <span className={styles.estadoDeuda} data-tono={estadoVisual === 'pagado' ? undefined : estadoVisual === 'vencida' ? 'danger' : 'warning'}>
+                          {c.estado === 'pagado' ? 'Pagada' : esVencida ? `Vencida · ${formatearFechaCorta(c.fecha_vencimiento)}` : `Vence ${formatearFechaCorta(c.fecha_vencimiento)}`}
                         </span>
                         {d.tipo === 'tarjeta_credito' && c.estado === 'pagado' && c.numero_cuota === maxClosedNum && nextPendiente && <button type="button" onClick={e => {
                   e.stopPropagation();

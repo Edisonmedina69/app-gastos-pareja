@@ -95,7 +95,7 @@
 .accionesPermiso { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .check { accent-color:var(--accent); flex-shrink:0; }
 .completo { grid-column:1/-1; }
-.accionesFormulario { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:12px; padding-top:24px; border-top:1px solid var(--border-subtle); }
+.accionesFormulario { position:sticky; bottom:0; z-index:2; display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:12px; padding-block:14px 4px; background:var(--bg-surface); border-top:1px solid var(--border-subtle); }
 .celdaDerecha { text-align:right; }
 .celdaImporte { font:400 .8125rem var(--font-mono); text-align:right; }
 .celdaNumero { font:400 .8125rem var(--font-mono); }

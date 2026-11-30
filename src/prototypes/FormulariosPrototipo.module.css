@@ -34,7 +34,7 @@
 .quitar { border:0; background:none; min-height:44px; min-width:32px; color:var(--text-muted); cursor:pointer; }
 .agregarParticipante { margin-top:12px; }
 .error { color:var(--color-danger); font-size:.875rem; }
-.acciones { display:flex; align-items:center; justify-content:flex-end; gap:12px; padding-top:20px; border-top:1px solid var(--border-subtle); }
+.acciones { position:sticky; bottom:0; z-index:2; display:flex; align-items:center; justify-content:flex-end; gap:12px; padding-block:14px 4px; background:var(--bg-surface); border-top:1px solid var(--border-subtle); }
 .centro { text-align:center; }
 .completo { width:100%; }
 @media(max-width:600px) { .grilla { grid-template-columns:1fr; } .filaConcepto { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:12px; } }

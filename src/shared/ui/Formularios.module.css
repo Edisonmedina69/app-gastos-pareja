@@ -7,7 +7,7 @@
 .montoInput { font:400 1.25rem var(--font-mono); font-variant-numeric:tabular-nums; }
 .dosColumnas { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
 .tresColumnas { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
-.acciones { display:flex; justify-content:flex-end; align-items:center; gap:12px; padding-top:24px; border-top:1px solid var(--border-subtle); }
+.acciones { position:sticky; bottom:0; z-index:2; display:flex; justify-content:flex-end; align-items:center; gap:12px; padding-block:14px 4px; background:var(--bg-surface); border-top:1px solid var(--border-subtle); }
 .ayuda { color:var(--text-muted); font-size:.8125rem; line-height:1.6; }
 .error { color:var(--color-danger); font-size:.8125rem; }
 .advertencia { color:var(--color-warning); font-size:.8125rem; }

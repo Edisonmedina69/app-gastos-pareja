@@ -185,9 +185,15 @@ export async function verificarCorreccionesUX(page, base, captura, resultados) {
   resultados.push('Privacidad estilo bancario: oculto por defecto y botón para mostrar/ocultar valores con máscara ***** en vivo');
 
   for(const width of [390,768,1440]) {
-    await page.setViewportSize({width,height:1000});
+    await page.setViewportSize({width,height:width===390?660:1000});
     await page.goto(`${base}/qa/prototipos.html?reiniciar=1`);
     await page.getByRole('button',{name:'Gasto rápido',exact:true}).click();
+    if(width===390) {
+      const cuerpo = page.locator('[data-vaul-no-drag]').first();
+      assert.equal(await cuerpo.evaluate(el => getComputedStyle(el).overflowY === 'auto'), true);
+      await page.getByRole('button',{name:'Guardar',exact:true}).scrollIntoViewIfNeeded();
+      assert.equal(await page.getByRole('button',{name:'Guardar',exact:true}).isVisible(), true);
+    }
     await page.getByLabel('Medio de pago',{exact:true}).click();
     await captura('ux-combobox-gasto',width);
     await page.keyboard.press('Escape');
