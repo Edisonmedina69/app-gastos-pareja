@@ -29,6 +29,7 @@ export default function DeudasOrganizacion({
   onNuevoFijo,
   onNuevaPrevision,
   tarjetasCredito,
+  prestamos,
   accionesTarjeta = {},
   usuarioActual,
   datosHogar,
@@ -76,7 +77,7 @@ export default function DeudasOrganizacion({
         <p className={styles.texto}>{r.estado === 'Pendiente' ? `Pendiente de reponer a ${r.titular}` : r.estado === 'Enviado' ? `${r.titular} debe confirmar la recepción` : `Reposición recibida por ${r.titular}`}</p>
         <div className={styles.acciones}><Button visual="secundario" disabled={r.estado !== 'Pendiente'} onClick={() => onReponer(r)}>Pagar / Reponer <ArrowRight size={15} /></Button><Button variante="secondary" disabled={r.estado !== 'Enviado' || !r.puedeRecibir} onClick={() => onRecibir(r)}><Check size={15} />Recibido</Button></div>
       </Panel>)}
-      {!demo && pestana === 'activas' && (tarjetasCredito || []).map(d => <TarjetaDeuda key={d.id} d={d} pestana="activas" datosHogar={datosHogar} usuarioActual={usuarioActual} usuarios={usuarios} deudaExpandida={expandida} setDeudaExpandida={setExpandida} verificarSiFuePagadaEsteMes={() => false} abrirEdicionMedioPago={accionesTarjeta.onEditar} iniciarEdicionDeuda={accionesTarjeta.onEditar} eliminarDeuda={accionesTarjeta.onEliminar} cerrarCicloTarjeta={accionesTarjeta.onCerrarCiclo} deshacerCierreTarjeta={accionesTarjeta.onDeshacerCierre} onCargarCompra={accionesTarjeta.onComprar} onAbonar={accionesTarjeta.onPagar} onAuditarPago={accionesTarjeta.onAuditarPago} />)}
+      {!demo && pestana === 'activas' && [...(tarjetasCredito || []), ...(prestamos || [])].map(d => <TarjetaDeuda key={d.id} d={d} pestana="activas" datosHogar={datosHogar} usuarioActual={usuarioActual} usuarios={usuarios} deudaExpandida={expandida} setDeudaExpandida={setExpandida} verificarSiFuePagadaEsteMes={() => false} abrirEdicionMedioPago={accionesTarjeta.onEditar} iniciarEdicionDeuda={accionesTarjeta.onEditar} eliminarDeuda={accionesTarjeta.onEliminar} cerrarCicloTarjeta={accionesTarjeta.onCerrarCiclo} deshacerCierreTarjeta={accionesTarjeta.onDeshacerCierre} onCargarCompra={accionesTarjeta.onComprar} onAbonar={accionesTarjeta.onPagar} onAuditarPago={accionesTarjeta.onAuditarPago} />)}
     {demo && !controlador && pestana === 'activas' && deudas.map(d => <TarjetaDeuda key={d.id} d={d} pestana="activas" datosHogar={controlador?.datosHogar || {
         rol: actor === 'Fernando' ? 'admin_hogar' : 'miembro'
       }} usuarioActual={{

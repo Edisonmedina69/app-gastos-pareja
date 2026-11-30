@@ -24,7 +24,7 @@ Cada función se marca ✅ solo cuando tiene RPC/tablas con prueba SQL, adaptado
 | # | Función familiar (origen) | En Organización | Estado |
 |---|---|---|---|
 | 1a | Tarjetas de crédito: línea, cierre, ciclo, intereses, pago mínimo, compras (`TarjetaDeuda`, `ModalCompra`, `ciclosTarjeta.js`) | `org_deudas` tipo tarjeta + `org_deuda_cuotas` (ciclos) + compras y pagos vinculados al libro | ✅ Verificada (36 pruebas SQL, prueba unitaria, navegador). Sin aplicar en producción |
-| 1b | Préstamos fijos/flexibles con cuotas, abonos parciales, cargos, mora y tabla de amortización (`ModalDeuda`, `ModalAbono`) | `org_deudas` + `org_deuda_cuotas` | Pendiente |
+| 1b | Préstamos fijos/flexibles con cuotas, abonos parciales, cargos, mora y tabla de amortización (`ModalDeuda`, `ModalAbono`) | `org_deudas` tipo `prestamo_fijo`/`prestamo_flexible` + `org_deuda_cuotas` (con cargos) + pagos vinculados al libro | ✅ Verificada (41 pruebas SQL, prueba unitaria, navegador 390/1440). Sin aplicar en producción |
 | 1c | Gastos fijos con medio de pago y pago del mes (`ListaGastosFijos`, `ModalPagarFijo`, `ModalMedioPago`) | `org_deudas` manual (hecho en #46) + medio de pago | Parcial |
 | 1d | Previsiones/presupuestos con consumo y alerta de exceso (`ListaPrevisiones`, `ModalPrevision`) | `org_previsiones` + vínculo en gasto rápido | Pendiente |
 | 1e | Sueldos automáticos por día hábil e historial salarial (`sueldosProgramados.js`, `PanelHistorialSalarial`) | `org_ingresos_programados` + acreditación programada | Pendiente |
