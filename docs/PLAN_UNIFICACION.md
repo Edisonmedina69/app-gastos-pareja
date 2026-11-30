@@ -36,7 +36,7 @@ Cada función se marca ✅ solo cuando tiene RPC/tablas con prueba SQL, adaptado
 
 ## Etapa 2 — Migrar los 17 hogares
 
-Estado (30/11/2026): **herramientas listas y ensayadas en local** (`migrar_hogar_org`, 33 verificaciones sintéticas). Procedimiento y alcance en `docs/ETAPA2_MIGRACION_HOGARES.md`. Pendiente: ensayo con copia anonimizada y ejecución en producción, cada uno con OK explícito.
+Estado (30/11/2026): **ejecutada en producción**: 13 hogares migrados sin diferencias (ver `docs/ETAPA2_MIGRACION_HOGARES.md`); los 4 sin integrantes (3 vacíos y una copia de demostración) se eliminaron con respaldo. Producción ya no tiene hogares.
 
 Por cada hogar, en una transacción y con respaldo previo en el esquema `respaldo`:
 1. `espacios.tipo = 'organizacion'`; integrantes → plantilla (`admin_hogar` → Admin, `miembro` → Cargar y ver) con `aplicar_plantilla_miembro`.
