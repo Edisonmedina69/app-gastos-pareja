@@ -170,3 +170,43 @@ test('tarjetas: ciclos como cuotas, disponible calculado, compras como egreso y 
   assert.equal(v.fijos.length, 0);
   assert.deepEqual(v.vencimientos.map(x => [x[2], x[4]]), [['Visa Oro', 1600000]]);
 });
+
+test('préstamos: cuotas en la forma de TarjetaDeuda, mora, finalizados, vencimientos y KPIs', async () => {
+  const { adaptarPrestamos, primerVencimientoPrestamo } = await import('./adaptadores.js');
+  const deudas = [
+    { id: 'p1', tipo: 'prestamo_fijo', activa: true, titulo: 'Vehículo', moneda: 'PYG', tasa_interes: '24', monto: 1000000, fecha_vencimiento: '2026-11-10', creado_por: 'u1', debito_automatico: false },
+    { id: 'p2', tipo: 'prestamo_flexible', activa: true, titulo: 'Juan', moneda: 'PYG', tasa_interes: '0', monto: 500000, fecha_vencimiento: '2026-10-10', creado_por: 'u1', debito_automatico: false },
+  ];
+  const cuotas = [
+    { id: 'a1', deuda_id: 'p1', numero: 1, saldo_inicial: '1000000', compras: '0', abonado: '1000000', cargos: '4500', estado: 'pagada', fecha_vencimiento: '2026-10-12' },
+    { id: 'a2', deuda_id: 'p1', numero: 2, saldo_inicial: '1000000', compras: '0', abonado: '0', cargos: '4500', estado: 'pendiente', fecha_vencimiento: '2026-11-10' },
+    { id: 'a3', deuda_id: 'p1', numero: 3, saldo_inicial: '1000000', compras: '0', abonado: '0', cargos: '4500', estado: 'pendiente', fecha_vencimiento: '2026-12-10' },
+    { id: 'b1', deuda_id: 'p2', numero: 1, saldo_inicial: '500000', compras: '0', abonado: '500000', cargos: '0', estado: 'pagada', fecha_vencimiento: '2026-10-10' },
+  ];
+  const pagos = [{ deuda_id: 'p1', cuota_id: 'a1', operacion_id: 'op1', monto: 1000000 }, { deuda_id: 'p2', cuota_id: 'b1', operacion_id: 'op2', monto: 500000 }];
+  const [fijo, flexible] = adaptarPrestamos(deudas, cuotas, 'u1', pagos, '2026-11-27');
+  assert.deepEqual([fijo.tipo, fijo.alcance, fijo.tasa_interes, fijo.permite_pago_parcial, fijo.operaciones], ['fija', null, 24, false, ['op1']]);
+  assert.deepEqual(fijo.cuotas_detalle.map(c => [c.numero_cuota, c.monto_cuota, c.monto_abonado, c.cargos, c.estado]), [[1, 1000000, 1000000, 4500, 'pagado'], [2, 1000000, 0, 4500, 'pendiente'], [3, 1000000, 0, 4500, 'pendiente']]);
+  assert.deepEqual(fijo.mora, { cuotas: 1, monto: 1000000, desde: '2026-11-10' });
+  assert.equal(fijo.cuotaActual.id, 'a2');
+  assert.deepEqual([flexible.tipo, flexible.finalizado, flexible.totalPagado], ['flexible', true, 500000]);
+
+  // Sin fecha: próximo día de cobro (este mes si no pasó) menos las cuotas ya pagadas; día 31 recortado.
+  assert.equal(primerVencimientoPrestamo({ fechaInicio: '2026-12-05', diaVencimiento: 10 }, '2026-11-27'), '2026-12-05');
+  assert.equal(primerVencimientoPrestamo({ diaVencimiento: 30 }, '2026-11-27'), '2026-11-30');
+  assert.equal(primerVencimientoPrestamo({ diaVencimiento: 5 }, '2026-11-27'), '2026-12-05');
+  assert.equal(primerVencimientoPrestamo({ diaVencimiento: 31, cuotasPagadas: 9 }, '2026-11-27'), '2026-02-28');
+
+  const v = construirVistaOrganizacion({
+    equipo: [{ id: 'm1', usuario_id: 'u1', nombre: 'Fernando', rol_plantilla: 'admin', activo: true }],
+    cajas: [{ id: 'cp', nombre: 'Caja Principal', es_principal: true, moneda: 'PYG', saldo: 0, activa: true }],
+    movimientos: [{ id: 'op1', tipo: 'pago', concepto: 'Pago cuota 1 · Vehículo', cuenta_id: 'cp', importe_firmado: -1000000, importe_base_firmado: -1000000, registrado_por: 'u1', fecha_efectiva: '2026-11-05' }],
+    cuentasPorCobrar: [], deudas, eventos: [], participantes: [], gastosEventos: [], cuotasDeudas: cuotas, comprasTarjeta: [], pagosDeudas: pagos,
+  }, 'u1', '2026-11-27');
+  assert.deepEqual(v.prestamos.map(p => p.id), ['p1']);
+  assert.equal(v.fijos.length, 0);
+  assert.deepEqual(v.archivadas.map(a => [a.titulo, a.monto, a.detalle]), [['Juan', 500000, '1 de 1 cuotas · Finalizado el 10/10']]);
+  assert.deepEqual(v.vencimientos.map(x => [x[2], x[4]]), [['Vehículo', 1000000]]);
+  assert.deepEqual([v.kpisDeudas.proximas, v.kpisDeudas.pagado], [1000000, 1000000]);
+  assert.equal(v.movimientos[0].tipo, 'Egreso');
+});

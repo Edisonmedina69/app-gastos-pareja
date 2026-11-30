@@ -227,7 +227,9 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
       .map(m => ({ ...m, tipo: pagosTarjeta.has(m.id) ? 'Transferencia' : m.tipo, cajaNombre: cajas.find(c => c.id === m.caja)?.nombre || '' })),
     ...movimientosDeCompras(raw.comprasTarjeta, raw.deudas, equipo.clavePorUsuario, raw.cuotasDeudas),
   ].sort((a, b) => b.fecha.localeCompare(a.fecha));
-  const tarjetas = adaptarTarjetas(raw.deudas, raw.cuotasDeudas, usuarioId);
+  const tarjetas = adaptarTarjetas(raw.deudas, raw.cuotasDeudas, usuarioId, raw.pagosDeudas);
+  const todosPrestamos = adaptarPrestamos(raw.deudas, raw.cuotasDeudas, usuarioId, raw.pagosDeudas, hoy);
+  const prestamos = todosPrestamos.filter(d => !d.finalizado);
   const clientes = adaptarCuentasPorCobrar(raw.cuentasPorCobrar, hoy);
   const actor = equipo.clavePorUsuario[usuarioId] || '';
   const reposiciones = adaptarReposiciones(raw.deudas, cajas, movimientos).map(r => ({
@@ -237,10 +239,17 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
     puedeRecibir: cajas.find(c => c.id === r.cajaId)?.responsable_id === usuarioId,
   }));
   const mes = hoy.slice(0, 7);
-  const deudasActivas = raw.deudas.filter(d => d.activa && d.tipo !== 'tarjeta');
-  const pagadoMes = movimientos.filter(m => !m.anulado && m.tipo === 'Egreso' && m.fecha.startsWith(mes) && raw.deudas.some(d => d.debito_movimiento_id === m.id));
+  // Gastos fijos: deudas sin tipo financiero (las tarjetas y los préstamos tienen su propia tarjeta).
+  const deudasActivas = raw.deudas.filter(d => d.activa && (d.tipo || 'fijo') === 'fijo');
+  const pagosPrestamo = new Set((raw.pagosDeudas || []).filter(p => todosPrestamos.some(d => d.id === p.deuda_id)).map(p => p.operacion_id));
+  const pagadoMes = movimientos.filter(m => !m.anulado && m.tipo === 'Egreso' && m.fecha.startsWith(mes) && (pagosPrestamo.has(m.id) || raw.deudas.some(d => d.debito_movimiento_id === m.id)));
   const enSieteDias = new Date(`${hoy}T12:00:00`); enSieteDias.setDate(enSieteDias.getDate() + 7);
-  const proximas = deudasActivas.filter(d => d.fecha_vencimiento <= fechaLocal(enSieteDias));
+  const limiteProximas = fechaLocal(enSieteDias);
+  // Próximas: gastos fijos y cuotas de préstamo que vencen en 7 días (las atrasadas también se deben).
+  const proximas = [
+    ...deudasActivas.filter(d => d.fecha_vencimiento <= limiteProximas).map(d => numero(d.monto)),
+    ...prestamos.flatMap(d => d.cuotas_detalle.filter(c => c.estado === 'pendiente' && c.fecha_vencimiento <= limiteProximas).map(c => c.monto_cuota - c.monto_abonado)),
+  ];
   const porReponer = totalPorReponer(reposiciones);
   const vencidas = clientes.filter(c => c.estado === 'Vencido').length;
   return {
@@ -248,20 +257,28 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
     reposicionPorCaja: Object.fromEntries(reposiciones.filter(r => r.estado !== 'Recibido').map(r => [r.cajaId, r.estado])),
     // En tarjetas vence el saldo del ciclo abierto (no la línea); sin saldo no hay vencimiento.
     vencimientos: proximosVencimientos(raw.deudas.flatMap(d => {
+      if (d.tipo === 'prestamo_fijo' || d.tipo === 'prestamo_flexible') {
+        const cuota = prestamos.find(x => x.id === d.id)?.cuotaActual;
+        return cuota ? [{ ...d, fecha_vencimiento: cuota.fecha_vencimiento, monto: cuota.monto_cuota - cuota.monto_abonado }] : [];
+      }
       if (d.tipo !== 'tarjeta') return [d];
       const t = tarjetas.find(x => x.id === d.id);
       const saldo = t ? t.linea_credito_total - t.linea_credito_disponible : 0;
       return saldo > 0 ? [{ ...d, monto: saldo }] : [];
     }), cajas),
     tarjetas,
+    prestamos,
     reposicionDestacada: reposiciones.find(r => r.estado !== 'Recibido') ? { titulo: reposiciones.find(r => r.estado !== 'Recibido').titulo, detalle: `${reposiciones.find(r => r.estado !== 'Recibido').caja} · Débito realizado` } : null,
     kpisDeudas: {
-      proximas: proximas.reduce((s, d) => s + numero(d.monto), 0), detalleProximas: `${proximas.length} ${proximas.length === 1 ? 'vence' : 'vencen'} en 7 días`,
+      proximas: proximas.reduce((s, m) => s + m, 0), detalleProximas: `${proximas.length} ${proximas.length === 1 ? 'vence' : 'vencen'} en 7 días`,
       porReponer, detallePorReponer: reposiciones.filter(r => r.estado !== 'Recibido').map(r => r.caja).join(' · ') || 'Sin reposiciones',
       pagado: pagadoMes.reduce((s, m) => s + m.monto, 0), detallePagado: `${pagadoMes.length} ${pagadoMes.length === 1 ? 'compromiso' : 'compromisos'} al día`,
     },
     fijos: deudasActivas.map(d => ({ id: d.id, concepto: d.titulo, categoria: d.debito_automatico ? 'Débito automático' : 'Fijo', dia_recurrencia: Number(d.fecha_vencimiento.slice(8, 10)), para_quien: cajas.find(c => c.id === d.caja_debito_id)?.nombre || 'Equipo', medio_pago: 'transferencia', monto: numero(d.monto), moneda: d.moneda || 'PYG', debito_automatico: d.debito_automatico, vencimiento: d.fecha_vencimiento, caja_debito_id: d.caja_debito_id, pagadoEsteMes: Boolean(d.debito_movimiento_id) && d.fecha_vencimiento.slice(0, 7) > mes })),
-    archivadas: raw.deudas.filter(d => !d.activa).map(d => ({ id: d.id, titulo: d.titulo, monto: numero(d.monto), detalle: `Finalizado · ${fechaCorta(d.fecha_vencimiento)}` })),
+    archivadas: [
+      ...raw.deudas.filter(d => !d.activa).map(d => ({ id: d.id, titulo: d.titulo, monto: numero(d.monto), detalle: `Finalizado · ${fechaCorta(d.fecha_vencimiento)}` })),
+      ...todosPrestamos.filter(d => d.finalizado).map(d => ({ id: d.id, titulo: d.titulo, monto: d.totalPagado, detalle: `${d.cuotas_detalle.length} de ${d.cuotas_detalle.length} cuotas · Finalizado el ${fechaCorta(d.cuotas_detalle.at(-1)?.fecha_vencimiento)}` })),
+    ],
     programados: ingresosMensualesDesdeCuentas(clientes),
     detalleVencidas: vencidas === 1 ? '1 mensualidad vencida' : `${vencidas} mensualidades vencidas`,
     fotoEspacio: raw.fotoEspacio || '',
@@ -274,13 +291,14 @@ const ESTADO_CICLO = { pendiente: 'pendiente', cerrada: 'pagado', pagada: 'pagad
  * Tarjetas de organización en la forma que usa TarjetaDeuda (aprobada en el prototipo):
  * cada ciclo es una cuota; el disponible se calcula con el saldo del ciclo abierto.
  */
-export function adaptarTarjetas(deudas = [], cuotas = [], usuarioId = null) {
+export function adaptarTarjetas(deudas = [], cuotas = [], usuarioId = null, pagos = []) {
   return deudas.filter(d => d.tipo === 'tarjeta' && d.activa).map(d => {
     const ciclos = cuotas.filter(c => c.deuda_id === d.id).sort((a, b) => a.numero - b.numero);
     const abierto = ciclos.filter(c => c.estado === 'pendiente').at(-1);
     const saldo = abierto ? numero(abierto.saldo_inicial) + numero(abierto.compras) - numero(abierto.abonado) : 0;
     return {
-      id: d.id, titulo: d.titulo, tipo: 'tarjeta_credito', estado: 'activa', alcance: 'familiar', moneda: d.moneda || 'PYG',
+      id: d.id, titulo: d.titulo, tipo: 'tarjeta_credito', estado: 'activa', alcance: null, moneda: d.moneda || 'PYG',
+      operaciones: operacionesDeDeuda(pagos, d.id),
       creador_id: d.creado_por || usuarioId, medio_pago: 'transferencia', permite_pago_parcial: true,
       linea_credito_total: numero(d.linea_credito), linea_credito_disponible: numero(d.linea_credito) - saldo,
       fecha_cierre_tarjeta: d.dia_cierre, tasa_interes: numero(d.tasa_interes), nro_tarjeta: d.nro_tarjeta || '',
@@ -311,4 +329,46 @@ export function movimientosDeCompras(compras = [], deudas = [], clavePorUsuario 
       auditoria: (k.auditoria || []).map(a => ({ ...a, actor: clavePorUsuario[a.actor] || a.actor })), normalizado: true,
     };
   });
+}
+
+// Operaciones de pago de una deuda (para abrir "Ajustar pago" sobre el movimiento real).
+const operacionesDeDeuda = (pagos = [], deudaId) => (pagos || []).filter(p => p.deuda_id === deudaId).map(p => p.operacion_id);
+
+/**
+ * Préstamos de organización en la forma que usa TarjetaDeuda (tipo 'fija' | 'flexible').
+ * Mora: cuotas pendientes con vencimiento anterior a hoy. Finalizado: sin cuotas pendientes.
+ */
+export function adaptarPrestamos(deudas = [], cuotas = [], usuarioId = null, pagos = [], hoy = fechaLocal()) {
+  return deudas.filter(d => (d.tipo === 'prestamo_fijo' || d.tipo === 'prestamo_flexible') && d.activa).map(d => {
+    const detalle = cuotas.filter(c => c.deuda_id === d.id).sort((a, b) => a.numero - b.numero).map(c => ({
+      id: c.id, deuda_maestra_id: d.id, numero_cuota: c.numero, monto_cuota: numero(c.saldo_inicial) + numero(c.compras),
+      monto_abonado: numero(c.abonado), cargos: numero(c.cargos), pago_minimo: 0,
+      fecha_vencimiento: c.fecha_vencimiento, estado: c.estado === 'pagada' ? 'pagado' : 'pendiente',
+    }));
+    const pendientes = detalle.filter(c => c.estado === 'pendiente');
+    const enMora = pendientes.filter(c => c.fecha_vencimiento < hoy);
+    return {
+      id: d.id, titulo: d.titulo, tipo: d.tipo === 'prestamo_fijo' ? 'fija' : 'flexible', estado: pendientes.length ? 'activa' : 'cerrada',
+      alcance: null, moneda: d.moneda || 'PYG', creador_id: d.creado_por || usuarioId, medio_pago: 'transferencia',
+      permite_pago_parcial: d.tipo === 'prestamo_flexible', tasa_interes: numero(d.tasa_interes),
+      operaciones: operacionesDeDeuda(pagos, d.id), cuotas_detalle: detalle, cuotaActual: pendientes[0] || null,
+      finalizado: pendientes.length === 0, totalPagado: detalle.reduce((s, c) => s + c.monto_abonado, 0),
+      mora: { cuotas: enMora.length, monto: enMora.reduce((s, c) => s + c.monto_cuota - c.monto_abonado, 0), desde: enMora[0]?.fecha_vencimiento || null },
+    };
+  });
+}
+
+/**
+ * Primer vencimiento de un préstamo nuevo (misma regla que la parte familiar): con fecha elegida, esa;
+ * sin fecha, el próximo día de cobro (este mes si todavía no pasó) retrocedido tantos meses como cuotas ya pagadas.
+ */
+export function primerVencimientoPrestamo({ fechaInicio, diaVencimiento, cuotasPagadas = 0 }, hoy = fechaLocal()) {
+  if (fechaInicio) return fechaInicio;
+  const [anio, mes, dia] = hoy.split('-').map(Number);
+  const diaCobro = Math.min(Math.max(parseInt(diaVencimiento, 10) || 1, 1), 31);
+  const indice = mes - 1 + (diaCobro < dia ? 1 : 0) - (parseInt(cuotasPagadas, 10) || 0);
+  const base = new Date(Date.UTC(anio, indice, 1));
+  const ultimo = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0)).getUTCDate();
+  base.setUTCDate(Math.min(diaCobro, ultimo));
+  return base.toISOString().slice(0, 10);
 }

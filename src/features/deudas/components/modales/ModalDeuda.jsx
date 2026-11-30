@@ -135,6 +135,7 @@ export default function ModalDeuda({
           linea: lineaTotal || 0, diaCierre: parseInt(fechaCierreTarjeta), diaVencimiento: parseInt(diaVencimiento),
           tasaInteres: parseFloat(tasaInteres) || 0, nroTarjeta: nroTarjeta.trim(), montoTotal: totalMonto, montoCuota,
           cantidadCuotas: numCuotas, cuotasPagadas: yaPagadas, fechaInicio: fechaInicioDeuda || null, medioPago: deudaMedioPago,
+          cargos: desformatearInput(cargosMensualesFormateado) || 0,
           debitoAutomatico, cajaDebito: debitoAutomatico ? cajaDebito : null
         });
         toast.success(deudaEditandoId ? "¡Deuda actualizada con éxito! " : "¡Deuda registrada con éxito! ", { id: toastId });
@@ -279,21 +280,23 @@ export default function ModalDeuda({
       </div>
 
       <form onSubmit={guardarDeudaPro} className={styles.formulario}>
-        {cajas && pasoDeuda === 3 && <section className={styles.grupo}><label className={styles.etiqueta}><input type="checkbox" checked={debitoAutomatico} onChange={e => setDebitoAutomatico(e.target.checked)} className={styles.control} />¿Tiene débito automático?</label>{debitoAutomatico && <><Field label="¿De qué caja se debita?">{props => <Select {...props} value={cajaDebito} onChange={e => setCajaDebito(e.target.value)} required>{cajas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</Select>}</Field><Button variante="ghost" onClick={onCrearCaja}>+ Crear caja rápida</Button></>}</section>}
+        {/* En organización préstamos y tarjetas no usan débito automático (lo rechaza el servidor). */}
+        {cajas && !alGuardar && pasoDeuda === 3 && <section className={styles.grupo}><label className={styles.etiqueta}><input type="checkbox" checked={debitoAutomatico} onChange={e => setDebitoAutomatico(e.target.checked)} className={styles.control} />¿Tiene débito automático?</label>{debitoAutomatico && <><Field label="¿De qué caja se debita?">{props => <Select {...props} value={cajaDebito} onChange={e => setCajaDebito(e.target.value)} required>{cajas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}</Select>}</Field><Button variante="ghost" onClick={onCrearCaja}>+ Crear caja rápida</Button></>}</section>}
 
         {/* ── PASO 1: Alcance, Tipo y Descripción ── */}
         {pasoDeuda === 1 && <div className={styles.grupo}>
-            <div className={styles.campo}>
+            {/* En organización (alGuardar) no hay alcance familiar/individual: la deuda es del equipo. */}
+            {!alGuardar && <div className={styles.campo}>
               <label className={styles.etiqueta}>1. Alcance de la Deuda</label>
               <div className={styles.fila}>
                 {['familiar', 'individual'].map(a => <button key={a} type="button" onClick={() => setAlcanceDeuda(a)} className={styles.fila} data-active={alcanceDeuda === a}>
                     {a === 'familiar' ? ' Compartida (Familiar)' : ' Individual'}
                   </button>)}
               </div>
-            </div>
+            </div>}
 
             <div className={styles.campo}>
-              <label className={styles.etiqueta}>2. Tipo de Compromiso</label>
+              <label className={styles.etiqueta}>{alGuardar ? '1.' : '2.'} Tipo de Compromiso</label>
               <div className={styles.fila}>
                 {tiposPermitidos.map(t => {
               let label = t;
@@ -306,7 +309,7 @@ export default function ModalDeuda({
             </div>
 
             <div className={styles.campo}>
-              <label className={styles.etiqueta}>3. Nombre / Descripción del Préstamo o Tarjeta</label>
+              <label className={styles.etiqueta}>{alGuardar ? '2.' : '3.'} Nombre / Descripción del Préstamo o Tarjeta</label>
               <input type="text" placeholder="Ej: Préstamo Vehículo Itaú, Tarjeta Continental..." aria-label="Nombre de la deuda" value={titulo} onChange={e => setTitulo(e.target.value)} required className={styles.control} />
               {tipoDeuda === 'fija' && <div className={styles.fila}>
                   <span>Sugeridos:</span>

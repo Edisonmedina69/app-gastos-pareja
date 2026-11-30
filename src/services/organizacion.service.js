@@ -71,3 +71,7 @@ export const pagarCuotaDeudaOrg = (espacioId, { idempotencia, cuotaId, importe, 
 export const cerrarCicloTarjetaOrg = (espacioId, deudaId) => supabase.rpc('cerrar_ciclo_tarjeta_org', { p_espacio_id_esperado: espacioId, p_deuda_id: deudaId });
 export const cerrarCiclosVencidosOrg = espacioId => supabase.rpc('cerrar_ciclos_vencidos_org', { p_espacio_id_esperado: espacioId });
 export const deshacerCierreTarjetaOrg = (espacioId, deudaId) => supabase.rpc('deshacer_cierre_tarjeta_org', { p_espacio_id_esperado: espacioId, p_deuda_id: deudaId });
+
+// Etapa 1b: préstamos de cuota fija y flexibles (las cuotas se pagan con pagarCuotaDeudaOrg).
+export const guardarPrestamoOrg = (espacioId, { id = null, titulo, flexible, montoCuota, cantidadCuotas, primerVencimiento, cuotasPagadas = 0, tasaInteres = 0, cargos = 0, moneda = 'PYG' }) =>
+  supabase.rpc('guardar_prestamo_org', { p_espacio_id_esperado: espacioId, p_id: id, p_titulo: titulo, p_flexible: flexible, p_monto_cuota: montoCuota, p_cantidad_cuotas: cantidadCuotas, p_primer_vencimiento: primerVencimiento, p_cuotas_pagadas: cuotasPagadas, p_tasa_interes: tasaInteres, p_cargos: cargos, p_moneda: moneda });
