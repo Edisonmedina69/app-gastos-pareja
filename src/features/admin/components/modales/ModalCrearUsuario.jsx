@@ -1,6 +1,7 @@
+import { Select } from '../../../../shared/ui/Select';
 import { FormPage } from '../../../../shared/ui/FormPage';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, Loader2, X } from 'lucide-react';
+import { Users, Loader2, X } from '../../../../shared/ui/Iconos';
 
 export default function ModalCrearUsuario({ crearUsuarioDirecto, espacios, guardando, mostrarModalCrearUsuario, setMostrarModalCrearUsuario, setUsuarioApodo, setUsuarioEspacioId, setUsuarioNombre, setUsuarioPassword, setUsuarioRol, usuarioApodo, usuarioEspacioId, usuarioNombre, usuarioPassword, usuarioRol }) {
   return (
@@ -14,43 +15,43 @@ export default function ModalCrearUsuario({ crearUsuarioDirecto, espacios, guard
             <form onSubmit={crearUsuarioDirecto} className="space-y-4">
               <div>
                 <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Nombre de Usuario o Email</label>
-                <input 
-                  type="text" 
-                  placeholder="Ej: carlos o tu@email.com" 
-                  className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-indigo-500/50 text-base" 
-                  value={usuarioNombre} 
-                  onChange={(e) => setUsuarioNombre(e.target.value)} 
-                  required 
+                <input
+                  type="text"
+                  placeholder="Ej: carlos o tu@email.com"
+                  className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-indigo-500/50 text-base"
+                  value={usuarioNombre}
+                  onChange={(e) => setUsuarioNombre(e.target.value)}
+                  required
                 />
                 <p className="text-xs text-slate-400 mt-1 ml-1">Se autocompletará con @nandefinanza.com si no ingresás un email.</p>
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Apodo en la aplicación</label>
-                <input 
-                  type="text" 
-                  placeholder="Ej: Carlos" 
-                  className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-indigo-500/50 text-base" 
-                  value={usuarioApodo} 
-                  onChange={(e) => setUsuarioApodo(e.target.value)} 
-                  required 
+                <input
+                  type="text"
+                  placeholder="Ej: Carlos"
+                  className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-indigo-500/50 text-base"
+                  value={usuarioApodo}
+                  onChange={(e) => setUsuarioApodo(e.target.value)}
+                  required
                 />
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Contraseña</label>
-                <input 
-                  type="password" 
-                  placeholder="••••••••" 
-                  className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-indigo-500/50 text-base" 
-                  value={usuarioPassword} 
-                  onChange={(e) => setUsuarioPassword(e.target.value)} 
-                  required 
+                <input
+                  type="password"
+                  placeholder="••••••••"
+                  className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-indigo-500/50 text-base"
+                  value={usuarioPassword}
+                  onChange={(e) => setUsuarioPassword(e.target.value)}
+                  required
                 />
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Asociar a Hogar / Familia</label>
-                <select 
-                  className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none text-base" 
-                  value={usuarioEspacioId} 
+                <Select
+                  className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none text-base"
+                  value={usuarioEspacioId}
                   onChange={(e) => setUsuarioEspacioId(e.target.value)}
                   required
                 >
@@ -58,18 +59,18 @@ export default function ModalCrearUsuario({ crearUsuarioDirecto, espacios, guard
                   {espacios.map(e => (
                     <option key={e.id} value={e.id}>{e.nombre_familia} ({e.miembros_count}/{e.limite_usuarios} miembros)</option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Rol del Usuario</label>
-                <select 
-                  className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none text-base" 
-                  value={usuarioRol} 
+                <Select
+                  className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none text-base"
+                  value={usuarioRol}
                   onChange={(e) => setUsuarioRol(e.target.value)}
                 >
                   <option value="miembro">Miembro</option>
                   <option value="admin_hogar">Administrador de Hogar</option>
-                </select>
+                </Select>
               </div>
 
               <div className="flex gap-2 pt-4">

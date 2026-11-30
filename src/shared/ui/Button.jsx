@@ -1,46 +1,49 @@
-import { forwardRef } from "react";
-import { Loader2 } from "lucide-react";
+import styles from './Controles.module.css';
+import { forwardRef, useRef, useState } from "react";
+import { Loader2 } from './Iconos';
 import { cn } from "../lib/cn";
-
-const base =
-  "inline-flex items-center justify-center gap-2 font-black uppercase tracking-wide select-none " +
-  "transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 " +
-  "focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
-  "disabled:opacity-50 disabled:pointer-events-none";
-
-const variantes = {
-  primary: "bg-primary text-primary-foreground shadow-lg shadow-primary/30 hover:bg-primary/90",
-  success: "bg-success text-success-foreground shadow-lg shadow-success/20 hover:bg-success/90",
-  destructive: "bg-destructive text-destructive-foreground shadow-lg shadow-destructive/20 hover:bg-destructive/90",
-  secondary: "bg-white/5 text-muted-foreground border border-white/10 hover:bg-white/10 hover:text-foreground",
-  outline: "border border-primary/30 bg-primary/10 text-accent-foreground hover:bg-primary/20",
-  ghost: "text-muted-foreground hover:bg-white/5 hover:text-foreground",
-};
-
-const tamanos = {
-  sm: "min-h-touch px-3 text-micro rounded-xl",
-  md: "min-h-touch px-4 py-3 text-xs rounded-xl",
-  lg: "min-h-[3.25rem] px-6 py-4 text-sm rounded-2xl",
-};
+import { avisarError } from "../lib/avisos";
 
 /**
  * Botón base. Siempre mide al menos 44 px de alto (objetivo táctil).
  * `cargando` muestra un spinner y deshabilita el botón.
  */
 export const Button = forwardRef(function Button(
-  { variante = "primary", tamano = "md", cargando = false, className, children, disabled, type = "button", ...props },
+  { variante = "primary", visual, tamano = "md", cargando = false, className, children, disabled, type = "button", onClick, ...props },
   ref
 ) {
+  const bloqueo = useRef(false);
+  const [pendiente, setPendiente] = useState(false);
+  const ocupado = cargando || pendiente;
+  function alClick(evento) {
+    if (bloqueo.current || disabled || ocupado) return;
+    bloqueo.current = true;
+    try {
+      const resultado = onClick?.(evento);
+      if (resultado && typeof resultado.then === "function") {
+        setPendiente(true);
+        Promise.resolve(resultado).catch(avisarError).finally(() => {
+          bloqueo.current = false;
+          setPendiente(false);
+        });
+      } else bloqueo.current = false;
+    } catch (error) {
+      bloqueo.current = false;
+      throw error;
+    }
+  }
   return (
     <button
       ref={ref}
       type={type}
-      disabled={disabled || cargando}
-      aria-busy={cargando || undefined}
-      className={cn(base, variantes[variante], tamanos[tamano], className)}
+      disabled={disabled || ocupado}
+      aria-busy={ocupado || undefined}
+      onClick={alClick}
+      className={cn(styles.boton, styles[visual || ({primary:'solido',secondary:'secundario',ghost:'fantasma',destructive:'peligro',success:'solido',outline:'secundario'})[variante] || 'solido'], styles[tamano], className)}
       {...props}
     >
-      {cargando ? <Loader2 className="animate-spin" size={18} aria-hidden="true" /> : children}
+      {ocupado && <Loader2 className={styles.cargando} size={18} aria-hidden="true" />}
+      {children}
     </button>
   );
 });
@@ -51,15 +54,16 @@ export const IconButton = forwardRef(function IconButton(
   ref
 ) {
   return (
-    <button
+    <Button
       ref={ref}
+      variante={variante}
       type={type}
       aria-label={etiqueta}
       title={etiqueta}
-      className={cn(base, variantes[variante], "h-touch w-touch shrink-0 rounded-xl normal-case", className)}
+      className={cn(styles.icono, className)}
       {...props}
     >
       {children}
-    </button>
+    </Button>
   );
 });

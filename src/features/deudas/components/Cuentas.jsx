@@ -1,15 +1,18 @@
+import { lazy, Suspense } from 'react';
+const DeudasOrganizacion = lazy(() => import('../../organizacion/components/DeudasOrganizacion'));
+import { avisarError } from "../../../shared/lib/avisos";
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { rutaFormulario, resolverFormulario } from '../lib/rutasFormulario';
 import { toast } from 'react-hot-toast';
-import { Plus } from 'lucide-react';
+import { Plus } from '../../../shared/ui/Iconos';
 import { formatearNumero } from '../../../shared/lib/formatters';
 import * as deudasService from '../../../services/deudas.service';
 import * as gastosProgramadosService from '../../../services/gastosProgramados.service';
 import { sembrarDeudasDemo } from '../../../services/demo.service';
 import { calcularSaldoEInteres } from '../lib/ciclosTarjeta';
 import { cerrarCicloTarjeta as cerrarCicloTarjetaEnBase } from '../lib/cerrarCicloTarjeta';
-import { IconButton, SegmentedControl } from '../../../shared/ui';
+import { IconButton, SegmentedControl, Modal, Button, Field, Input } from '../../../shared/ui';
 import TarjetaDeuda from './TarjetaDeuda';
 import ListaGastosFijos from './ListaGastosFijos';
 import ListaPrevisiones from './ListaPrevisiones';
@@ -29,11 +32,11 @@ const PESTANAS = [
 ];
 
 /**
- * Deudas Pro: deudas activas/archivadas, gastos fijos y previsiones.
+ * Deudas: deudas activas/archivadas, gastos fijos y previsiones.
  * Este componente sólo orquesta: filtros, pestañas y qué modal está abierto.
  * Cada modal maneja su propio formulario (ver ./modales).
  */
-export default function Cuentas({
+export function CuentasHogar({
   esSuperadmin,
   usuarioActual,
   otroUsuario,
@@ -44,18 +47,20 @@ export default function Cuentas({
   obtenerDatos,
   datosHogar,
   saludFinanciera,
-  gastosProgramados
+  gastosProgramados, cajas, onCrearCaja, onGuardarContextoDeuda, pestanaControlada, onCambiarPestana, onAuditarDeuda, anotarCajaMovimiento
 }) {
+  const [confirmacion, setConfirmacion] = useState(null);
+  const [motivoCambio, setMotivoCambio] = useState('');
   const [deudaExpandida, setDeudaExpandida] = useState(null);
   const [pestanaLocal, actualizarPestana] = useState('activas');
   const location = useLocation();
   const navigate = useNavigate();
   const base = location.pathname.startsWith('/fijos') ? '/fijos' : location.pathname.startsWith('/previsiones') ? '/previsiones' : '/deudas';
   const setPestana = (valor) => {
-    actualizarPestana(valor);
+    actualizarPestana(valor); onCambiarPestana?.(valor);
     navigate(valor === 'fijos' ? '/fijos' : valor === 'presupuestos' ? '/previsiones' : '/deudas');
   };
-  const pestana = base === '/fijos' ? 'fijos' : base === '/previsiones' ? 'presupuestos' : pestanaLocal; // activas | archivadas | fijos | presupuestos
+  const pestana = pestanaControlada || (base === '/fijos' ? 'fijos' : base === '/previsiones' ? 'presupuestos' : pestanaLocal); // activas | archivadas | fijos | presupuestos
   // Modal abierto: { tipo: 'deuda' | 'abono' | 'compra' | 'fijo' | 'pagarFijo' | 'prevision' | 'medioPago', ...datos }
   const modal = resolverFormulario(location.pathname, deudas, gastosProgramados);
   const setModal = (valor) => navigate(valor ? rutaFormulario(valor) : base, { state: valor ? { desdeFormulario: true } : null });
@@ -64,7 +69,7 @@ export default function Cuentas({
   const alGuardar = () => { setModal(null); obtenerDatos(); };
 
   // Apertura de modales (mismos nombres que usaban las tarjetas y listas)
-  const iniciarEdicionDeuda = (deuda) => setModal({ tipo: 'deuda', deuda });
+  const iniciarEdicionDeuda = deuda => setModal({tipo:'deuda',deuda});
   const abrirEdicionMedioPago = (item, tipo) => setModal({ tipo: 'medioPago', item, tipoItem: tipo });
   const abrirNuevoFijo = () => setModal({ tipo: 'fijo', fijo: null });
   const abrirEdicionFijo = (fijo) => setModal({ tipo: 'fijo', fijo });
@@ -80,10 +85,10 @@ export default function Cuentas({
       try {
         const { error } = await gastosProgramadosService.eliminarGastoProgramado(id);
         if (error) throw error;
-        toast.success("Previsión eliminada 🗑️");
+        toast.success("Previsión eliminada ");
         obtenerDatos();
       } catch (e) {
-        toast.error("Error al eliminar: " + e.message);
+        avisarError(e);
       }
     }
   };
@@ -122,11 +127,11 @@ export default function Cuentas({
     if (!datosHogar?.espacio_id || !usuarioActual?.id) return;
     const toastId = toast.loading("Cargando plantilla de supervivencia...");
     const defaults = [
-      { concepto: "💧 Agua (ESSAP)", monto: 0, moneda: "PYG", dia_recurrencia: 10, categoria: "Casa", para_quien: "Ambos", espacio_id: datosHogar.espacio_id, usuario_id: usuarioActual.id },
-      { concepto: "⚡ Luz (ANDE)", monto: 0, moneda: "PYG", dia_recurrencia: 10, categoria: "Casa", para_quien: "Ambos", espacio_id: datosHogar.espacio_id, usuario_id: usuarioActual.id },
-      { concepto: "🗑️ Tasa de Basura", monto: 30000, moneda: "PYG", dia_recurrencia: 5, categoria: "Casa", para_quien: "Ambos", espacio_id: datosHogar.espacio_id, usuario_id: usuarioActual.id },
-      { concepto: "🌐 Internet", monto: 150000, moneda: "PYG", dia_recurrencia: 5, categoria: "Casa", para_quien: "Ambos", espacio_id: datosHogar.espacio_id, usuario_id: usuarioActual.id },
-      { concepto: "🛒 Supermercado / Comida", monto: 0, moneda: "PYG", dia_recurrencia: 5, categoria: "Supermercado", para_quien: "Ambos", espacio_id: datosHogar.espacio_id, usuario_id: usuarioActual.id }
+      { concepto: " Agua (ESSAP)", monto: 0, moneda: "PYG", dia_recurrencia: 10, categoria: "Casa", para_quien: "Ambos", espacio_id: datosHogar.espacio_id, usuario_id: usuarioActual.id },
+      { concepto: " Luz (ANDE)", monto: 0, moneda: "PYG", dia_recurrencia: 10, categoria: "Casa", para_quien: "Ambos", espacio_id: datosHogar.espacio_id, usuario_id: usuarioActual.id },
+      { concepto: " Tasa de Basura", monto: 30000, moneda: "PYG", dia_recurrencia: 5, categoria: "Casa", para_quien: "Ambos", espacio_id: datosHogar.espacio_id, usuario_id: usuarioActual.id },
+      { concepto: " Internet", monto: 150000, moneda: "PYG", dia_recurrencia: 5, categoria: "Casa", para_quien: "Ambos", espacio_id: datosHogar.espacio_id, usuario_id: usuarioActual.id },
+      { concepto: " Supermercado / Comida", monto: 0, moneda: "PYG", dia_recurrencia: 5, categoria: "Supermercado", para_quien: "Ambos", espacio_id: datosHogar.espacio_id, usuario_id: usuarioActual.id }
     ];
     const timeoutId = setTimeout(() => {
       toast.error("Tiempo de espera agotado al pre-cargar plantilla.", { id: toastId });
@@ -135,11 +140,11 @@ export default function Cuentas({
       const { error } = await gastosProgramadosService.insertarGastosProgramados(defaults);
       clearTimeout(timeoutId);
       if (error) throw error;
-      toast.success("¡Plantilla básica cargada! 🏠✨", { id: toastId });
+      toast.success("¡Plantilla básica cargada! ", { id: toastId });
       obtenerDatos();
     } catch (e) {
       clearTimeout(timeoutId);
-      toast.error("Error al cargar: " + e.message, { id: toastId });
+      avisarError(e, { id: toastId });
     }
   };
 
@@ -157,8 +162,8 @@ export default function Cuentas({
   };
 
   const verificarSiFuePagadoEsteMes = (fijo) => {
-    return gastos?.some(g => 
-      g.concepto === `[FIJO] ${fijo.concepto}` && 
+    return gastos?.some(g =>
+      g.concepto === `[FIJO] ${fijo.concepto}` &&
       new Date(g.fecha || g.created_at).getMonth() === new Date().getMonth() &&
       new Date(g.fecha || g.created_at).getFullYear() === new Date().getFullYear()
     );
@@ -182,10 +187,10 @@ export default function Cuentas({
     try {
       await cerrarCicloTarjetaEnBase(deuda, cuota, datosHogar.espacio_id, usuarioActual.id);
 
-      toast.success("¡Periodo cerrado y nuevo ciclo iniciado! 💳✨", { id: toastId });
+      toast.success("¡Periodo cerrado y nuevo ciclo iniciado! ", { id: toastId });
       obtenerDatos();
     } catch (e) {
-      toast.error("Error al cerrar ciclo: " + e.message, { id: toastId });
+      avisarError(e, { id: toastId });
     }
   }
 
@@ -229,22 +234,20 @@ export default function Cuentas({
       const { error: errDel } = await deudasService.eliminarCuota(nextCuota.id);
       if (errDel) throw errDel;
 
-      toast.success("¡Cierre deshecho exitosamente! 💳✨", { id: toastId });
+      toast.success("¡Cierre deshecho exitosamente! ", { id: toastId });
       obtenerDatos();
     } catch (e) {
-      toast.error("Error al deshacer cierre: " + e.message, { id: toastId });
+      avisarError(e, { id: toastId });
     }
   }
 
-  async function eliminarDeuda(maestra) {
-    if (window.confirm(`¿Borrar "${maestra.titulo}"?`)) {
-      await deudasService.eliminarDeuda(maestra.id);
-      toast.success("Eliminada"); obtenerDatos();
-    }
+  function eliminarDeuda(maestra) {
+    const tienePagos = maestra.cuotas_detalle?.some(c => Number(c.monto_abonado)>0);
+    if(tienePagos && onAuditarDeuda) {onAuditarDeuda(maestra,true);return;}
+    setMotivoCambio('');setConfirmacion({maestra,tienePagos});
   }
-
   const verificarSiFuePagadaEsteMes = (deuda) => {
-    return deuda.cuotas_detalle?.some(c => 
+    return deuda.cuotas_detalle?.some(c =>
       c.estado === 'pagado' &&
       c.fecha_vencimiento &&
       new Date(c.fecha_vencimiento).getMonth() === new Date().getMonth() &&
@@ -253,8 +256,8 @@ export default function Cuentas({
   };
 
   const deudasFiltradas = deudas?.filter(d => {
-    const coincideEstado = pestana === 'activas' 
-      ? d.estado !== 'cerrada' 
+    const coincideEstado = pestana === 'activas'
+      ? d.estado !== 'cerrada'
       : d.estado === 'cerrada';
     if (!coincideEstado) return false;
 
@@ -279,9 +282,9 @@ export default function Cuentas({
 
   return (
     <div className="space-y-6 pb-20">
-      {!modal && location.pathname.split('/').filter(Boolean).length > 1 && <div role="status" className="glass-card"><p>No se encontró el registro.</p><button onClick={() => navigate(base)} className="mt-3 text-indigo-300 underline">Volver a deudas</button></div>}
+      {!modal && location.pathname.split('/').filter(Boolean).length > 1 && <div role="status" className="glass-card"><p>No se encontró el registro.</p><button onClick={() => navigate(base)} className="mt-3 text-accent-foreground underline">Volver a deudas</button></div>}
       {!modal && location.pathname.split('/').filter(Boolean).length === 1 && <>
-      <header className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+      {!pestanaControlada && <header className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
         <SegmentedControl etiqueta="Secciones de deudas" opciones={PESTANAS} valor={pestana} onChange={setPestana} estirar className="w-full sm:w-auto min-w-0" />
         <div className="flex gap-2 shrink-0 justify-end">
           {pestana === 'activas' && esSuperadmin && (
@@ -292,16 +295,16 @@ export default function Cuentas({
                 const toastId = toast.loading("Generando deudas demo...");
                 try {
                   await sembrarDeudasDemo(datosHogar.espacio_id, usuarioActual.id, { incluirTarjeta: false });
-                  toast.success("¡Deudas demo listas! 💳✨", { id: toastId });
+                  toast.success("¡Deudas demo listas! ", { id: toastId });
                   obtenerDatos();
                 } catch (err) {
-                  toast.error("Error: " + err.message, { id: toastId });
+                  avisarError(err, { id: toastId });
                 }
               }}
               aria-label="Cargar deudas demo"
-              className="min-h-touch px-3 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-emerald-300 rounded-xl text-micro font-black uppercase flex items-center gap-1 transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-touch px-3 bg-success/20 hover:bg-success/30 border border-success/30 text-success rounded-xl text-micro font-black uppercase flex items-center gap-1 transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              ⚡ Cargar Deudas Demo
+               Cargar Deudas Demo
             </button>
           )}
           <IconButton
@@ -316,7 +319,7 @@ export default function Cuentas({
             <Plus size={24} />
           </IconButton>
         </div>
-      </header>
+      </header>}
 
       <div className="space-y-4">
         {(pestana === 'activas' || pestana === 'archivadas') &&
@@ -331,7 +334,7 @@ export default function Cuentas({
               usuarioActual={usuarioActual}
               usuarios={usuarios}
               abrirEdicionMedioPago={abrirEdicionMedioPago}
-              iniciarEdicionDeuda={iniciarEdicionDeuda}
+              iniciarEdicionDeuda={iniciarEdicionDeuda} onAuditarPago={onAuditarDeuda}
               eliminarDeuda={eliminarDeuda}
               cerrarCicloTarjeta={cerrarCicloTarjeta}
               deshacerCierreTarjeta={deshacerCierreTarjeta}
@@ -368,11 +371,12 @@ export default function Cuentas({
 
       </>}
 
-        {modal?.tipo === 'deuda' && (
-          <ModalDeuda key={`deuda-${modal.deuda?.id || "nueva"}`} deudaEditando={modal.deuda} usuarioActual={usuarioActual} datosHogar={datosHogar} monedaGlobal={monedaGlobal} saludFinanciera={saludFinanciera} onClose={cerrarModal} onGuardado={alGuardar} />
+        {confirmacion && <Modal titulo={confirmacion.tienePagos ? 'Archivar deuda con pagos' : 'Eliminar deuda pendiente'} onClose={()=>setConfirmacion(null)}><form className="space-y-4" onSubmit={async e=>{e.preventDefault();try {const res=confirmacion.tienePagos?await deudasService.actualizarDeuda(confirmacion.maestra.id,{estado:'cerrada'}):await deudasService.eliminarDeuda(confirmacion.maestra.id);if(res.error)throw res.error;if(confirmacion.tienePagos) await onGuardarContextoDeuda?.(confirmacion.maestra.id,{auditoria:[{actor:usuarioActual.id,motivo:motivoCambio,accion:'Archivada',fecha:new Date().toISOString()}]});setConfirmacion(null);obtenerDatos();}catch(err){avisarError(err);}}}><p className="text-sm text-muted-foreground">{confirmacion.tienePagos?'Los pagos se conservan. Para ajustar un pago o su caja, abrí el movimiento correspondiente.':'¿Eliminar este compromiso? Todavía no tiene pagos registrados.'}</p>{confirmacion.tienePagos && <Field label="Motivo">{props=><Input {...props} value={motivoCambio} onChange={e=>setMotivoCambio(e.target.value)} required />}</Field>}<div className="flex justify-end gap-3"><Button variante="secondary" onClick={()=>setConfirmacion(null)}>Cancelar</Button><Button type="submit">{confirmacion.tienePagos?'Archivar':'Eliminar'}</Button></div></form></Modal>}
+      {modal?.tipo === 'deuda' && (
+          <ModalDeuda cajas={cajas} onCrearCaja={onCrearCaja} onGuardarContexto={onGuardarContextoDeuda} key={`deuda-${modal.deuda?.id || "nueva"}`} deudaEditando={modal.deuda} usuarioActual={usuarioActual} datosHogar={datosHogar} monedaGlobal={monedaGlobal} saludFinanciera={saludFinanciera} onClose={cerrarModal} onGuardado={alGuardar} />
         )}
         {modal?.tipo === 'abono' && (
-          <ModalAbono key={`abono-${modal.pago.cuota.id}`} pagoSeleccionado={modal.pago} usuarioActual={usuarioActual} datosHogar={datosHogar} monedaGlobal={monedaGlobal} onClose={cerrarModal} onGuardado={alGuardar} onEditarMedioPago={abrirEdicionMedioPago} />
+          <ModalAbono onContextoPago={anotarCajaMovimiento} key={`abono-${modal.pago.cuota.id}`} pagoSeleccionado={modal.pago} usuarioActual={usuarioActual} datosHogar={datosHogar} monedaGlobal={monedaGlobal} onClose={cerrarModal} onGuardado={alGuardar} onEditarMedioPago={abrirEdicionMedioPago} />
         )}
         {modal?.tipo === 'compra' && (
           <ModalCompra key={`compra-${modal.tarjeta.id}`} compraSeleccionada={modal.tarjeta} usuarioActual={usuarioActual} datosHogar={datosHogar} onClose={cerrarModal} onGuardado={alGuardar} />
@@ -392,4 +396,8 @@ export default function Cuentas({
 
     </div>
   );
+}
+
+export default function Cuentas(props) {
+  return props.organizacion ? <Suspense fallback={<p role="status">Cargando…</p>}><DeudasOrganizacion {...props.organizacion} /></Suspense> : <CuentasHogar {...props} />;
 }

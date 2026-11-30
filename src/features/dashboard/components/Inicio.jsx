@@ -1,20 +1,27 @@
+import { Select } from '../../../shared/ui/Select';
+import { SelectorCatalogo, Field } from '../../../shared/ui';
+import { useCatalogos } from '../../../shared/hooks/useCatalogos';
+import { lazy, Suspense } from 'react';
+const InicioOrganizacion = lazy(() => import('../../organizacion/components/InicioOrganizacion'));
+import { avisarError } from "../../../shared/lib/avisos";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { FormPage } from "../../../shared/ui/FormPage";
 import { insertarGastos } from "../../../services/gastos.service";
 import { toast } from "react-hot-toast";
 import { formatearNumero, formatarInput, desformatearInput, formatearFechaCorta } from "../../../shared/lib/formatters";
-import { 
-  Plus, Wallet, TrendingUp, AlertTriangle, Users, 
+import {
+  Plus, Wallet, TrendingUp, AlertTriangle, Users,
   Sparkles, CreditCard, HeartPulse, Activity, User, X, Loader2
-} from "lucide-react";
+} from '../../../shared/ui/Iconos';
 import IngresoMagico from "./IngresoMagico";
 
-export default function Inicio({
+function InicioHogar({
   usuarioActual, gastos, ingresos = [], deudas,
   monedaGlobal, setMonedaGlobal, obtenerDatos, datosHogar,
   saludFinanciera, gastosProgramados
 }) {
+  const { defaultPorGrupo } = useCatalogos();
   const [mostrarMagico, setMostrarMagico] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -36,7 +43,7 @@ export default function Inicio({
     return "text-red-400";
   };
 
-  const proximosVencimientos = deudas?.flatMap(d => 
+  const proximosVencimientos = deudas?.flatMap(d =>
     d.cuotas_detalle?.filter(c => {
       if (c.estado === 'pagado') return false;
       const h = new Date(); const v = new Date(c.fecha_vencimiento);
@@ -47,16 +54,17 @@ export default function Inicio({
 
   async function confirmarGastoMagico(datos) {
     if (!usuarioActual || !datosHogar) return;
+    if (!defaultPorGrupo.medio_pago) { toast.error('Esperá que se carguen las opciones de pago.'); return; }
     const toastId = toast.loading("Registrando gasto inteligente...");
     try {
       const { error } = await insertarGastos([{
-        ...datos, usuario_id: usuarioActual.id, pagador_id: usuarioActual.id,
-        para_quien: "Ambos", espacio_id: datosHogar.espacio_id, tasa_cambio: 1 
+        ...datos, medio_pago: datos.medio_pago || defaultPorGrupo.medio_pago, usuario_id: usuarioActual.id, pagador_id: usuarioActual.id,
+        para_quien: "Ambos", espacio_id: datosHogar.espacio_id, tasa_cambio: 1
       }]);
       if (error) throw error;
-      toast.success("¡Gasto guardado! ✨", { id: toastId });
+      toast.success("¡Gasto guardado! ", { id: toastId });
       obtenerDatos();
-    } catch (err) { toast.error(err.message, { id: toastId }); }
+    } catch (err) { avisarError(err, { id: toastId }); }
   }
 
   const calcularGastoPrevision = (nombrePrevision, monedaPrevision) => {
@@ -78,12 +86,13 @@ export default function Inicio({
 
   async function guardarGastoManual(e) {
     e.preventDefault();
+    const medioPago = new FormData(e.currentTarget).get('medio_pago');
     const montoLimpio = desformatearInput(montoFormateado);
     if (!montoLimpio || guardando) return;
     setGuardando(true);
     const toastId = toast.loading("Guardando gasto...");
     try {
-      const conceptoFinal = previsionSeleccionada 
+      const conceptoFinal = previsionSeleccionada
         ? `[B: ${previsionSeleccionada}] ${concepto.trim()}`
         : concepto.trim();
 
@@ -100,12 +109,12 @@ export default function Inicio({
       }
 
       const { error } = await insertarGastos([{
-        concepto: conceptoFinal, monto: montoLimpio, categoria,
+        concepto: conceptoFinal, monto: montoLimpio, categoria, medio_pago: medioPago,
         usuario_id: usuarioActual.id, pagador_id: usuarioActual.id,
         para_quien: "Ambos", moneda: monedaGlobal, espacio_id: datosHogar.espacio_id
       }]);
       if (error) throw error;
-      toast.success("¡Gasto registrado! 💸", { id: toastId });
+      toast.success("¡Gasto registrado! ", { id: toastId });
 
       if (isExceeded) {
         toast(() => (
@@ -118,7 +127,7 @@ export default function Inicio({
       setMostrarModalManual(false); setConcepto(""); setMontoFormateado("");
       setPrevisionSeleccionada("");
       obtenerDatos();
-    } catch (err) { toast.error(err.message, { id: toastId }); }
+    } catch (err) { avisarError(err, { id: toastId }); }
     finally { setGuardando(false); }
   }
 
@@ -139,7 +148,7 @@ export default function Inicio({
       {/* Selector Moneda */}
       <div className="flex justify-center">
         <div className="inline-flex p-1 bg-white/5 border border-white/10 rounded-full backdrop-blur-md">
-          {[{id:"PYG", f:"🇵🇾"}, {id:"BRL", f:"🇧🇷"}].map(m => (
+          {[{id:"PYG", f:""}, {id:"BRL", f:""}].map(m => (
             <button key={m.id} onClick={() => setMonedaGlobal(m.id)} className={`px-4 py-1.5 rounded-full text-xs font-black transition-colors duration-150 ${monedaGlobal===m.id?'bg-indigo-600 text-white shadow-lg':'text-slate-400'}`}><span>{m.f}</span> {m.id}</button>
           ))}
         </div>
@@ -161,7 +170,7 @@ export default function Inicio({
             {/* Selector de Filtro */}
             <div className="flex bg-white/5 p-0.5 rounded-lg border border-white/5 backdrop-blur-md">
               {['individual', 'familiar'].map(f => (
-                <button 
+                <button
                   key={f}
                   type="button"
                   onClick={() => setFiltroSalud(f)}
@@ -178,7 +187,7 @@ export default function Inicio({
             <span>Ingresos: {formatearNumero(metricasActivas.ingresos, monedaGlobal)}</span>
           </div>
 
-          <p className="text-xs text-slate-400 italic mt-1.5">{metricasActivas.indice <= 35 ? '✅ ¡Excelente control!' : '⚠️ Cuidado con las cuotas.'}</p>
+          <p className="text-xs text-slate-400 italic mt-1.5">{metricasActivas.indice <= 35 ? ' ¡Excelente control!' : ' Cuidado con las cuotas.'}</p>
           <div className="absolute -bottom-2 -right-2 opacity-5"><HeartPulse size={56} /></div>
         </div>
 
@@ -261,6 +270,7 @@ export default function Inicio({
         {mostrarModalManual && (
           <FormPage ariaLabel="Nuevo gasto" onClose={() => { setMostrarModalManual(false); setPrevisionSeleccionada(''); }} resumen={<><p className="font-bold">{concepto || 'Gasto manual'}</p><p className="text-2xl tabular-nums mt-3">{formatearNumero(nuevoMontoGasto, monedaGlobal)}</p><p className="text-muted-foreground mt-2">{categoria}</p></>}>
               <form onSubmit={guardarGastoManual} className="space-y-4">
+              <Field label="Medio de pago">{props => <SelectorCatalogo {...props} grupo="medio_pago" name="medio_pago" />}</Field>
                 <input type="text" placeholder="¿En qué gastaste?" className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none text-base" value={concepto} onChange={(e) => setConcepto(e.target.value)} required />
                 <div className="relative">
                   <input type="text" placeholder="0" className="w-full bg-slate-900 border border-white/10 rounded-2xl px-4 py-4 text-2xl font-black text-emerald-400 outline-none" value={montoFormateado} onChange={(e) => setMontoFormateado(formatarInput(e.target.value))} required />
@@ -270,16 +280,16 @@ export default function Inicio({
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-slate-400 uppercase ml-1">Categoría</label>
-                    <select className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white text-base" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
+                    <Select className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white text-base" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
                        {["Casa", "Supermercado", "Ocio", "Salud", "Transporte", "Otros"].map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
+                    </Select>
                   </div>
 
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-slate-400 uppercase ml-1">Previsión (Opcional)</label>
-                    <select 
+                    <Select
                       className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white text-base"
-                      value={previsionSeleccionada} 
+                      value={previsionSeleccionada}
                       onChange={(e) => setPrevisionSeleccionada(e.target.value)}
                     >
                       <option value="">Ninguna</option>
@@ -287,14 +297,14 @@ export default function Inicio({
                         ?.filter(g => g.concepto.startsWith("[PRESUPUESTO] ") && g.moneda === monedaGlobal)
                         .map(g => {
                           const nombreLimpio = g.concepto.replace("[PRESUPUESTO] ", "");
-                          const owner = g.para_quien === 'Ambos' ? '👥 Ambos' : `👤 ${g.para_quien}`;
+                          const owner = g.para_quien === 'Ambos' ? ' Ambos' : ` ${g.para_quien}`;
                           return (
                             <option key={g.id} value={nombreLimpio}>
                               {nombreLimpio} ({owner})
                             </option>
                           );
                         })}
-                    </select>
+                    </Select>
                   </div>
                 </div>
 
@@ -319,4 +329,8 @@ export default function Inicio({
       {mostrarMagico && <IngresoMagico isOpen={mostrarMagico} onClose={() => setMostrarMagico(false)} onConfirm={confirmarGastoMagico} monedaGlobal={monedaGlobal} />}
     </div>
   );
+}
+
+export default function Inicio(props) {
+  return props.organizacion ? <Suspense fallback={<p role="status">Cargando…</p>}><InicioOrganizacion {...props.organizacion} /></Suspense> : <InicioHogar {...props} />;
 }

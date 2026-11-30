@@ -1,76 +1,21 @@
+@import './styles/theme.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /* ===========================================================================
- * Tokens de diseño
- *
- * Los valores son canales OKLCH ("L C H") para que Tailwind pueda aplicar
- * opacidad: `bg-primary/20` → oklch(var(--primary) / 0.2).
- * La app usa modo oscuro por defecto (<html class="dark">); la paleta clara
- * queda definida para cuando todas las pantallas usen tokens.
+ * Tokens de diseño (puente hacia src/styles/theme.css)
  * ======================================================================== */
 @layer base {
-  :root {
-    --background: 0.985 0.003 265;
-    --foreground: 0.21 0.03 265;
-    --card: 1 0 0;
-    --card-foreground: 0.21 0.03 265;
-    --popover: 1 0 0;
-    --popover-foreground: 0.21 0.03 265;
-    --primary: 0.511 0.262 277;
-    --primary-foreground: 0.98 0 0;
-    --secondary: 0.95 0.01 265;
-    --secondary-foreground: 0.21 0.03 265;
-    --muted: 0.95 0.01 265;
-    --muted-foreground: 0.5 0.03 260;
-    --accent: 0.93 0.03 277;
-    --accent-foreground: 0.36 0.15 277;
-    --success: 0.55 0.14 163;
-    --success-foreground: 0.98 0 0;
-    --warning: 0.67 0.17 60;
-    --warning-foreground: 0.2 0.05 60;
-    --destructive: 0.58 0.22 25;
-    --destructive-foreground: 0.98 0 0;
-    --border: 0.9 0.01 265;
-    --input: 0.9 0.01 265;
-    --ring: 0.511 0.262 277;
-    --radius: 1rem;
-  }
-
+  :root,
   .dark {
-    --background: 0.129 0.042 265; /* slate-950: el fondo actual */
-    --foreground: 0.968 0.007 248;
-    --card: 0.17 0.035 265;
-    --card-foreground: 0.968 0.007 248;
-    --popover: 0.2 0.035 265;
-    --popover-foreground: 0.968 0.007 248;
-    --primary: 0.511 0.262 277; /* indigo-600: el acento actual */
-    --primary-foreground: 0.98 0 0;
-    --secondary: 0.24 0.03 265;
-    --secondary-foreground: 0.93 0.01 255;
-    --muted: 0.22 0.03 265;
-    --muted-foreground: 0.704 0.04 257; /* slate-400, AA sobre el fondo */
-    --accent: 0.28 0.08 277;
-    --accent-foreground: 0.8 0.1 277;
-    --success: 0.596 0.145 163;
-    --success-foreground: 0.98 0 0;
-    --warning: 0.769 0.188 70;
-    --warning-foreground: 0.2 0.05 60;
-    --destructive: 0.637 0.237 25;
-    --destructive-foreground: 0.98 0 0;
-    --border: 0.28 0.03 265;
-    --input: 0.3 0.03 265;
-    --ring: 0.673 0.182 277;
-  }
-
-  :root {
-    font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+    --surface-shine: inset 0 1px 0 oklch(from var(--text-main) l c h / 0.05);
+    font-family: var(--font-sans);
     line-height: 1.5;
     font-weight: 400;
     color-scheme: dark;
-    color: rgba(255, 255, 255, 0.87);
-    background-color: #0f172a;
+    color: var(--text-main);
+    background-color: var(--bg-canvas);
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -86,7 +31,7 @@
     min-width: 320px;
     min-height: 100vh;
     min-height: 100dvh;
-    background-color: #020617;
+    background-color: var(--bg-canvas);
     overflow-x: hidden;
   }
 
@@ -128,16 +73,16 @@
 /* Glassmorphism (lo usan las pantallas existentes) */
 @layer components {
   .glass-panel {
-    @apply bg-white/5 backdrop-blur-lg border border-white/10 shadow-2xl;
+    @apply bg-muted/50 backdrop-blur-lg border border-border shadow-2xl;
   }
 
   .glass-card {
-    @apply bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-6 transition-all duration-300 hover:bg-white/10;
+    @apply bg-muted/50 backdrop-blur-md border border-border rounded-2xl p-4 sm:p-6 transition-all duration-300 hover:bg-muted;
   }
 
   /* Superficie de los modales en escritorio y de la hoja inferior en celular. */
   .surface-sheet {
-    @apply bg-popover/95 backdrop-blur-xl border border-white/10 shadow-2xl;
+    @apply bg-popover/95 backdrop-blur-xl border border-border shadow-2xl;
   }
 }
 
@@ -147,14 +92,14 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
+  background: oklch(var(--background) / 0.6);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(99, 102, 241, 0.3);
+  background: oklch(var(--ring) / 0.3);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(99, 102, 241, 0.6);
+  background: oklch(var(--ring) / 0.6);
 }
 
 @layer utilities {
@@ -210,3 +155,23 @@ button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   button:active { transform: none; }
 }
+
+::view-transition-old(root) { animation: salida-vista 120ms var(--ease-out-expo) both; }
+::view-transition-new(root) { animation: entrada-vista 180ms var(--ease-out-expo) both; }
+@keyframes salida-vista { to { opacity: 0; } }
+@keyframes entrada-vista { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+
+.glass-card, .glass-panel { box-shadow: var(--shadow-surface); }
+.surface-sheet { box-shadow: var(--shadow-elevated); }
+
+/* El respaldo de formulario nunca abre un menú del sistema. */
+.select-native { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; clip-path: inset(50%); }
+.select-popover { transform-origin: top center; animation: select-entrada 160ms var(--ease-out-expo); }
+@keyframes select-entrada { from { opacity: 0; transform: translateY(-3px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .select-popover { animation: none; } }
+input[type=number] { -moz-appearance: textfield; }
+input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.select-popover[data-keyboard] { animation: none; }

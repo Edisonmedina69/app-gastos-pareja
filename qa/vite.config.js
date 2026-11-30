@@ -12,14 +12,25 @@ export default defineConfig(({ mode }) => ({
   root,
   plugins: [{
     name: 'qa-isolated-services', enforce: 'pre',
+    resolveId(id) {
+      if (id === 'virtual:pwa-register/react') return '\0qa-pwa-register';
+      if (id === 'virtual:qa-catalogos') return '\0qa-catalogos';
+    },
     async load(id) {
+      if (id === '\0qa-pwa-register') return 'export const useRegisterSW = () => ({ needRefresh: [false, () => {}] });';
+      if (id === '\0qa-catalogos') {
+        const sql = readFileSync(root + 'supabase/migrations/20261129140000_catalogos_sistema.sql', 'utf8');
+        const filas = [...sql.matchAll(/\('([^']+)','([^']+)','([^']+)',(true|false),(\d+),(true|false)\)/g)].map(([, grupo,codigo,nombre,defecto,orden,activo]) => ({ grupo,codigo,nombre,es_default:defecto === 'true',orden:Number(orden),activo:activo === 'true' }));
+        return `export const semillasCatalogos = ${JSON.stringify(filas)};`;
+      }
       const path = id.split('?')[0];
+      if (path.endsWith('/src/services/catalogos.service.js')) return `export { listarCatalogosSistema, obtenerClaveContextoCatalogos, escucharContextoCatalogos } from '/qa/catalogos.service.js';`;
       if (path.endsWith('/src/features/espacios/hooks/useEspacios.js')) return `export { useEspacios } from '/qa/hogar.jsx'`;
       if (path.endsWith('/src/features/hogar/hooks/useHogar.js')) return `export { useHogar } from '/qa/hogar.jsx'`;
       if (/\/src\/services\/.*\.service\.js$/.test(path)) {
         const source = readFileSync(path, 'utf8');
         const names = [...source.matchAll(/export (?:async )?(?:function|const) (\w+)/g)].map(m => m[1]);
-        return `import { call } from '/qa/store.js';\n` + names.map(name => `export const ${name} = (...args) => call('${name}', args);`).join('\n');
+        return `import { call } from '/qa/store.js';\n` + names.map(name => name === 'suscribirCambiosEspacio' ? `export const suscribirCambiosEspacio = () => () => {};` : `export const ${name} = (...args) => call('${name}', args);`).join('\n');
       }
       if (path.endsWith('/src/services/supabaseClient.js')) throw new Error('QA: acceso a Supabase bloqueado');
       if (mode === 'before' && path === root + 'src/index.css') {

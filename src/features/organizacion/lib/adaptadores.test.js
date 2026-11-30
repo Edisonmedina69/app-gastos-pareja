@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fechaLocal, construirVistaOrganizacion, adaptarEquipo, adaptarCajas, adaptarMovimientos, adaptarCuentasPorCobrar, adaptarEventos, adaptarReposiciones, totalPorReponer, plantillaDeRol, rolDePlantilla, rolInterfaz, ingresosMensualesDesdeCuentas, proximosVencimientos } from './adaptadores.js';
+import { obtenerCajaUsuario } from '../../../shared/lib/cajas.js';
+
+const equipoFilas = [
+  { id: 'm1', usuario_id: 'u1', nombre: 'Fernando', apodo: '@fer', foto_url: 'https://x/f.png', rol_plantilla: 'admin', activo: true },
+  { id: 'm2', usuario_id: 'u2', nombre: 'Edison', apodo: '@edi', foto_url: null, rol_plantilla: 'miembro', activo: true },
+  { id: 'm3', usuario_id: 'u3', nombre: 'Edison', apodo: null, rol_plantilla: 'lectura', activo: true },
+  { id: 'm4', usuario_id: 'u4', nombre: 'Baja', rol_plantilla: 'miembro', activo: false },
+];
+
+test('permisos en 1 clic: plantillas ↔ Admin | Cargar y ver | Solo ver', () => {
+  assert.equal(rolDePlantilla('admin'), 'Admin');
+  assert.equal(rolDePlantilla('contador'), 'Cargar y ver');
+  assert.equal(rolDePlantilla('lectura'), 'Solo ver');
+  assert.equal(plantillaDeRol('Cargar y ver'), 'miembro');
+  assert.equal(plantillaDeRol('Solo ver'), 'lectura');
+  assert.throws(() => plantillaDeRol('Dueño'), /Permiso inválido/);
+  assert.equal(rolInterfaz('Admin'), 'admin_hogar');
+  assert.equal(rolInterfaz('Solo ver'), 'lectura');
+});
+
+test('equipo: claves visibles únicas, apodo/foto y fuera los inactivos', () => {
+  const e = adaptarEquipo(equipoFilas);
+  assert.deepEqual(Object.keys(e.roles), ['Fernando', 'Edison', 'Edison (2)']);
+  assert.deepEqual(e.perfiles.Fernando, { nombre: 'Fernando', apodo: '@fer', foto: 'https://x/f.png' });
+  assert.equal(e.perfiles['Edison (2)'].nombre, 'Edison');
+  assert.equal(e.miembroPorClave['Edison (2)'], 'm3');
+  assert.equal(e.clavePorUsuario.u2, 'Edison');
+  assert.equal(e.roles['Edison (2)'], 'Solo ver');
+  assert.equal(e.clavePorUsuario.u4, undefined);
+});
+
+test('cajas: principal, responsable por clave y caja por defecto del usuario logueado', () => {
+  const { clavePorUsuario } = adaptarEquipo(equipoFilas);
+  const cajas = adaptarCajas([
+    { id: 'c1', nombre: 'Caja Principal', es_principal: true, responsable_usuario_id: 'u1', responsable_id: 'm1', moneda: 'PYG', tasa_base: 1, saldo: '6000000.000000', activa: true },
+    { id: 'c2', nombre: 'Caja de Edison', es_principal: false, responsable_usuario_id: 'u2', moneda: 'USD', tasa_base: '7500', saldo: '120.5', activa: true },
+    { id: 'c3', nombre: 'Custodia', tipo: 'socio', activa: true },
+    { id: 'c4', nombre: 'Vieja', activa: false },
+  ], clavePorUsuario);
+  assert.equal(cajas.length, 2);
+  assert.deepEqual([cajas[0].principal, cajas[0].responsable, cajas[0].saldo], [true, 'Fernando', 6000000]);
+  assert.deepEqual([cajas[1].moneda, cajas[1].tasa_base, cajas[1].saldo], ['USD', 7500, 120.5]);
+  assert.equal(obtenerCajaUsuario(cajas, { id: 'u2', nombre: 'Edison' }), 'c2');
+  assert.equal(obtenerCajaUsuario(cajas, { id: 'u9', nombre: 'Cristian' }), 'c1');
+});
+
+test('movimientos: reversiones como auditoría, ajustes heredan historial y transferencias con destino', () => {
+  const { clavePorUsuario } = adaptarEquipo(equipoFilas);
+  const filas = [
+    { id: 'o1', tipo: 'pago', concepto: 'Insumos', cuenta_id: 'c2', importe_firmado: '-85000', importe_base_firmado: '-85000', persona_id: 'u2', registrado_por: 'u2', fecha_efectiva: '2026-11-27', medio_codigo: 'efectivo', comprobante_nro: '84930', anulado: true },
+    { id: 'r1', tipo: 'reversion', reversa_de: 'o1', motivo: 'Ticket corregido', registrado_por: 'u1', created_at: '2026-11-28T10:00:00Z' },
+    { id: 'o2', tipo: 'pago', concepto: 'Insumos', cuenta_id: 'c2', importe_firmado: '-90000', importe_base_firmado: '-90000', persona_id: 'u2', registrado_por: 'u1', reemplaza_a: 'o1', motivo: 'Ticket corregido', fecha_efectiva: '2026-11-27', anulado: false },
+    { id: 'o3', tipo: 'transferencia', concepto: 'Reposición · Combustible', cuenta_id: 'c1', importe_firmado: '-250000', importe_base_firmado: '-250000', cuenta_destino_id: 'c2', importe_destino: '250000', persona_id: 'u2', registrado_por: 'u1', motivo: 'Viaje CDE', fecha_efectiva: '2026-11-28', anulado: false },
+    { id: 'o4', tipo: 'cobro', concepto: 'Comercial del Este · Portal', cuenta_id: 'c1', importe_firmado: '2400000', importe_base_firmado: '2400000', registrado_por: 'u1', fecha_efectiva: '2026-11-28', anulado: false },
+  ];
+  const ms = adaptarMovimientos(filas, clavePorUsuario, { 'Viaje CDE': true });
+  assert.deepEqual(ms.map(m => m.id), ['o2', 'o3', 'o4']);
+  const ajuste = ms[0];
+  assert.deepEqual([ajuste.tipo, ajuste.monto, ajuste.persona, ajuste.ajustado, ajuste.anulado], ['Egreso', 90000, 'Edison', true, false]);
+  assert.deepEqual(ajuste.auditoria.map(a => [a.accion, a.actor, a.motivo, a.montoAnterior, a.montoNuevo]), [['Ajustado', 'Fernando', 'Ticket corregido', 85000, 90000]]);
+  assert.deepEqual([ms[1].tipo, ms[1].cuentaDestinoId, ms[1].importeDestino, ms[1].evento], ['Reposición', 'c2', 250000, 'Viaje CDE']);
+  assert.deepEqual([ms[2].tipo, ms[2].mes, ms[2].anio, ms[2].persona], ['Ingreso', 11, 2026, 'Fernando']);
+  const anulada = adaptarMovimientos([{ ...filas[0] }, filas[1]], clavePorUsuario);
+  assert.deepEqual(anulada[0].auditoria.map(a => [a.accion, a.actor]), [['Anulado', 'Fernando']]);
+  assert.equal(anulada[0].anulado, true);
+});
+
+test('cuentas por cobrar: vencido derivado, iniciales y mensuales como ingresos programados', () => {
+  const cs = adaptarCuentasPorCobrar([
+    { id: 'a', cliente_nombre: 'Comercial del Este', concepto: 'Portal', monto: '2400000', fecha_vencimiento: '2026-11-30', frecuencia: 'mensual', estado: 'pendiente' },
+    { id: 'b', cliente_nombre: 'Estudio Norte', concepto: 'Web', monto: '850000', fecha_vencimiento: '2026-11-25', frecuencia: 'unica', estado: 'pendiente' },
+    { id: 'c', cliente_nombre: 'Clínica', concepto: 'Turnos', monto: '1600000', fecha_vencimiento: '2026-11-20', frecuencia: 'unica', estado: 'cobrado', movimiento_id: 'o4' },
+  ], '2026-11-27');
+  assert.deepEqual(cs.map(c => c.estado), ['Pendiente', 'Vencido', 'Cobrado']);
+  assert.equal(cs[0].iniciales, 'CD');
+  assert.equal(cs[2].movimientoId, 'o4');
+  const mensuales = ingresosMensualesDesdeCuentas(cs);
+  assert.deepEqual(mensuales.map(m => [m.descripcion, m.dia_recurrencia, m.monto]), [['Comercial del Este · Portal', 30, 2400000]]);
+});
+
+test('eventos: involucrados por clave y estados del check OK', () => {
+  const { clavePorUsuario } = adaptarEquipo(equipoFilas);
+  const [ev] = adaptarEventos(
+    [{ id: 'e1', nombre: 'Viaje CDE', tipo_codigo: 'viaje', fecha: '2026-11-25' }],
+    [{ evento_id: 'e1', usuario_id: 'u2' }, { evento_id: 'e1', usuario_id: 'u4' }],
+    [
+      { id: 'g1', evento_id: 'e1', concepto: 'Combustible', pagador_id: 'u2', monto: '250000', estado: 'pendiente_ok', medio_codigo: 'transferencia' },
+      { id: 'g2', evento_id: 'e1', concepto: 'Hospedaje', pagador_id: 'u2', monto: '280000', estado: 'aprobado', aprobado_por: 'u1', medio_codigo: 'transferencia', auditoria: [{ accion: 'OK', actor: 'u1' }] },
+      { id: 'g3', evento_id: 'e1', concepto: 'Peaje', pagador_id: 'u2', monto: '30000', estado: 'transferido', movimiento_id: 'o9' },
+    ], clavePorUsuario);
+  assert.deepEqual(ev.involucrados, ['Edison', 'Ex integrante']);
+  assert.deepEqual(ev.gastos.map(g => g.estado), ['Pendiente de OK', 'OK por Fernando', 'Transferido']);
+  assert.equal(ev.gastos[1].auditoria[0].actor, 'Fernando');
+  assert.equal(ev.gastos[2].movimientoId, 'o9');
+  assert.equal(ev.tipo, 'viaje');
+});
+
+test('reposiciones: solo débitos fuera de la principal, con su total pendiente y vencimientos', () => {
+  const cajas = [{ id: 'c1', nombre: 'Caja Principal', principal: true }, { id: 'c2', nombre: 'Caja de Edison', responsable: 'Edison' }];
+  const deudas = [
+    { id: 'd1', titulo: 'Servidor Cloud / Hosting', monto: '320000', debito_automatico: true, caja_debito_id: 'c2', debito_movimiento_id: 'o5', estado_reposicion: 'Enviado', fecha_vencimiento: '2026-12-15', activa: true },
+    { id: 'd2', titulo: 'Internet', monto: '220000', debito_automatico: true, caja_debito_id: 'c1', debito_movimiento_id: 'o6', estado_reposicion: 'Pendiente', fecha_vencimiento: '2026-11-30', activa: true },
+    { id: 'd3', titulo: 'Sin débito aún', monto: '1', debito_automatico: true, caja_debito_id: 'c2', estado_reposicion: 'Pendiente', fecha_vencimiento: '2026-12-01', activa: true },
+  ];
+  const reps = adaptarReposiciones(deudas, cajas, [{ id: 'o5', monto: 320000, fecha: '2026-11-15', comprobante: '84921' }]);
+  assert.deepEqual(reps.map(r => [r.titulo, r.caja, r.titular, r.estado, r.fecha, r.comprobante]), [['Servidor Cloud / Hosting', 'Caja de Edison', 'Edison', 'Enviado', '2026-11-15', '84921']]);
+  assert.equal(totalPorReponer(reps), 320000);
+  assert.equal(totalPorReponer([{ ...reps[0], estado: 'Recibido' }]), 0);
+  const prox = proximosVencimientos(deudas, cajas);
+  assert.deepEqual(prox.map(p => [p[0], p[2], p[3], p[4]]), [['30', 'Internet', 'Débito automático · Caja Principal', 220000], ['01', 'Sin débito aún', 'Débito automático · Caja de Edison', 1]]);
+});
+
+test('vista completa: actor logueado, reposición pendiente por caja y KPIs reales', () => {
+  const raw = {
+    equipo: equipoFilas,
+    cajas: [
+      { id: 'c1', nombre: 'Caja Principal', es_principal: true, responsable_usuario_id: 'u1', moneda: 'PYG', saldo: 5680000, activa: true },
+      { id: 'c2', nombre: 'Caja de Edison', responsable_usuario_id: 'u2', moneda: 'PYG', saldo: 880000, activa: true },
+    ],
+    movimientos: [{ id: 'o5', tipo: 'pago', concepto: 'Servidor Cloud / Hosting', cuenta_id: 'c2', importe_firmado: -320000, importe_base_firmado: -320000, registrado_por: 'u2', fecha_efectiva: '2026-11-15', comprobante_nro: '84921' }],
+    cuentasPorCobrar: [{ id: 'a', cliente_nombre: 'Estudio Norte', concepto: 'Web', monto: 850000, fecha_vencimiento: '2026-11-25', frecuencia: 'unica', estado: 'pendiente' }],
+    deudas: [{ id: 'd1', titulo: 'Servidor Cloud / Hosting', monto: 320000, debito_automatico: true, caja_debito_id: 'c2', debito_movimiento_id: 'o5', estado_reposicion: 'Pendiente', fecha_vencimiento: '2026-12-15', activa: true }],
+    eventos: [], participantes: [], gastosEventos: [], fotoEspacio: 'https://x/org.png',
+  };
+  const v = construirVistaOrganizacion(raw, 'u2', '2026-11-27');
+  assert.equal(v.actor, 'Edison');
+  assert.deepEqual(v.reposicionPorCaja, { c2: 'Pendiente' });
+  assert.equal(v.porReponer, 320000);
+  assert.deepEqual([v.reposiciones[0].fechaTexto, v.reposiciones[0].puedeRecibir], ['15/11', true]);
+  assert.equal(construirVistaOrganizacion(raw, 'u1', '2026-11-27').reposiciones[0].puedeRecibir, false);
+  assert.deepEqual(v.reposicionDestacada, { titulo: 'Servidor Cloud / Hosting', detalle: 'Caja de Edison · Débito realizado' });
+  assert.equal(v.kpisDeudas.detallePorReponer, 'Caja de Edison');
+  assert.equal(v.detalleVencidas, '1 mensualidad vencida');
+  assert.equal(v.fijos[0].dia_recurrencia, 15);
+  assert.equal(v.fotoEspacio, 'https://x/org.png');
+  assert.equal(v.movimientos[0].cajaNombre, 'Caja de Edison');
+});
+
+test('fecha local: a las 22:00 de Paraguay sigue siendo el mismo día', () => {
+  assert.equal(fechaLocal(new Date(2026, 10, 28, 22, 30)), '2026-11-28');
+  assert.equal(fechaLocal(new Date(2026, 0, 5, 0, 1)), '2026-01-05');
+});

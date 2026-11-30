@@ -1,3 +1,4 @@
+import { avisarError } from "../../../shared/lib/avisos";
 import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import * as hogarService from "../../../services/hogar.service";
@@ -9,11 +10,11 @@ import { eliminarNotificacionesDeEspacio } from "../../../services/notificacione
 import { eliminarGastosProgramadosDeEspacio } from "../../../services/gastosProgramados.service";
 import { toast } from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  Users, Home, Plus, Key, Copy, Check, ArrowRight, Loader2, 
+import {
+  Users, Home, Plus, Key, Copy, Check, ArrowRight, Loader2,
   Search, ShieldCheck, Trash2, ChevronLeft, ChevronRight, X,
   Edit2, Trash, Settings
-} from "lucide-react";
+} from '../../../shared/ui/Iconos';
 import TabMantenimiento from './TabMantenimiento';
 import TabHogares from './TabHogares';
 import ModalVincularUsuario from './modales/ModalVincularUsuario';
@@ -93,7 +94,7 @@ export default function SuperadminPanel({ datosHogar }) {
     try {
       // 1. Cargar todos los espacios
       const { data: espData, error: espError } = await hogarService.listarEspaciosConMiembros();
-      
+
       if (espError) throw espError;
 
       if (espData) {
@@ -107,7 +108,7 @@ export default function SuperadminPanel({ datosHogar }) {
 
       // 2. Cargar perfiles huérfanos (sin espacio_id asignado)
       const { data: perfData, error: perfError } = await hogarService.listarPerfilesSinEspacio();
-      
+
       if (perfError) throw perfError;
       setPerfilesHuerfanos(perfData || []);
 
@@ -126,14 +127,14 @@ export default function SuperadminPanel({ datosHogar }) {
     const toastId = toast.loading("Creando hogar y cuentas...");
     try {
       const codigo = Math.random().toString(36).substring(2, 8).toUpperCase();
-      
+
       // 1. Crear el espacio en la DB
       const { data: espacio, error: errorEspacio } = await hogarService.crearEspacio({
         nombre_familia: nuevoHogarNombre.trim(),
         codigo_invitacion: codigo,
         limite_usuarios: parseInt(limiteUsuarios)
       });
-        
+
       if (errorEspacio) throw errorEspacio;
 
       // 2. Si se ingresó credenciales de Usuario 1, crearlo
@@ -141,7 +142,7 @@ export default function SuperadminPanel({ datosHogar }) {
         const { data: authData1, error: errU1 } = await registrarCuentaSinSesion(normalizarUsuario(usuario1Nombre), usuario1Password);
 
         if (errU1) throw new Error(`Usuario 1: ${errU1.message}`);
-        
+
         if (authData1 && authData1.user) {
           const { error: errP1 } = await hogarService.insertarPerfil({
             id: authData1.user.id,
@@ -158,7 +159,7 @@ export default function SuperadminPanel({ datosHogar }) {
         const { data: authData2, error: errU2 } = await registrarCuentaSinSesion(normalizarUsuario(usuario2Nombre), usuario2Password);
 
         if (errU2) throw new Error(`Usuario 2: ${errU2.message}`);
-        
+
         if (authData2 && authData2.user) {
           const { error: errP2 } = await hogarService.insertarPerfil({
             id: authData2.user.id,
@@ -170,8 +171,8 @@ export default function SuperadminPanel({ datosHogar }) {
         }
       }
 
-      toast.success("¡Hogar y cuentas creados exitosamente! 🏠✨", { id: toastId });
-      
+      toast.success("¡Hogar y cuentas creados exitosamente! ", { id: toastId });
+
       // Limpiar estados
       setNuevoNombre("");
       setLimiteUsuarios(2);
@@ -180,12 +181,12 @@ export default function SuperadminPanel({ datosHogar }) {
       setUsuario2Nombre("");
       setUsuario2Password("");
       setMostrarModalCrear(false);
-      
+
       await cargarEspacios(); // Recarga la lista
-    } catch (err) { 
-      toast.error("Ocurrió un problema: " + err.message, { id: toastId, duration: 5000 }); 
-    } finally { 
-      setGuardando(false); 
+    } catch (err) {
+      avisarError(err, { id: toastId, duration: 5000 });
+    } finally {
+      setGuardando(false);
     }
   }
 
@@ -199,7 +200,7 @@ export default function SuperadminPanel({ datosHogar }) {
     const toastId = toast.loading("Creando cuenta de usuario...");
     try {
       const emailNormalizado = normalizarUsuario(usuarioNombre);
-      
+
       // 1. Registrar usuario en Supabase Auth sin cerrar sesión del admin
       const { data: authData, error: errAuth } = await registrarCuentaSinSesion(emailNormalizado, usuarioPassword);
 
@@ -216,8 +217,8 @@ export default function SuperadminPanel({ datosHogar }) {
 
       if (errPerfil) throw errPerfil;
 
-      toast.success("¡Usuario creado y vinculado exitosamente! 🚀", { id: toastId });
-      
+      toast.success("¡Usuario creado y vinculado exitosamente! ", { id: toastId });
+
       // Limpiar estados y cerrar modal
       setUsuarioNombre("");
       setUsuarioPassword("");
@@ -225,10 +226,10 @@ export default function SuperadminPanel({ datosHogar }) {
       setUsuarioEspacioId("");
       setUsuarioRol("miembro");
       setMostrarModalCrearUsuario(false);
-      
+
       await cargarEspacios(); // Recargar datos
     } catch (err) {
-      toast.error("Error al crear usuario: " + err.message, { id: toastId, duration: 5000 });
+      avisarError(err, { id: toastId, duration: 5000 });
     } finally {
       setGuardando(false);
     }
@@ -245,12 +246,12 @@ export default function SuperadminPanel({ datosHogar }) {
         limite_usuarios: parseInt(editLimiteUsuarios)
       });
       if (error) throw error;
-      toast.success("¡Hogar actualizado con éxito! 🏠✨", { id: toastId });
+      toast.success("¡Hogar actualizado con éxito! ", { id: toastId });
       setMostrarModalEditar(false);
       setEspacioAEditar(null);
       await cargarEspacios();
     } catch (err) {
-      toast.error("No se pudo actualizar: " + err.message, { id: toastId });
+      avisarError(err, { id: toastId });
     } finally {
       setGuardando(false);
     }
@@ -266,14 +267,14 @@ export default function SuperadminPanel({ datosHogar }) {
         nombre: editPerfilNombre.trim(),
         rol: editPerfilRol
       });
-      
+
       if (error) throw error;
-      toast.success("¡Perfil actualizado con éxito! ✨", { id: toastId });
+      toast.success("¡Perfil actualizado con éxito! ", { id: toastId });
       setMostrarModalEditarPerfil(false);
       setPerfilAEditar(null);
       await cargarEspacios();
     } catch (err) {
-      toast.error("No se pudo actualizar el perfil: " + err.message, { id: toastId });
+      avisarError(err, { id: toastId });
     } finally {
       setGuardando(false);
     }
@@ -290,7 +291,7 @@ export default function SuperadminPanel({ datosHogar }) {
     }
     const perfilObj = perfilesHuerfanos.find(p => p.id === pid) || espacios.flatMap(esp => esp.perfiles || []).find(p => p.id === pid);
     const espacioObj = espacios.find(es => es.id === eid);
-    
+
     const perfilNombre = perfilObj ? perfilObj.nombre : "Usuario";
     const espacioNombre = espacioObj ? espacioObj.nombre_familia : "Hogar";
 
@@ -306,11 +307,11 @@ export default function SuperadminPanel({ datosHogar }) {
 
       if (error) throw error;
 
-      toast.success(`¡Se vinculó a ${perfilNombre} con éxito! 🏠`, { id: toastId });
+      toast.success(`¡Se vinculó a ${perfilNombre} con éxito! `, { id: toastId });
       setMostrarModalVincularExistente(false);
       setVincularPerfilId("");
       setVincularEspacioId("");
-      
+
       // Limpiar el estado local de dropdowns de mantenimiento
       setSelectedOrphanSpaces(prev => {
         const copy = { ...prev };
@@ -320,7 +321,7 @@ export default function SuperadminPanel({ datosHogar }) {
 
       await cargarEspacios();
     } catch (err) {
-      toast.error("Error al vincular: " + err.message, { id: toastId });
+      avisarError(err, { id: toastId });
     } finally {
       setGuardando(false);
     }
@@ -339,38 +340,38 @@ export default function SuperadminPanel({ datosHogar }) {
       toast.success(`Se desvinculó a ${nombreMiembro} con éxito.`, { id: toastId });
       await cargarEspacios();
     } catch (err) {
-      toast.error(`Error al desvincular: ${err.message}`, { id: toastId });
+      avisarError(err, { id: toastId });
     }
   }
 
   async function eliminarEspacio(id, nombre) {
-    // 🛡️ Salvaguarda Crítica
+    //  Salvaguarda Crítica
     if (id === datosHogar?.espacio_id) {
-      toast.error("⚠️ Operación bloqueada: No podés borrar tu propio hogar administrativo. ¡Cuidado, kape!", { duration: 4000 });
+      toast.error(" Operación bloqueada: No podés borrar tu propio hogar administrativo. ¡Cuidado, kape!", { duration: 4000 });
       return;
     }
 
-    const confirmar = window.confirm(`🔥 ATENCIÓN: ¿Seguro que querés eliminar "${nombre}"?\n\nEsta acción borrará todos los gastos, deudas, perfiles y datos de ese hogar para siempre. No hay vuelta atrás.`);
-    
+    const confirmar = window.confirm(` ATENCIÓN: ¿Seguro que querés eliminar "${nombre}"?\n\nEsta acción borrará todos los gastos, deudas, perfiles y datos de ese hogar para siempre. No hay vuelta atrás.`);
+
     if (confirmar) {
       const toastId = toast.loading("Borrando todo el espacio...");
       try {
         // Ejecutamos el delete. Gracias a ON DELETE CASCADE en PostgreSQL (Fase 7), se borra todo lo vinculado.
         const { error } = await hogarService.eliminarEspacio(id);
-        
+
         if (error) throw error;
-        
+
         toast.success("Hogar eliminado permanentemente.", { id: toastId });
-        
-        // 🔥 FIX: Actualización de estado local inmediata para que desaparezca de pantalla
+
+        //  FIX: Actualización de estado local inmediata para que desaparezca de pantalla
         setEspacios(prev => prev.filter(e => e.id !== id));
-        
+
         // Si estábamos en una página que quedó vacía, retroceder
         if (espaciosPaginados.length === 1 && paginaActual > 1) {
           setPaginaActual(paginaActual - 1);
         }
       } catch (err) {
-        toast.error("Hendy la eliminación: " + err.message, { id: toastId });
+        avisarError(err, { id: toastId });
         console.error("Delete error:", err);
       }
     }
@@ -389,7 +390,7 @@ export default function SuperadminPanel({ datosHogar }) {
       toast.success("Perfil de usuario eliminado exitosamente", { id: toastId });
       await cargarEspacios();
     } catch (err) {
-      toast.error(`Error al eliminar: ${err.message}`, { id: toastId });
+      avisarError(err, { id: toastId });
     }
   }
 
@@ -413,7 +414,7 @@ export default function SuperadminPanel({ datosHogar }) {
       toast.success("¡Espacios vacíos eliminados con éxito!", { id: toastId });
       await cargarEspacios();
     } catch (err) {
-      toast.error(`Error en la purga: ${err.message}`, { id: toastId });
+      avisarError(err, { id: toastId });
     }
   }
 
@@ -425,7 +426,7 @@ export default function SuperadminPanel({ datosHogar }) {
     const hogarSeleccionado = espacios.find(e => e.id === limpiezaEspacioId);
     const nombreHogar = hogarSeleccionado ? hogarSeleccionado.nombre_familia : "este hogar";
 
-    const confirmar = window.confirm(`⚠️ ADVERTENCIA: ¿Seguro que querés vaciar a CERO todos los movimientos de "${nombreHogar}"?\n\nSe eliminarán todos los gastos, ingresos, deudas, cuotas y notificaciones de forma permanente.`);
+    const confirmar = window.confirm(` ADVERTENCIA: ¿Seguro que querés vaciar a CERO todos los movimientos de "${nombreHogar}"?\n\nSe eliminarán todos los gastos, ingresos, deudas, cuotas y notificaciones de forma permanente.`);
     if (!confirmar) return;
 
     setLimpiandoTransacciones(true);
@@ -451,16 +452,16 @@ export default function SuperadminPanel({ datosHogar }) {
       const { error: errGP } = await eliminarGastosProgramadosDeEspacio(limpiezaEspacioId);
       if (errGP) throw errGP;
 
-      toast.success(`¡Movimientos de "${nombreHogar}" vaciados a cero con éxito! ✨`, { id: toastId });
+      toast.success(`¡Movimientos de "${nombreHogar}" vaciados a cero con éxito! `, { id: toastId });
       setLimpiezaEspacioId("");
     } catch (err) {
-      toast.error("Error al vaciar movimientos: " + err.message, { id: toastId });
+      avisarError(err, { id: toastId });
     } finally {
       setLimpiandoTransacciones(false);
     }
   }
 
-  const filtrados = espacios.filter(e => 
+  const filtrados = espacios.filter(e =>
     e.nombre_familia.toLowerCase().includes(busqueda.toLowerCase())
   );
 
@@ -502,18 +503,18 @@ export default function SuperadminPanel({ datosHogar }) {
           <p className="text-xs text-slate-400 uppercase tracking-widest font-black mt-1">Gestión de Clientes (SaaS)</p>
         </div>
         <div className="flex gap-2">
-          <motion.button 
-            whileHover={{ scale: 1.02 }} 
-            whileTap={{ scale: 0.98 }} 
-            onClick={() => setMostrarModalCrear(true)} 
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => setMostrarModalCrear(true)}
             className="bg-indigo-600 hover:bg-indigo-600 px-4 py-2.5 rounded-xl text-xs font-black text-white shadow-lg shadow-indigo-600/20 flex items-center gap-2 transition-all"
           >
             <Home size={14} /> + CREAR HOGAR
           </motion.button>
-          <motion.button 
-            whileHover={{ scale: 1.02 }} 
-            whileTap={{ scale: 0.98 }} 
-            onClick={() => setMostrarModalCrearUsuario(true)} 
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => setMostrarModalCrearUsuario(true)}
             className="bg-emerald-700 hover:bg-emerald-700 px-4 py-2.5 rounded-xl text-xs font-black text-white shadow-lg shadow-emerald-600/20 flex items-center gap-2 transition-all"
           >
             <Users size={14} /> + CREAR USUARIO
@@ -523,14 +524,14 @@ export default function SuperadminPanel({ datosHogar }) {
 
       {/* TABS DE ADMINISTRACION */}
       <div className="flex border-b border-white/10 mb-6">
-        <button 
+        <button
           type="button"
           onClick={() => setTabAdmin("hogares")}
           className={`flex items-center gap-2 pb-3 px-4 font-bold text-xs uppercase tracking-wider border-b-2 transition-all ${tabAdmin === "hogares" ? "border-indigo-500 text-white" : "border-transparent text-slate-400 hover:text-slate-300"}`}
         >
           <Home size={14} /> Hogares
         </button>
-        <button 
+        <button
           type="button"
           onClick={() => setTabAdmin("mantenimiento")}
           className={`flex items-center gap-2 pb-3 px-4 font-bold text-xs uppercase tracking-wider border-b-2 transition-all ${tabAdmin === "mantenimiento" ? "border-indigo-500 text-white" : "border-transparent text-slate-400 hover:text-slate-300"}`}

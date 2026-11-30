@@ -187,7 +187,7 @@ export function useHogar({ session, datosHogar }) {
             para_quien: "Pareja",
           },
         ]);
-        toast.success("¡Ayuda registrada con éxito! ❤️", { id: toastId });
+        toast.success("¡Ayuda registrada con éxito! ", { id: toastId });
       } else {
         await insertarNotificaciones([
           {

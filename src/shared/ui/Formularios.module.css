@@ -1,0 +1,28 @@
+.formulario { display:flex; flex-direction:column; gap:20px; }
+.grillaIngreso { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:20px 16px; }
+.concepto { grid-column:span 3; }
+.monto,.destino { grid-column:span 2; }
+.moneda { grid-column:span 1; }
+.completo { grid-column:1/-1; }
+.montoInput { font:400 1.25rem var(--font-mono); font-variant-numeric:tabular-nums; }
+.dosColumnas { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.tresColumnas { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.acciones { display:flex; justify-content:flex-end; align-items:center; gap:12px; padding-top:24px; border-top:1px solid var(--border-subtle); }
+.ayuda { color:var(--text-muted); font-size:.8125rem; line-height:1.6; }
+.error { color:var(--color-danger); font-size:.8125rem; }
+.advertencia { color:var(--color-warning); font-size:.8125rem; }
+.reglas { padding-block:16px; border-block:1px solid var(--border-subtle); display:flex; flex-direction:column; gap:16px; }
+.checkbox { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; font-size:.875rem; }
+.checkbox input { accent-color:var(--accent); width:18px; height:18px; }
+.paso { display:flex; align-items:center; gap:16px; color:var(--text-muted); font-size:.75rem; margin-bottom:24px; }
+.paso progress { flex:1; height:2px; accent-color:var(--accent); }
+.seccion { display:flex; flex-direction:column; gap:16px; padding-block:20px; }
+.titulo { display:flex; align-items:center; gap:8px; font-size:.9375rem; font-weight:500; }
+.resumen { font-size:1.5rem; margin-block:12px; }
+.opciones { display:flex; flex-wrap:wrap; gap:8px; }
+.opcion { min-height:44px; padding:10px 14px; background:none; border:1px solid var(--border-subtle); border-radius:var(--radius-base); color:var(--text-muted); font:400 .8125rem var(--font-sans); cursor:pointer; }
+.opcion[aria-pressed=true] { color:var(--accent); background:var(--accent-soft); border-color:var(--accent); }
+.montosDeuda { display:grid; grid-template-columns:minmax(0,5fr) minmax(90px,2fr) minmax(75px,2fr) minmax(120px,3fr); gap:16px; align-items:end; }
+.cuotas { max-width:100px; }
+.control { width:100%; min-height:44px; border:1px solid var(--border-subtle); background:var(--bg-canvas); color:var(--text-main); border-radius:var(--radius-base); padding:12px; font:400 1rem var(--font-sans); }
+@media(max-width:767px) { .grillaIngreso { grid-template-columns:repeat(2,minmax(0,1fr)); } .concepto { grid-column:1/-1; } .monto,.moneda,.destino { grid-column:span 1; } .montosDeuda { grid-template-columns:repeat(2,minmax(0,1fr)); } .tresColumnas { grid-template-columns:1fr; } }

@@ -1,6 +1,8 @@
+import { semillasCatalogos } from 'virtual:qa-catalogos';
 const today = new Date().toISOString().slice(0, 10);
 export const user = { id: 'qa-user', nombre: 'Ana', rol: 'admin_hogar', espacio_id: 'qa-hogar' };
 const seed = {
+  catalogos: semillasCatalogos.map(f => ({ id: crypto.randomUUID(), ...f })),
   deudas: [{ id: 'qa-deuda', titulo: 'Préstamo familiar', tipo: 'fija', estado: 'activa', alcance: 'familiar', moneda: 'PYG', creador_id: user.id, monto_total: 1500000, cantidad_cuotas: 6, dia_vencimiento: 28, permite_pago_parcial: false, medio_pago: 'efectivo', cuotas_detalle: [{ id: 'qa-cuota', deuda_maestra_id: 'qa-deuda', numero_cuota: 1, monto_cuota: 250000, monto_abonado: 0, estado: 'pendiente', fecha_vencimiento: today }] }, { id: 'qa-tarjeta', titulo: 'Tarjeta del hogar', tipo: 'tarjeta_credito', estado: 'activa', alcance: 'familiar', moneda: 'PYG', creador_id: user.id, linea_credito_total: 5000000, linea_credito_disponible: 4200000, fecha_cierre_tarjeta: 25, dia_vencimiento: 28, permite_pago_parcial: true, medio_pago: 'efectivo', cuotas_detalle: [{ id: 'qa-cuota-tarjeta', deuda_maestra_id: 'qa-tarjeta', numero_cuota: 1, monto_cuota: 800000, pago_minimo: 80000, monto_abonado: 0, estado: 'pendiente', fecha_vencimiento: today }] }],
   gastos: [{ id: 'qa-gasto', concepto: 'Supermercado de la semana', monto: 180000, moneda: 'PYG', categoria: 'Supermercado', usuario_id: user.id, pagador_id: user.id, fecha: new Date().toISOString() }],
   ingresos: [{ id: 'qa-ingreso', concepto: 'Salario mensual', monto: 5000000, moneda: 'PYG', usuario_id: user.id, fecha_efectiva: today, fecha: new Date().toISOString(), mes: new Date().getMonth() + 1, anio: new Date().getFullYear() }],
@@ -8,10 +10,26 @@ const seed = {
   salarios: [{ id: 'qa-sueldo', descripcion: 'Salario mensual', monto: 5000000, moneda: 'PYG', dia_recurrencia: 5, categoria: 'Salario Mensual', solo_dias_habiles: true, ajuste_dia_habil: 'anterior', usuario_id: user.id }],
   historial: [],
 };
-export const db = JSON.parse(sessionStorage.getItem('qa-data') || JSON.stringify(seed));
+export const db = globalThis.__finanzasQA || (globalThis.__finanzasQA = JSON.parse(sessionStorage.getItem('qa-data') || JSON.stringify(seed)));
+if (!Array.isArray(db.catalogos)) db.catalogos = structuredClone(seed.catalogos);
 const save = () => sessionStorage.setItem('qa-data', JSON.stringify(db));
 export async function call(name, args) {
-  if (name === 'obtenerCotizacion') return 1;
+  if(name==='insertarGastos' && globalThis.__pausarFinanzaQA) {
+    const aceptar=await new Promise(resolve=>{globalThis.__resolverFinanzaQA=resolve;});
+    globalThis.__pausarFinanzaQA=false;
+    if(!aceptar)return {data:null,error:{message:'SQL private_financial_denied'}};
+  }
+  if (name === 'listarCatalogosSistema') {
+    if (db.errorCatalogos) return { data: null, error: { message: 'SQL private_catalog_connection' } };
+    db.consultasCatalogos = (db.consultasCatalogos || 0) + 1;
+    return { data: structuredClone(db.catalogos.filter(f => f.activo && (!args[0] || f.grupo === args[0])).sort((a,b) => a.grupo.localeCompare(b.grupo) || a.orden-b.orden || a.nombre.localeCompare(b.nombre))), error: null };
+  }
+  if (name === 'insertarCatalogoSistemaQA') {
+    const fila = { id: crypto.randomUUID(), es_default: false, orden: 10, activo: true, ...args[0] };
+    if (db.catalogos.some(f => f.grupo === fila.grupo && (f.codigo === fila.codigo || fila.activo && fila.es_default && f.activo && f.es_default))) return { data: null, error: { code: '23505' } };
+    db.catalogos.push(fila); save(); return { data: fila, error: null };
+  }
+  if (name === 'obtenerCotizacion') return ({ USD: 7500, BRL: 1350, PYG: 1 })[args[0]] || null;
   const [value, changes] = args;
   const cuotas = db.deudas.flatMap(d => d.cuotas_detalle || []);
   if (name === 'listarEstadosCuotas') return { data: cuotas.filter(c => c.deuda_maestra_id === value), error: null };

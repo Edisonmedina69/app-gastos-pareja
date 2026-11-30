@@ -1,3 +1,4 @@
+import { formatearErrorAmigable } from "../../../shared/lib/erroresAmigables";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { escucharCambiosSesion, obtenerSesion } from '../../../services/auth.service';
 import { fijarContextoEspacio, listarMisEspacios, obtenerEspacioActivo, obtenerEspacio, obtenerIdentidad, obtenerMembresia, seleccionarEspacio } from '../../../services/espacios.service';
@@ -42,7 +43,7 @@ export function useEspacios() {
       fijarContextoEspacio(activo?.id || null);
       setEstado({ session, espacios, activo, cargando: false, error: '' });
     } catch (e) {
-      if (numero === secuencia.current) setEstado(s => ({ ...s, activo: null, cargando: false, error: e.message || 'No pudimos cargar tus espacios. Reintentá.' }));
+      if (numero === secuencia.current) setEstado(s => ({ ...s, activo: null, cargando: false, error: formatearErrorAmigable(e) }));
     }
   }, []);
 

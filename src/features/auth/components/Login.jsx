@@ -1,8 +1,9 @@
+import { avisarError } from "../../../shared/lib/avisos";
 import { useState } from "react";
 import { iniciarSesion } from "../../../services/auth.service";
 import { toast } from "react-hot-toast";
 import { motion } from "framer-motion";
-import { Lock, ArrowRight, ShieldCheck, Mail } from "lucide-react";
+import { Lock, ArrowRight, ShieldCheck, Mail } from '../../../shared/ui/Iconos';
 import { Button, Input, Label } from "../../../shared/ui";
 
 export default function Login() {
@@ -37,9 +38,9 @@ export default function Login() {
       if (error) {
         throw new Error("Credenciales inválidas. Revisá tu usuario y contraseña.");
       }
-      toast.success("¡Bienvenido de vuelta! 🚀", { id: toastId });
+      toast.success("¡Bienvenido de vuelta! ", { id: toastId });
     } catch (err) {
-      toast.error(err.message, { id: toastId });
+      avisarError(err, { id: toastId });
     } finally {
       setCargando(false);
     }
@@ -60,15 +61,15 @@ export default function Login() {
             <span className="text-white text-3xl font-bold italic">Ñ</span>
           </div>
           <h1 className="text-3xl font-bold text-white tracking-tight">ÑandeFinanza</h1>
-          <p className="text-emerald-400 text-xs font-black uppercase tracking-[0.2em] mt-1">🇵🇾 Sistema 100% Paraguayo</p>
-          <p className="text-slate-400 mt-2 text-sm italic">Hecho con ❤️ y mucho Tereré 🧉</p>
+          <p className="text-emerald-400 text-xs font-black uppercase tracking-[0.2em] mt-1"> Sistema 100% Paraguayo</p>
+          <p className="text-slate-400 mt-2 text-sm italic">Hecho con  y mucho Tereré </p>
         </div>
 
         <div className="glass-card border-white/10 p-6 sm:p-8 shadow-2xl relative overflow-hidden">
           <h2 className="text-xl font-semibold text-white mb-6">
             Iniciar Sesión
           </h2>
-          
+
           <form onSubmit={handleAuth} className="space-y-5">
             <div className="space-y-1.5">
               <Label htmlFor="login-usuario">Usuario o Correo</Label>

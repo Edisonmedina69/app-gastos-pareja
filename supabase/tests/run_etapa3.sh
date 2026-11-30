@@ -52,12 +52,25 @@ python3 supabase/tests/etapa2_p0.py | sql >"$local_dir/p0.log" 2>&1 || { cat "$l
 echo 'OK: regresión P0 con sesiones Auth válidas.'
 
 sql < supabase/migrations/20261129130000_comprobantes_tesoreria.sql >"$local_dir/comprobantes-migracion.log" 2>&1 || { cat "$local_dir/comprobantes-migracion.log"; exit 1; }
+sql < supabase/migrations/20261129140000_catalogos_sistema.sql >"$local_dir/catalogos.log" 2>&1 || { cat "$local_dir/catalogos.log"; exit 1; }
 node supabase/tests/comprobantes_storage.mjs "$local_dir" "$container"
+# Migraciones posteriores a catálogos (organización unificada y siguientes): schema.sql ya las documenta,
+# así que entran al catálogo comparado y se revierten (orden inverso) antes del rollback de etapa 3.
+mapfile -t migraciones_org < <(find supabase/migrations -maxdepth 1 -name '2*.sql' -printf '%f\n' | sort | awk '$0 > "20261129140000_catalogos_sistema.sql"')
+for nombre in "${migraciones_org[@]}"; do
+  sql < "supabase/migrations/$nombre" >"$local_dir/org-$nombre.log" 2>&1 || { cat "$local_dir/org-$nombre.log"; exit 1; }
+done
 python3 supabase/tests/catalogo_local.py "$container" >"$local_dir/catalogo-migrado.json"
+for (( i=${#migraciones_org[@]}-1; i>=0; i-- )); do
+  nombre="${migraciones_org[$i]%.sql}"
+  sql < "supabase/rollback/$nombre.down.sql" >"$local_dir/org-rollback-$nombre.log" 2>&1 || { cat "$local_dir/org-rollback-$nombre.log"; exit 1; }
+done
+echo "OK: ${#migraciones_org[@]} migraciones posteriores a catálogos aplicadas y revertidas."
 if [[ -f qa/etapa3-e2e.mjs ]] && [[ "${SKIP_PLAYWRIGHT_E2E:-0}" != "1" ]] && [[ -n "${PLAYWRIGHT_MODULE:-}" || -d /tmp/gastos-playwright || -d "$HOME/.cache/ms-playwright" ]]; then
   node qa/etapa3-e2e.mjs "$local_dir" "$container"
 fi
 
+sql < supabase/rollback/20261129140000_catalogos_sistema.down.sql >"$local_dir/rollback-catalogos.log" 2>&1 || { cat "$local_dir/rollback-catalogos.log"; exit 1; }
 sql < supabase/rollback/20261129130000_comprobantes_tesoreria.down.sql >"$local_dir/rollback3.log" 2>&1 || { cat "$local_dir/rollback3.log"; exit 1; }
 sql -Atc "select not has_function_privilege('authenticated','public.transferir_org(uuid,uuid,uuid,uuid,numeric,numeric,date,numeric,numeric,text,text,boolean)','execute') and exists(select 1 from public.org_operaciones)" | grep -qx t
 sql -Atc "select not has_function_privilege('authenticated','public.registrar_pago_personal_socio_org(uuid,uuid,uuid,uuid,numeric,uuid,numeric,text,date,text)','execute') and not has_function_privilege('service_role','public.confirmar_comprobante_servidor_org(uuid,uuid,uuid,uuid,text,bigint,text)','execute') and has_function_privilege('authenticated','public.obtener_lectura_comprobante_org(uuid,uuid)','execute') and exists(select 1 from public.org_adjuntos where estado='consumido')" | grep -qx t
@@ -80,7 +93,9 @@ for archivo in supabase/baseline/schema_pre_etapa2.sql \
   supabase/migrations/20261127180000_etapa2_multi_espacio.sql \
   supabase/migrations/20261128120000_etapa2_correcciones_revision.sql \
   supabase/migrations/20261128130000_etapa2_m6_baja_invitaciones.sql \
-  supabase/releases/tesoreria_comprobantes_desde_m6.sql; do
+  supabase/releases/tesoreria_comprobantes_desde_m6.sql \
+  supabase/migrations/20261129140000_catalogos_sistema.sql \
+  "${migraciones_org[@]/#/supabase/migrations/}"; do
   sql < "$archivo" >"$local_dir/release.log" 2>&1 || { cat "$local_dir/release.log"; exit 1; }
 done
 python3 supabase/tests/catalogo_local.py "$container" >"$local_dir/catalogo-release.json"

@@ -1,5 +1,9 @@
 # Verificación de interfaz aislada
 
+Los prototipos de #39 se abren en `/qa/prototipos.html` con este mismo servidor.
+El plan, las capturas y el comando para probarlos están en
+[ISSUE39_IMPLEMENTACION.md](../docs/ISSUE39_IMPLEMENTACION.md).
+
 Este servidor sustituye `useHogar` y los servicios por datos sintéticos en
 `sessionStorage`. Bloquea la carga del cliente de Supabase y no necesita `.env`.
 No está conectado al `vite.config.js` de la aplicación ni al build de producción.

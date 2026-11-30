@@ -1,3 +1,7 @@
+import { obtenerCajaUsuario } from '../../../shared/lib/cajas';
+import { lazy, Suspense } from 'react';
+const IngresosOrganizacion = lazy(() => import('../../organizacion/components/IngresosOrganizacion'));
+import { avisarError } from "../../../shared/lib/avisos";
 import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
@@ -15,34 +19,34 @@ import {
 } from "../../../services/ingresos.service";
 import { insertarGastos } from "../../../services/gastos.service";
 import { actualizarCuota } from "../../../services/deudas.service";
-import { 
-  Plus, Wallet, TrendingUp, Calendar, User, ArrowUpRight, X, 
+import {
+  Plus, Wallet, TrendingUp, Calendar, User, ArrowUpRight, X,
   Settings, Clock, CheckCircle, RefreshCcw, Landmark, Trash2, Edit2, History, Loader2,
   CalendarDays, Tag, Percent, CreditCard, Link2, ArrowRight, ArrowLeft
-} from "lucide-react";
+} from '../../../shared/ui/Iconos';
 import ModalIngreso from './ModalIngreso';
 import PanelHistorialSalarial from './PanelHistorialSalarial';
 import PanelIngresosFijos from './PanelIngresosFijos';
 import PanelHistorialIngresos from './PanelHistorialIngresos';
 
-export default function Ingresos({
+export function IngresosHogar({
   usuarioActual,
   ingresos,
   deudas = [],
   monedaGlobal,
   obtenerDatos,
   getNombreUsuario,
-  datosHogar,
+  datosHogar, cajas, renderContenido, onGuardarContextoIngreso,
 }) {
   // UI State
-  const [activeTab, setActiveTab] = useState("historial"); 
+  const [activeTab, setActiveTab] = useState("historial");
   const location = useLocation();
   const navigate = useNavigate();
   const mostrarModal = location.pathname !== '/ingresos';
   const cerrarFormulario = () => location.state?.desdeFormulario ? navigate(-1) : navigate('/ingresos');
   const setMostrarModal = (abrir) => { if (!abrir) cerrarFormulario(); };
   const [pasoIngreso, setPasoIngreso] = useState(1); // 1: Datos Básicos, 2: Programación/Descuentos
-  const tipoRegistro = location.pathname.includes("programar") ? "fijo" : location.pathname.includes("editar") ? "edicion" : "variable"; 
+  const tipoRegistro = location.pathname.includes("programar") ? "fijo" : location.pathname.includes("editar") ? "edicion" : "variable";
   const [guardando, setGuardando] = useState(false);
 
   // Form State
@@ -62,6 +66,7 @@ export default function Ingresos({
 
   const [fechaEfectiva, setFechaEfectiva] = useState(new Date().toISOString().split("T")[0]);
 
+  const [cajaDestino, setCajaDestino] = useState(obtenerCajaUsuario(cajas, usuarioActual));
   const [tasaCambio, setTasaCambio] = useState(1);
   const [idEditando, setIdEditando] = useState(null);
   const [montoAnterior, setMontoAnterior] = useState(0);
@@ -80,19 +85,20 @@ export default function Ingresos({
     "Otros"
   ];
 
+  const cajaPredeterminada = obtenerCajaUsuario(cajas, usuarioActual);
   useEffect(() => {
     if (mostrarModal && tipoRegistro !== 'edicion') {
+      setCajaDestino(cajaPredeterminada);
       setMoneda(monedaGlobal);
       setConcepto(tipoRegistro === 'fijo' ? "Salario Mensual" : "");
     }
-  }, [mostrarModal, monedaGlobal, tipoRegistro]);
+  }, [mostrarModal, monedaGlobal, tipoRegistro, cajaPredeterminada]);
 
   useEffect(() => {
-    if (moneda !== "PYG") {
-      obtenerCotizacion(moneda, "PYG").then(setTasaCambio);
-    } else {
-      setTasaCambio(1);
-    }
+    let vigente = true;
+    if (moneda !== "PYG") obtenerCotizacion(moneda, "PYG").then(tasa => { if(vigente)setTasaCambio(tasa); });
+    else setTasaCambio(1);
+    return () => { vigente=false; };
   }, [moneda]);
 
   useEffect(() => {
@@ -146,6 +152,7 @@ export default function Ingresos({
     }
 
     if (!montoLimpio || guardando) return;
+    if (moneda !== 'PYG' && !(Number(tasaCambio) > 1)) { toast.error('Confirmá la tasa en guaraníes.'); return; }
 
     setGuardando(true);
     const toastId = toast.loading("Procesando...");
@@ -166,7 +173,7 @@ export default function Ingresos({
           anio: fechaObj.getFullYear()
         }]);
         if (error) throw error;
-        toast.success("¡Ingreso registrado! 💰", { id: toastId });
+        toast.success("¡Ingreso registrado! ", { id: toastId });
       } else if (tipoRegistro === 'fijo') {
         const { error } = await insertarIngresoProgramado({
           usuario_id: usuarioActual.id,
@@ -182,13 +189,13 @@ export default function Ingresos({
           concepto_descuento: conceptoDescFinal
         });
         if (error) throw error;
-        toast.success("¡Ingreso programado! 📅", { id: toastId });
+        toast.success("¡Ingreso programado! ", { id: toastId });
         cargarProgramados();
       } else if (tipoRegistro === 'edicion') {
         const nuevoMonto = montoLimpio;
         const { error: errUpd } = await actualizarIngresoProgramado(idEditando, {
-            monto: nuevoMonto, 
-            descripcion: concepto, 
+            monto: nuevoMonto,
+            descripcion: concepto,
             dia_recurrencia: parseInt(diaRecurrencia),
             categoria: categoria,
             solo_dias_habiles: soloDiasHabiles,
@@ -210,16 +217,17 @@ export default function Ingresos({
           });
         }
 
-        toast.success("¡Ajuste guardado! Recalculando... 📈", { id: toastId });
+        toast.success("¡Ajuste guardado! Recalculando... ", { id: toastId });
         cargarProgramados();
         cargarHistorialSalarios();
       }
 
+      await onGuardarContextoIngreso?.({ tipoRegistro, concepto, caja: cajaDestino, deuda_vinculada_id: deudaVinculadaId, tasa_cambio: Number(tasaCambio) });
       setMostrarModal(false);
       resetForm();
       obtenerDatos();
     } catch (err) {
-      toast.error(err.message, { id: toastId });
+      avisarError(err, { id: toastId });
     } finally {
       setGuardando(false);
     }
@@ -237,6 +245,7 @@ export default function Ingresos({
       );
 
       const cotizacion = await obtenerCotizacion(prog.moneda, "PYG");
+      if(prog.moneda!=='PYG' && !(cotizacion>1))throw new Error('Confirmá una cotización válida antes de cobrar.');
 
       // 1. Insertar el ingreso bruto
       const { error: errIngreso } = await insertarIngresos([{
@@ -285,11 +294,12 @@ export default function Ingresos({
         }
       }
 
-      toast.success("¡Cobro y pago automático consolidado! 🏦✨", { id: toastId });
+      await onGuardarContextoIngreso?.({ tipoRegistro: 'acreditacion', concepto: `[FIJO] ${prog.descripcion}`, caja: prog.caja });
+      toast.success("¡Cobro y pago automático consolidado! ", { id: toastId });
       obtenerDatos();
     } catch (e) {
       console.error("Error al cobrar:", e);
-      toast.error(`Error al cobrar: ${e.message || e}`, { id: toastId });
+      avisarError(e, { id: toastId });
     }
   }
 
@@ -303,7 +313,7 @@ export default function Ingresos({
         obtenerDatos();
         toast.success("Programación eliminada", { id: toastId });
       } catch (err) {
-        toast.error("Error al eliminar: " + err.message, { id: toastId });
+        avisarError(err, { id: toastId });
       }
     }
   }
@@ -314,26 +324,28 @@ export default function Ingresos({
       try {
         const { error } = await eliminarIngreso(id);
         if (error) throw error;
-        toast.success("¡Ingreso eliminado! 🗑️", { id: toastId });
+        toast.success("¡Ingreso eliminado! ", { id: toastId });
         obtenerDatos();
       } catch (err) {
-        toast.error("Error al eliminar: " + err.message, { id: toastId });
+        avisarError(err, { id: toastId });
       }
     }
   }
 
   const abrirEdicion = (p, reponer = false) => {
-    setIdEditando(p.id); 
-    setMontoAnterior(p.monto); 
+    setIdEditando(p.id);
+    setMontoAnterior(p.monto);
     setConcepto(p.descripcion);
-    setMontoFormateado(formatarInput(p.monto)); 
+    setMontoFormateado(formatarInput(p.monto));
     setMoneda(p.moneda);
-    setDiaRecurrencia(p.dia_recurrencia.toString()); 
+    setDiaRecurrencia(p.dia_recurrencia.toString());
     setCategoria(p.categoria || "Salario Mensual");
     setSoloDiasHabiles(p.solo_dias_habiles ?? true);
     setAjusteDiaHabil(p.ajuste_dia_habil || "anterior");
 
-    if (p.monto_descuento > 0) {
+    if (p.deuda_vinculada_id) {
+      setModoDescuento('vinculado'); setDeudaVinculadaId(p.deuda_vinculada_id);
+    } else if (p.monto_descuento > 0) {
       setModoDescuento("manual");
       setMontoDescuentoFormateado(formatarInput(p.monto_descuento));
       setConceptoDescuento(p.concepto_descuento || "");
@@ -358,9 +370,9 @@ export default function Ingresos({
   }, [location.pathname, programados]);
 
   const resetForm = () => {
-    setMontoFormateado(""); 
-    setConcepto(""); 
-    setDiaRecurrencia("5"); 
+    setMontoFormateado("");
+    setConcepto("");
+    setDiaRecurrencia("5");
     setCategoria("Salario Mensual");
     setSoloDiasHabiles(true);
     setAjusteDiaHabil("anterior");
@@ -369,14 +381,14 @@ export default function Ingresos({
     setConceptoDescuento("");
     setDeudaVinculadaId("");
     setFechaEfectiva(new Date().toISOString().split("T")[0]);
-    setIdEditando(null); 
+    setIdEditando(null);
     setMontoAnterior(0);
     setPasoIngreso(1);
   };
 
   const verificarSiFueCobradoEsteMes = (prog) => {
-    return ingresos?.some(i => 
-      i.concepto === `[FIJO] ${prog.descripcion}` && 
+    return ingresos?.some(i =>
+      i.concepto === `[FIJO] ${prog.descripcion}` &&
       Number(i.mes) === (new Date().getMonth() + 1) &&
       Number(i.anio) === new Date().getFullYear() &&
       i.usuario_id === prog.usuario_id
@@ -385,17 +397,17 @@ export default function Ingresos({
 
   return (
     <div className="space-y-6 pb-20">
-      {!mostrarModal && <>
+      {!mostrarModal && (renderContenido ? renderContenido({ programados, historialSalarios, abrirEdicion, confirmarRecepcion, eliminarProgramado, eliminarIngresoMensual, verificarSiFueCobradoEsteMes, registrarNuevo: () => { resetForm(); navigate('/ingresos/nuevo'); } }) : <>
       <header className="flex flex-wrap gap-3 items-center justify-between">
-        <h2 className="text-xl font-black text-white flex items-center gap-2">
-          <TrendingUp className="w-5 h-5 text-emerald-400" /> Motor de Ingresos
+        <h2 className="text-xl font-black text-foreground flex items-center gap-2">
+          <TrendingUp className="w-5 h-5 text-success" /> Motor de Ingresos
         </h2>
-        <div className="flex bg-white/5 p-1 rounded-xl border border-white/5 backdrop-blur-md">
+        <div className="flex bg-muted/50 p-1 rounded-xl border border-border backdrop-blur-md">
           {['historial', 'programados', 'historial_salarios'].map(tab => (
-            <button 
-              key={tab} 
-              onClick={() => setActiveTab(tab)} 
-              className={`px-3 py-2 rounded-lg text-xs font-black uppercase transition-colors duration-150 ${activeTab === tab ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-400'}`}
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-3 py-2 rounded-lg text-xs font-black uppercase transition-colors duration-150 ${activeTab === tab ? 'bg-primary text-foreground shadow-lg' : 'text-muted-foreground'}`}
             >
               {tab === 'historial' ? 'Efectivos' : (tab === 'programados' ? 'Fijos' : <History size={14}/>)}
             </button>
@@ -404,13 +416,13 @@ export default function Ingresos({
       </header>
 
       <div className="grid grid-cols-2 gap-3">
-        <button onClick={() => { resetForm(); navigate('/ingresos/nuevo', { state: { desdeFormulario: true } }); }} className="p-4 bg-emerald-600/20 border border-emerald-500/30 rounded-2xl flex flex-col items-center gap-2 hover:bg-emerald-600/30 transition-colors duration-150">
-          <Plus className="text-emerald-400" />
-          <span className="text-xs font-black text-white uppercase">Ingreso Rápido</span>
+        <button onClick={() => { resetForm(); navigate('/ingresos/nuevo', { state: { desdeFormulario: true } }); }} className="p-4 bg-success/20 border border-success/30 rounded-2xl flex flex-col items-center gap-2 hover:bg-success/30 transition-colors duration-150">
+          <Plus className="text-success" />
+          <span className="text-xs font-black text-foreground uppercase">Ingreso Rápido</span>
         </button>
-        <button onClick={() => { resetForm(); navigate('/ingresos/programar', { state: { desdeFormulario: true } }); }} className="p-4 bg-white/5 border border-white/10 rounded-2xl flex flex-col items-center gap-2 hover:bg-white/10 transition-colors duration-150">
-          <RefreshCcw className="text-indigo-400" />
-          <span className="text-xs font-black text-white uppercase">Programar Fijo</span>
+        <button onClick={() => { resetForm(); navigate('/ingresos/programar', { state: { desdeFormulario: true } }); }} className="p-4 bg-muted/50 border border-border rounded-2xl flex flex-col items-center gap-2 hover:bg-muted transition-colors duration-150">
+          <RefreshCcw className="text-accent-foreground" />
+          <span className="text-xs font-black text-foreground uppercase">Programar Fijo</span>
         </button>
       </div>
 
@@ -434,8 +446,12 @@ export default function Ingresos({
         )}
 
 
-      </>}
-      <ModalIngreso CATEGORIAS_INGRESO={CATEGORIAS_INGRESO} ajusteDiaHabil={ajusteDiaHabil} categoria={categoria} concepto={concepto} conceptoDescuento={conceptoDescuento} deudaVinculadaId={deudaVinculadaId} deudas={deudas} diaRecurrencia={diaRecurrencia} fechaEfectiva={fechaEfectiva} guardando={guardando} modoDescuento={modoDescuento} moneda={moneda} montoAnterior={montoAnterior} montoDescuentoFormateado={montoDescuentoFormateado} montoFormateado={montoFormateado} mostrarModal={mostrarModal} pasoIngreso={pasoIngreso} registrarIngreso={registrarIngreso} resetForm={resetForm} setAjusteDiaHabil={setAjusteDiaHabil} setCategoria={setCategoria} setConcepto={setConcepto} setConceptoDescuento={setConceptoDescuento} setDeudaVinculadaId={setDeudaVinculadaId} setDiaRecurrencia={setDiaRecurrencia} setFechaEfectiva={setFechaEfectiva} setModoDescuento={setModoDescuento} setMoneda={setMoneda} setMontoDescuentoFormateado={setMontoDescuentoFormateado} setMontoFormateado={setMontoFormateado} setMostrarModal={setMostrarModal} setPasoIngreso={setPasoIngreso} setSoloDiasHabiles={setSoloDiasHabiles} soloDiasHabiles={soloDiasHabiles} tipoRegistro={tipoRegistro} />
+      </>)}
+      <ModalIngreso cajas={cajas} cajaDestino={cajaDestino} setCajaDestino={setCajaDestino} tasaCambio={tasaCambio} setTasaCambio={setTasaCambio} CATEGORIAS_INGRESO={CATEGORIAS_INGRESO} ajusteDiaHabil={ajusteDiaHabil} categoria={categoria} concepto={concepto} conceptoDescuento={conceptoDescuento} deudaVinculadaId={deudaVinculadaId} deudas={deudas} diaRecurrencia={diaRecurrencia} fechaEfectiva={fechaEfectiva} guardando={guardando} modoDescuento={modoDescuento} moneda={moneda} montoAnterior={montoAnterior} montoDescuentoFormateado={montoDescuentoFormateado} montoFormateado={montoFormateado} mostrarModal={mostrarModal} pasoIngreso={pasoIngreso} registrarIngreso={registrarIngreso} resetForm={resetForm} setAjusteDiaHabil={setAjusteDiaHabil} setCategoria={setCategoria} setConcepto={setConcepto} setConceptoDescuento={setConceptoDescuento} setDeudaVinculadaId={setDeudaVinculadaId} setDiaRecurrencia={setDiaRecurrencia} setFechaEfectiva={setFechaEfectiva} setModoDescuento={setModoDescuento} setMoneda={setMoneda} setMontoDescuentoFormateado={setMontoDescuentoFormateado} setMontoFormateado={setMontoFormateado} setMostrarModal={setMostrarModal} setPasoIngreso={setPasoIngreso} setSoloDiasHabiles={setSoloDiasHabiles} soloDiasHabiles={soloDiasHabiles} tipoRegistro={tipoRegistro} />
     </div>
   );
+}
+
+export default function Ingresos(props) {
+  return props.organizacion?.controlador ? <IngresosHogar {...props.organizacion.controlador} renderContenido={api => <Suspense fallback={<p role="status">Cargando…</p>}><IngresosOrganizacion {...props.organizacion} api={api} /></Suspense>} /> : props.organizacion ? <Suspense fallback={<p role="status">Cargando…</p>}><IngresosOrganizacion {...props.organizacion} /></Suspense> : <IngresosHogar {...props} />;
 }

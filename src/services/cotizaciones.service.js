@@ -16,7 +16,7 @@ export async function obtenerCotizacion(desde, hacia = "PYG") {
     const guardado = localStorage.getItem(`tasa_${clave}`);
     if (guardado) {
       const parsed = JSON.parse(guardado);
-      if (ahora - parsed.timestamp < CACHE_TTL_MS) {
+      if (Number.isFinite(parsed.tasa) && parsed.tasa > 0 && ahora - parsed.timestamp < CACHE_TTL_MS) {
         cacheCotizaciones[clave] = parsed;
         return parsed.tasa;
       }
@@ -25,10 +25,11 @@ export async function obtenerCotizacion(desde, hacia = "PYG") {
 
   // 3. Consultar API externa si venció o no existe
   try {
-    const response = await fetch(`https://open.er-api.com/v6/latest/${desde}`);
+    const response = await fetch(`https://open.er-api.com/v6/latest/${desde}`, { signal: AbortSignal.timeout(10000) });
+    if (!response.ok) return cacheCotizaciones[clave]?.tasa || null;
     const data = await response.json();
     
-    if (data && data.rates && data.rates[hacia]) {
+    if (Number.isFinite(data?.rates?.[hacia]) && data.rates[hacia] > 0) {
       const tasa = data.rates[hacia];
       const item = { tasa, timestamp: ahora };
       cacheCotizaciones[clave] = item;
@@ -37,10 +38,9 @@ export async function obtenerCotizacion(desde, hacia = "PYG") {
       } catch { /* localStorage no disponible: se ignora */ }
       return tasa;
     }
-    return 1;
-  } catch (error) {
-    console.error("Error al obtener cotización:", error);
-    return 1;
+    return cacheCotizaciones[clave]?.tasa || null;
+  } catch {
+    return cacheCotizaciones[clave]?.tasa || null;
   }
 }
 

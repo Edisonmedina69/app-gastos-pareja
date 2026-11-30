@@ -1,0 +1,7 @@
+.monto { position:relative; display:inline-flex; align-items:baseline; gap:.45em; white-space:nowrap; font-family:var(--font-mono); font-variant-numeric:tabular-nums; letter-spacing:-.035em; color:var(--text-main); line-height:1.4; }
+.moneda { color:var(--text-muted); font:400 .75em var(--font-mono); letter-spacing:0; }
+.numero { font-family:var(--font-mono); }
+.mascara { font-family:var(--font-mono); letter-spacing:.08em; }
+.protagonista { font-family:var(--font-serif); font-size:clamp(2.75rem,5.5vw,5.5rem); letter-spacing:-.03em; }
+.protagonista .numero,.protagonista .mascara { font-family:var(--font-serif); }
+.lector { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }

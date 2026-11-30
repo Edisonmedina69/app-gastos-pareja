@@ -1,3 +1,4 @@
+import { avisarError } from "../../../shared/lib/avisos";
 import { toast } from "react-hot-toast";
 import { cerrarSesionGlobal } from "../../../services/auth.service";
 
@@ -11,6 +12,6 @@ export async function confirmarCierreGlobal(mensajeExito = "Sesiones cerradas") 
     if (error) throw error;
     toast.success(mensajeExito, { id: toastId });
   } catch (err) {
-    toast.error(err.message, { id: toastId });
+    avisarError(err, { id: toastId });
   }
 }

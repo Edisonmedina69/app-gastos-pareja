@@ -1,8 +1,9 @@
 /** @type {import('tailwindcss').Config} */
-const token = (nombre) => `oklch(var(--${nombre}) / <alpha-value>)`;
+const token = (nombre) => nombre === "accent" ? `oklch(from var(--accent) l c h / <alpha-value>)` : `oklch(var(--${nombre}) / <alpha-value>)`;
 
 export default {
   darkMode: "class",
+  corePlugins: { preflight: false },
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
@@ -31,7 +32,7 @@ export default {
         xl: "calc(var(--radius) + 4px)",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "Avenir", "Helvetica", "Arial", "sans-serif"],
+        sans: ["Onest", "sans-serif"],
       },
       // Escala tipográfica Major Third (1.250) sobre 16 px.
       fontSize: {

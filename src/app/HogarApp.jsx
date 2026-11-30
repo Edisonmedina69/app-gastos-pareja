@@ -56,16 +56,16 @@ function HogarApp({ session: sesion, datosHogar: perfil }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-200">
+    <div className="min-h-screen bg-background text-foreground">
 
         <div className="w-full flex flex-col lg:flex-row lg:pl-60 min-h-screen">
           <HeaderMovil datosHogar={datosHogar} usuarioActual={usuarioActual} />
 
           <Sidebar datosHogar={datosHogar} usuarioActual={usuarioActual} activeTab={activeTab} setActiveTab={setActiveTab} esSuperadmin={esSuperadmin} />
 
-          <main className="flex-1 min-w-0 px-3 pt-3 sm:px-6 sm:pt-6 lg:p-6 overflow-y-auto pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-8">
+          <main className="flex-1 min-w-0 px-3 pt-3 sm:px-6 sm:pt-6 lg:p-6 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-8">
             <div className="w-full">
-              <Suspense fallback={<div className="p-8 text-center text-slate-400 animate-pulse">Cargando vista... ⚡</div>}>
+              <Suspense fallback={<div className="p-8 text-center text-slate-400 animate-pulse">Cargando vista... </div>}>
 
                   <div key={`${activeTab}-${modoVista}`}>
                     {activeTab === "inicio" && <Inicio usuarioActual={usuarioActual} otroUsuario={otroUsuario} usuarios={usuarios} gastos={gastos} ingresos={ingresos} deudas={deudas} monedaGlobal={monedaGlobal} setMonedaGlobal={setMonedaGlobal} obtenerDatos={obtenerDatos} datosHogar={datosHogar} modoVista={modoVista} saludFinanciera={saludFinanciera} gastosProgramados={gastosProgramados} />}

@@ -1,0 +1,26 @@
+.avatar { display:inline-flex; width:34px; height:34px; flex-shrink:0; align-items:center; justify-content:center; border-radius:50%; background:var(--bg-elevated); color:var(--text-muted); font-size:.6875rem; font-weight:500; overflow:hidden; border:1px solid var(--border-subtle); }
+.avatarImg { width:100%; height:100%; object-fit:cover; display:block; }
+.identidadPersona { display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.apodo { display:inline-flex; align-items:center; padding:1px 7px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font:500 .6875rem/1.35 var(--font-sans); border:1px solid oklch(from var(--accent) l c h / .22); }
+.metrica { flex:1; min-width:140px; }
+.etiqueta { display:flex; align-items:center; gap:12px; color:var(--text-muted); font-size:.8125rem; }
+.etiqueta h2 { font-weight:400; }
+.etiqueta svg { opacity:.7; }
+.valor { margin-top:16px; font-size:clamp(1rem,1.7vw,1.35rem); }
+.detalle { margin-top:8px; color:var(--text-muted); font-size:.75rem; }
+.panel { min-width:0; }
+.encabezado { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; border-bottom:1px solid var(--border-subtle); }
+.encabezado h2 { font-size:.9375rem; font-weight:500; }
+.contenido { padding-block:calc(4 * var(--space)); }
+.barra { width:100%; height:3px; border:0; border-radius:2px; appearance:none; overflow:hidden; }
+.barra::-webkit-progress-bar { background:var(--border-subtle); }
+.barra::-webkit-progress-value { background:var(--accent); }
+.barra::-moz-progress-bar { background:var(--accent); }
+.barra[data-tono=warning]::-webkit-progress-value { background:var(--color-warning); }
+.direccion { display:inline-flex; width:32px; height:32px; flex-shrink:0; align-items:center; justify-content:center; color:var(--text-muted); }
+.direccion[data-ingreso=true] { color:var(--accent); }
+.movimiento { display:flex; align-items:center; gap:12px; padding-block:20px; border-bottom:1px solid var(--border-subtle); font-size:.8125rem; }
+.concepto { flex:1; min-width:0; }
+.concepto p { font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.concepto span,.importe>span:last-child { display:block; font-size:.6875rem; color:var(--text-muted); margin-top:5px; }
+.importe { text-align:right; white-space:nowrap; font-size:.8125rem; }
