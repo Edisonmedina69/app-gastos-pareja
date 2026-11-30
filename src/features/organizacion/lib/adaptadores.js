@@ -274,7 +274,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
       porReponer, detallePorReponer: reposiciones.filter(r => r.estado !== 'Recibido').map(r => r.caja).join(' · ') || 'Sin reposiciones',
       pagado: pagadoMes.reduce((s, m) => s + m.monto, 0), detallePagado: `${pagadoMes.length} ${pagadoMes.length === 1 ? 'compromiso' : 'compromisos'} al día`,
     },
-    fijos: deudasActivas.map(d => ({ id: d.id, concepto: d.titulo, categoria: d.debito_automatico ? 'Débito automático' : 'Fijo', dia_recurrencia: Number(d.fecha_vencimiento.slice(8, 10)), para_quien: cajas.find(c => c.id === d.caja_debito_id)?.nombre || 'Equipo', medio_pago: 'transferencia', monto: numero(d.monto), moneda: d.moneda || 'PYG', debito_automatico: d.debito_automatico, vencimiento: d.fecha_vencimiento, caja_debito_id: d.caja_debito_id, pagadoEsteMes: Boolean(d.debito_movimiento_id) && d.fecha_vencimiento.slice(0, 7) > mes })),
+    fijos: deudasActivas.map(d => ({ id: d.id, concepto: d.titulo, categoria: d.debito_automatico ? 'Débito automático' : 'Fijo', dia_recurrencia: Number(d.fecha_vencimiento.slice(8, 10)), para_quien: cajas.find(c => c.id === d.caja_debito_id)?.nombre || 'Equipo', ...medioDePago(d), monto: numero(d.monto), moneda: d.moneda || 'PYG', debito_automatico: d.debito_automatico, vencimiento: d.fecha_vencimiento, caja_debito_id: d.caja_debito_id, pagadoEsteMes: Boolean(d.debito_movimiento_id) && d.fecha_vencimiento.slice(0, 7) > mes })),
     archivadas: [
       ...raw.deudas.filter(d => !d.activa).map(d => ({ id: d.id, titulo: d.titulo, monto: numero(d.monto), detalle: `Finalizado · ${fechaCorta(d.fecha_vencimiento)}` })),
       ...todosPrestamos.filter(d => d.finalizado).map(d => ({ id: d.id, titulo: d.titulo, monto: d.totalPagado, detalle: `${d.cuotas_detalle.length} de ${d.cuotas_detalle.length} cuotas · Finalizado el ${fechaCorta(d.cuotas_detalle.at(-1)?.fecha_vencimiento)}` })),
@@ -299,7 +299,7 @@ export function adaptarTarjetas(deudas = [], cuotas = [], usuarioId = null, pago
     return {
       id: d.id, titulo: d.titulo, tipo: 'tarjeta_credito', estado: 'activa', alcance: null, moneda: d.moneda || 'PYG',
       operaciones: operacionesDeDeuda(pagos, d.id),
-      creador_id: d.creado_por || usuarioId, medio_pago: 'transferencia', permite_pago_parcial: true,
+      creador_id: d.creado_por || usuarioId, ...medioDePago(d), permite_pago_parcial: true,
       linea_credito_total: numero(d.linea_credito), linea_credito_disponible: numero(d.linea_credito) - saldo,
       fecha_cierre_tarjeta: d.dia_cierre, tasa_interes: numero(d.tasa_interes), nro_tarjeta: d.nro_tarjeta || '',
       cuotas_detalle: ciclos.map(c => {
@@ -331,6 +331,12 @@ export function movimientosDeCompras(compras = [], deudas = [], clavePorUsuario 
   });
 }
 
+/** Medio de pago habitual y datos de cuenta de una deuda, con los nombres que usan los componentes del prototipo. */
+export const medioDePago = d => ({
+  medio_pago: d.medio_codigo || 'transferencia', tipo_cuenta: d.tipo_cuenta || null, alias_cuenta: d.alias_cuenta || null,
+  nro_cuenta: d.nro_cuenta || null, nombre_titular: d.nombre_titular || null, ci_titular: d.ci_titular || null,
+});
+
 // Operaciones de pago de una deuda (para abrir "Ajustar pago" sobre el movimiento real).
 const operacionesDeDeuda = (pagos = [], deudaId) => (pagos || []).filter(p => p.deuda_id === deudaId).map(p => p.operacion_id);
 
@@ -349,7 +355,7 @@ export function adaptarPrestamos(deudas = [], cuotas = [], usuarioId = null, pag
     const enMora = pendientes.filter(c => c.fecha_vencimiento < hoy);
     return {
       id: d.id, titulo: d.titulo, tipo: d.tipo === 'prestamo_fijo' ? 'fija' : 'flexible', estado: pendientes.length ? 'activa' : 'cerrada',
-      alcance: null, moneda: d.moneda || 'PYG', creador_id: d.creado_por || usuarioId, medio_pago: 'transferencia',
+      alcance: null, moneda: d.moneda || 'PYG', creador_id: d.creado_por || usuarioId, ...medioDePago(d),
       permite_pago_parcial: d.tipo === 'prestamo_flexible', tasa_interes: numero(d.tasa_interes),
       operaciones: operacionesDeDeuda(pagos, d.id), cuotas_detalle: detalle, cuotaActual: pendientes[0] || null,
       finalizado: pendientes.length === 0, totalPagado: detalle.reduce((s, c) => s + c.monto_abonado, 0),

@@ -32,8 +32,9 @@ export const cobrarCuentaPorCobrarOrg = (espacioId, { idempotencia, id, cuentaId
 export const guardarDeudaOrg = (espacioId, { id = null, titulo, monto, vencimiento, debitoAutomatico = false, cajaDebitoId = null, frecuencia = 'mensual', moneda = 'PYG' }) =>
   supabase.rpc('guardar_deuda_org', { p_espacio_id_esperado: espacioId, p_id: id, p_titulo: titulo, p_monto: monto, p_fecha_vencimiento: vencimiento, p_debito_automatico: debitoAutomatico, p_caja_debito_id: cajaDebitoId, p_frecuencia: frecuencia, p_moneda: moneda });
 export const debitarDeudaOrg = (espacioId, { idempotencia, id, tasaBase = null }) => supabase.rpc('debitar_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_tasa_base: tasaBase });
-export const pagarDeudaOrg = (espacioId, { idempotencia, id, cuentaId = null, medio = 'transferencia', comprobante = null, tasaBase = null }) =>
-  supabase.rpc('pagar_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase });
+// Sin medio usa el habitual del gasto fijo; sin importe paga el monto estimado (etapa 1c: monto real de la factura).
+export const pagarDeudaOrg = (espacioId, { idempotencia, id, cuentaId = null, medio = null, comprobante = null, tasaBase = null, importe = null }) =>
+  supabase.rpc('pagar_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_importe: importe });
 export const archivarDeudaOrg = (espacioId, id) => supabase.rpc('archivar_deuda_org', { p_espacio_id_esperado: espacioId, p_id: id });
 export const reponerDeudaOrg = (espacioId, { idempotencia, id, medio = 'transferencia', comprobante = null }) =>
   supabase.rpc('reponer_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_medio_codigo: medio, p_comprobante_nro: comprobante || null });
@@ -75,3 +76,7 @@ export const deshacerCierreTarjetaOrg = (espacioId, deudaId) => supabase.rpc('de
 // Etapa 1b: préstamos de cuota fija y flexibles (las cuotas se pagan con pagarCuotaDeudaOrg).
 export const guardarPrestamoOrg = (espacioId, { id = null, titulo, flexible, montoCuota, cantidadCuotas, primerVencimiento, cuotasPagadas = 0, tasaInteres = 0, cargos = 0, moneda = 'PYG' }) =>
   supabase.rpc('guardar_prestamo_org', { p_espacio_id_esperado: espacioId, p_id: id, p_titulo: titulo, p_flexible: flexible, p_monto_cuota: montoCuota, p_cantidad_cuotas: cantidadCuotas, p_primer_vencimiento: primerVencimiento, p_cuotas_pagadas: cuotasPagadas, p_tasa_interes: tasaInteres, p_cargos: cargos, p_moneda: moneda });
+
+// Etapa 1c: medio de pago habitual y datos de cuenta de un gasto fijo, préstamo o tarjeta.
+export const actualizarMedioPagoDeudaOrg = (espacioId, { id, medio, tipoCuenta = null, alias = null, nroCuenta = null, nombreTitular = null, ciTitular = null }) =>
+  supabase.rpc('actualizar_medio_pago_deuda_org', { p_espacio_id_esperado: espacioId, p_id: id, p_medio_codigo: medio, p_tipo_cuenta: tipoCuenta, p_alias: alias, p_nro_cuenta: nroCuenta, p_nombre_titular: nombreTitular, p_ci_titular: ciTitular });

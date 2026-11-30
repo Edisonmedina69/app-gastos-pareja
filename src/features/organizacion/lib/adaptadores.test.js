@@ -210,3 +210,17 @@ test('préstamos: cuotas en la forma de TarjetaDeuda, mora, finalizados, vencimi
   assert.deepEqual([v.kpisDeudas.proximas, v.kpisDeudas.pagado], [1000000, 1000000]);
   assert.equal(v.movimientos[0].tipo, 'Egreso');
 });
+
+test('medio de pago: fijos, tarjetas y préstamos exponen el medio habitual y los datos de cuenta', async () => {
+  const { medioDePago } = await import('./adaptadores.js');
+  assert.deepEqual(medioDePago({}), { medio_pago: 'transferencia', tipo_cuenta: null, alias_cuenta: null, nro_cuenta: null, nombre_titular: null, ci_titular: null });
+  const v = construirVistaOrganizacion({
+    equipo: [{ id: 'm1', usuario_id: 'u1', nombre: 'Fernando', rol_plantilla: 'admin', activo: true }],
+    cajas: [{ id: 'cp', nombre: 'Caja Principal', es_principal: true, moneda: 'PYG', saldo: 0, activa: true }],
+    movimientos: [], cuentasPorCobrar: [], eventos: [], participantes: [], gastosEventos: [], cuotasDeudas: [], comprasTarjeta: [], pagosDeudas: [],
+    deudas: [{ id: 'f1', tipo: 'fijo', activa: true, titulo: 'Internet', moneda: 'PYG', monto: 220000, fecha_vencimiento: '2026-12-05', debito_automatico: false,
+      medio_codigo: 'transferencia', tipo_cuenta: 'nro_cuenta', nro_cuenta: '001-1', nombre_titular: 'Tigo S.A.', ci_titular: '800' }],
+  }, 'u1', '2026-11-27');
+  const [f] = v.fijos;
+  assert.deepEqual([f.medio_pago, f.tipo_cuenta, f.nro_cuenta, f.nombre_titular, f.ci_titular], ['transferencia', 'nro_cuenta', '001-1', 'Tigo S.A.', '800']);
+});
