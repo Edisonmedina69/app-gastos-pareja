@@ -13,7 +13,7 @@
 .nombreCaja h3 { color:var(--text-main); font-weight:500; }
 .importeCaja { font-size:clamp(1rem,1.5vw,1.35rem); margin-block:calc(3 * var(--space)) calc(2 * var(--space)); }
 .responsable { font-size:.75rem; color:var(--text-muted); }
-.pendiente { display:flex; align-items:center; gap:5px; color:var(--color-warning); font-size:.75rem; border:0; background:none; cursor:pointer; min-height:44px; }
+.pendiente { display:inline-flex; align-items:center; gap:6px; margin-top:8px; padding:6px 12px; color:var(--color-warning); background:oklch(from var(--color-warning) l c h / .12); border:1px solid oklch(from var(--color-warning) l c h / .28); border-radius:var(--radius-base); font:600 .75rem var(--font-sans); cursor:pointer; min-height:44px; }
 .metricas { display:grid; grid-template-columns:1.4fr repeat(3,1fr); gap:calc(6 * var(--space)); padding:calc(4 * var(--space)) calc(5 * var(--space)); background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:var(--radius-base); }
 .metricas h2 { font-size:.8125rem; font-weight:400; color:var(--text-muted); }
 .metrica p { font-size:1.05rem; margin-top:calc(4 * var(--space)); }
@@ -22,16 +22,16 @@
 .indice span { font-size:.75rem; color:var(--text-muted); }
 .advertencia { color:var(--color-warning); font-size:.75rem; margin-top:8px; }
 .inferiores { display:grid; grid-template-columns:1fr 1.1fr; gap:calc(10 * var(--space)); }
-.lista { min-width:0; }
-.lista header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:calc(2 * var(--space)); min-height:44px; }
+.lista { min-width:0; display:flex; flex-direction:column; gap:8px; }
+.lista header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:calc(1 * var(--space)); min-height:44px; }
 .lista h2 { font-size:.9375rem; font-weight:500; }
-.fila { display:flex; align-items:center; gap:calc(3 * var(--space)); padding-block:calc(5 * var(--space)); border-bottom:1px solid var(--border-subtle); font-size:.8125rem; }
+.fila { display:flex; align-items:center; gap:calc(3 * var(--space)); padding:12px 14px; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:var(--radius-base); box-shadow:var(--shadow-surface); font-size:.8125rem; }
 .fecha { display:flex; flex-direction:column; align-items:center; min-width:38px; font-family:var(--font-mono); }
 .fecha strong { font-weight:400; font-size:1.125rem; }
 .fecha span { font-size:.625rem; color:var(--text-muted); }
 .concepto { flex:1; min-width:0; }
 .concepto span { display:block; margin-top:5px; font-size:.75rem; color:var(--text-muted); }
-.reposicion { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding-block:calc(4 * var(--space)); font-size:.8125rem; }
+.reposicion { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 14px; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:var(--radius-base); box-shadow:var(--shadow-surface); font-size:.8125rem; }
 .reposicion>svg { color:var(--color-warning); }
 .reposicion>div { flex:1; }
 .reposicion span { font-size:.75rem; color:var(--text-muted); }

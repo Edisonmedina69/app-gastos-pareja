@@ -19,7 +19,7 @@
 .barra[data-tono=warning]::-webkit-progress-value { background:var(--color-warning); }
 .direccion { display:inline-flex; width:32px; height:32px; flex-shrink:0; align-items:center; justify-content:center; color:var(--text-muted); }
 .direccion[data-ingreso=true] { color:var(--accent); }
-.movimiento { display:flex; align-items:center; gap:12px; padding-block:20px; border-bottom:1px solid var(--border-subtle); font-size:.8125rem; }
+.movimiento { display:flex; align-items:center; gap:12px; padding:12px 14px; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:var(--radius-base); box-shadow:var(--shadow-surface); font-size:.8125rem; }
 .concepto { flex:1; min-width:0; }
 .concepto p { font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .concepto span,.importe>span:last-child { display:block; font-size:.6875rem; color:var(--text-muted); margin-top:5px; }
