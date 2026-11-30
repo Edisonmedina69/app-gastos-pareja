@@ -47,6 +47,11 @@ export default function EventosOrganizacion({
 
   if (evento) {
     const involucrado = evento.involucrados.includes(actor);
+    const todosIntegrantes = Object.keys(perfiles);
+    const revisores = todosIntegrantes.filter(p => !evento.involucrados.includes(p));
+    const textoRevisores = revisores.length > 0
+      ? `Revisa ${revisores.map(r => perfiles[r]?.nombre || r).join(' o ')}`
+      : 'Requiere otro integrante no involucrado para dar OK';
     const elegibles = evento.gastos.filter(g => !['Transferido', 'Anulado'].includes(g.estado));
     const seleccionados = involucrado ? [] : evento.gastos.filter(g => seleccion.includes(g.id));
     const puedeAprobar = seleccionados.some(g => g.estado === 'Pendiente de OK');
@@ -74,7 +79,7 @@ export default function EventosOrganizacion({
             <div className={styles.avatares}>{evento.involucrados.map(p => <Avatar key={p} nombre={perfiles[p]?.nombre || p} foto={perfiles[p]?.foto} className={styles.avatarParticipante} />)}</div>
             <div>
               <p className={styles.texto}>{evento.involucrados.map((p, idx) => <span key={p}>{idx > 0 ? ' · ' : ''}<IdentidadPersona nombre={p} perfil={perfiles[p]} /></span>)}</p>
-              <p className={styles.meta}>Revisa {evento.id === 'viaje' ? 'Fernando o Nelson' : 'Fernando o Edison'}</p>
+              <p className={styles.meta}>{textoRevisores}</p>
             </div>
           </div>
           <Estado tono={involucrado ? 'warning' : 'success'}>{involucrado ? 'Requiere OK de otro integrante' : `Revisando como ${actor}`}</Estado>

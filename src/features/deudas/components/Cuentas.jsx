@@ -47,7 +47,7 @@ export function CuentasHogar({
   obtenerDatos,
   datosHogar,
   saludFinanciera,
-  gastosProgramados, cajas, onCrearCaja, onGuardarContextoDeuda, pestanaControlada, onCambiarPestana, onAuditarDeuda, anotarCajaMovimiento
+  gastosProgramados, cajas, onCrearCaja, onGuardarContextoDeuda, pestanaControlada, onCambiarPestana, onAuditarDeuda, onVerMovimiento, anotarCajaMovimiento
 }) {
   const [confirmacion, setConfirmacion] = useState(null);
   const [motivoCambio, setMotivoCambio] = useState('');
@@ -334,7 +334,7 @@ export function CuentasHogar({
               usuarioActual={usuarioActual}
               usuarios={usuarios}
               abrirEdicionMedioPago={abrirEdicionMedioPago}
-              iniciarEdicionDeuda={iniciarEdicionDeuda} onAuditarPago={onAuditarDeuda}
+              iniciarEdicionDeuda={iniciarEdicionDeuda} onAuditarPago={onAuditarDeuda} onVerMovimiento={onVerMovimiento}
               eliminarDeuda={eliminarDeuda}
               cerrarCicloTarjeta={cerrarCicloTarjeta}
               deshacerCierreTarjeta={deshacerCierreTarjeta}

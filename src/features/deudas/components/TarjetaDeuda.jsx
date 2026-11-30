@@ -22,7 +22,8 @@ export default function TarjetaDeuda({
   verificarSiFuePagadaEsteMes,
   onCargarCompra,
   onAbonar,
-  onAuditarPago
+  onAuditarPago,
+  onVerMovimiento
 }) {
   const cuotaActual = d.cuotas_detalle?.filter(c => c.estado === 'pendiente').sort((a, b) => new Date(a.fecha_vencimiento) - new Date(b.fecha_vencimiento))[0];
   const estaExpandida = deudaExpandida === d.id;
@@ -71,16 +72,11 @@ export default function TarjetaDeuda({
             fv.setHours(0, 0, 0, 0);
             return fv < hoy;
           }) || [];
-          if (cuotasVencidas.length > 0) {
-            const totalAtrasado = cuotasVencidas.reduce((acc, c) => acc + (Number(c.monto_cuota) - Number(c.monto_abonado)), 0);
-            return <div className={styles.fila}>
-                  <AlertTriangle size={11} /> {cuotasVencidas.length} {cuotasVencidas.length === 1 ? 'CUOTA ATRASADA' : 'CUOTAS ATRASADAS'} ({<Monto valor={totalAtrasado} moneda={d.moneda} />})
-                </div>;
-          }
-          if (cuotaActual) {
-            return <div>VENCE {formatearFechaCorta(cuotaActual.fecha_vencimiento)}</div>;
-          }
-          return null;
+          const diffDias = cuotaActual ? Math.ceil((new Date(new Date(cuotaActual.fecha_vencimiento).setHours(0, 0, 0, 0)) - hoy) / (1000 * 60 * 60 * 24)) : null;
+          return <div className={styles.fila}>
+              {cuotasVencidas.length > 0 ? <span className={styles.estadoDeuda} data-tono="danger"><AlertTriangle size={11} /> {cuotasVencidas.length} {cuotasVencidas.length === 1 ? 'atrasada' : 'atrasadas'}</span> : diffDias !== null && diffDias >= 0 && diffDias <= 7 ? <span className={styles.estadoDeuda} data-tono="warning">{diffDias === 0 ? 'vence hoy' : `vence en ${diffDias} ${diffDias === 1 ? 'día' : 'días'}`}</span> : <span className={styles.estadoDeuda}>al día</span>}
+              {cuotaActual && <span className={styles.vencimientoLinea}>VENCE {formatearFechaCorta(cuotaActual.fecha_vencimiento)}</span>}
+            </div>;
         })()}
           <div className={styles.fila}>
             {(esMia || datosHogar.rol === 'superadmin' || datosHogar.rol === 'admin_hogar') && <button type="button" onClick={() => iniciarEdicionDeuda(d)} title="Editar compromiso" aria-label={`Editar ${d.titulo}`} className={styles.fila}>
@@ -109,6 +105,7 @@ export default function TarjetaDeuda({
               {estaExpandida ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
             </button>
           </div>
+          <progress className={styles.progreso} value={d.linea_credito_total > 0 ? Math.min(100, Math.max(0, (d.linea_credito_total - d.linea_credito_disponible) / d.linea_credito_total * 100)) : 0} max="100" data-exceso={d.linea_credito_disponible < 0 || undefined} aria-label="Uso de línea de crédito" />
 
           {/* Detalle Expandible */}
           <AnimatePresence>
@@ -350,7 +347,7 @@ export default function TarjetaDeuda({
               mostrarCerrarCiclo = hoy >= cierre;
             }
           }
-          return <div className={styles.fila}>
+          return <div className={`${styles.fila} ${styles.accionesTarjeta}`}>
                   {d.tipo === 'tarjeta_credito' && <button type="button" onClick={() => {
               onCargarCompra(d);
             }} className={styles.accion}>
@@ -359,9 +356,9 @@ export default function TarjetaDeuda({
                   {mostrarCerrarCiclo && <button type="button" onClick={() => cerrarCicloTarjeta(d, cuotaActual)} className={styles.accion}>
                        CERRAR CICLO
                     </button>}
-                  <button onClick={() => {
+                  <button type="button" onClick={() => {
               onAbonar(cuotaActual, d);
-            }} className={styles.accion}>
+            }} className={`${styles.accion} ${styles.accionPrimaria}`}>
                     ABONAR
                   </button>
                 </div>;
@@ -420,27 +417,36 @@ export default function TarjetaDeuda({
           const closedCuotas = d.cuotas_detalle?.filter(x => x.estado === 'pagado') || [];
           const maxClosedNum = closedCuotas.length > 0 ? Math.max(...closedCuotas.map(x => x.numero_cuota)) : -1;
           const nextPendiente = d.cuotas_detalle?.find(x => x.numero_cuota === c.numero_cuota + 1 && x.estado === 'pendiente');
-          return <div key={c.id} className={styles.barra}>
-                    <div className={styles.fila}>
-                      <span>
-                        Cuota {c.numero_cuota} • {c.estado === 'pagado' ? 'Pagado' : `Vence: ${formatearFechaCorta(c.fecha_vencimiento)}`}
-                      </span>
-                      {d.tipo === 'tarjeta_credito' && c.estado === 'pagado' && c.numero_cuota === maxClosedNum && nextPendiente && <button type="button" onClick={e => {
-                e.stopPropagation();
-                deshacerCierreTarjeta(d, c);
-              }} className={styles.accion}>
-                          Deshacer Cierre
-                        </button>}
+          const pagosCuota = c.pagos || [];
+          const abonadoPrevio = Number(c.monto_abonado) > 0 && pagosCuota.length === 0;
+          return <div key={c.id} className={styles.cuotaFila}>
+                    <div className={styles.barra}>
+                      <div className={styles.fila}>
+                        <span>
+                          Cuota {c.numero_cuota} • {c.estado === 'pagado' ? 'Pagado' : `Vence: ${formatearFechaCorta(c.fecha_vencimiento)}`}
+                        </span>
+                        {d.tipo === 'tarjeta_credito' && c.estado === 'pagado' && c.numero_cuota === maxClosedNum && nextPendiente && <button type="button" onClick={e => {
+                  e.stopPropagation();
+                  deshacerCierreTarjeta(d, c);
+                }} className={styles.accion}>
+                            Deshacer Cierre
+                          </button>}
+                      </div>
+                      <div className={styles.fila}>
+                        <span>{<Monto valor={c.monto_cuota} moneda={d.moneda} />}</span>
+                        {c.estado === 'pendiente' && (d.alcance !== 'individual' || esMia) && <button type="button" onClick={e => {
+                  e.stopPropagation();
+                  onAbonar(c, d);
+                }} className={`${styles.accion} ${styles.accionPrimaria}`}>
+                            ABONAR
+                          </button>}
+                      </div>
                     </div>
-                    <div className={styles.fila}>
-                      <span>{<Monto valor={c.monto_cuota} moneda={d.moneda} />}</span>
-                      {c.estado === 'pendiente' && (d.alcance !== 'individual' || esMia) && <button type="button" onClick={e => {
-                e.stopPropagation();
-                onAbonar(c, d);
-              }} className={styles.accion}>
-                          ABONAR
-                        </button>}
-                    </div>
+                    {pagosCuota.map((p, idx) => <div key={`${c.id}-p-${idx}`} className={styles.pagoCuota}>
+                      <span>{formatearFechaCorta(p.fecha)}{p.caja ? ` · ${p.caja}` : ''}{p.persona ? ` · ${p.persona}` : ''} · {<Monto valor={p.monto} moneda={d.moneda} />}</span>
+                      {onVerMovimiento && p.operacionId && <button type="button" className={styles.accion} onClick={e => { e.stopPropagation(); onVerMovimiento(p.operacionId); }}>Ver movimiento</button>}
+                    </div>)}
+                    {abonadoPrevio && <div className={styles.pagoCuota}><span>Registrado en la app anterior · {<Monto valor={c.monto_abonado} moneda={d.moneda} />}</span></div>}
                   </div>;
         })}
             </div>}

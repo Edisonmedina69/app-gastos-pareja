@@ -321,10 +321,43 @@ test('invitaciones: solo las vigentes (sin revocar, sin vencer y con usos)', asy
   assert.deepEqual(r, [{ id: 'i1', rol: 'Cargar y ver', usos: 1, maxUsos: 2, vence: '2026-12-05' }]);
 });
 
-test('saldo de apertura (ajuste): tipo propio con su signo; no cuenta como ingreso ni egreso', () => {
+test('saldo de apertura (ajuste): tipo propio con su signo, sin medio ni evento; no cuenta como ingreso ni egreso', () => {
   const [salida, entrada] = adaptarMovimientos([
     { id: 'a1', tipo: 'ajuste', concepto: 'Saldo de apertura', cuenta_id: 'c1', importe_firmado: -4850000, importe_base_firmado: -4850000, registrado_por: 'u1', fecha_efectiva: '2026-12-01' },
     { id: 'a2', tipo: 'ajuste', concepto: 'Saldo de apertura', cuenta_id: 'c2', importe_firmado: 270000, importe_base_firmado: 270000, registrado_por: 'u1', fecha_efectiva: '2026-12-01' },
   ], {}, {});
-  assert.deepEqual([salida.tipo, salida.entrada, salida.monto, entrada.tipo, entrada.entrada], ['Ajuste', false, 4850000, 'Ajuste', true]);
+  assert.deepEqual([salida.tipo, salida.entrada, salida.monto, salida.medio, salida.evento, entrada.tipo, entrada.entrada], ['Ajuste', false, 4850000, '', '', 'Ajuste', true]);
+});
+
+test('pagos de cuotas y KPIs de deudas: Pagado este mes incluye tarjetas/préstamos, separa atrasadas y etiqueta cuotas', () => {
+  const deudas = [
+    { id: 't1', tipo: 'tarjeta', activa: true, titulo: 'Visa Oro', moneda: 'PYG', linea_credito: 5000000, dia_cierre: 25, dia_vencimiento: 5, tasa_interes: 0, fecha_vencimiento: '2026-12-05', monto: 5000000, debito_automatico: false },
+    { id: 'p1', tipo: 'prestamo_fijo', activa: true, titulo: 'Vehículo', moneda: 'PYG', tasa_interes: 0, monto: 1000000, fecha_vencimiento: '2026-11-10', debito_automatico: false },
+  ];
+  const cuotas = [
+    { id: 'ct1', deuda_id: 't1', numero: 1, saldo_inicial: 1000000, compras: 0, abonado: 400000, estado: 'pendiente', fecha_vencimiento: '2026-12-05' },
+    { id: 'cp1', deuda_id: 'p1', numero: 1, saldo_inicial: 1000000, compras: 0, abonado: 1000000, estado: 'pagada', fecha_vencimiento: '2026-10-10' },
+    { id: 'cp2', deuda_id: 'p1', numero: 2, saldo_inicial: 1000000, compras: 0, abonado: 0, estado: 'pendiente', fecha_vencimiento: '2026-11-10' },
+    { id: 'cp3', deuda_id: 'p1', numero: 3, saldo_inicial: 1000000, compras: 0, abonado: 0, estado: 'pendiente', fecha_vencimiento: '2026-11-30' },
+  ];
+  const movimientos = [
+    { id: 'op-t1', tipo: 'pago', concepto: 'Abono Visa', cuenta_id: 'cp', importe_firmado: -400000, importe_base_firmado: -400000, registrado_por: 'u1', fecha_efectiva: '2026-11-12' },
+    { id: 'op-p1', tipo: 'pago', concepto: 'Cuota 1 Vehículo', cuenta_id: 'cp', importe_firmado: -1000000, importe_base_firmado: -1000000, registrado_por: 'u1', fecha_efectiva: '2026-11-05' },
+  ];
+  const pagosDeudas = [
+    { deuda_id: 't1', cuota_id: 'ct1', operacion_id: 'op-t1', monto: 400000 },
+    { deuda_id: 'p1', cuota_id: 'cp1', operacion_id: 'op-p1', monto: 1000000 },
+  ];
+  const v = construirVistaOrganizacion({
+    equipo: [{ id: 'm1', usuario_id: 'u1', nombre: 'Fernando', rol_plantilla: 'admin', activo: true }],
+    cajas: [{ id: 'cp', nombre: 'Caja Principal', es_principal: true, moneda: 'PYG', saldo: 0, activa: true }],
+    movimientos, cuentasPorCobrar: [], deudas, eventos: [], participantes: [], gastosEventos: [],
+    cuotasDeudas: cuotas, comprasTarjeta: [], pagosDeudas,
+  }, 'u1', '2026-11-27');
+  assert.equal(v.kpisDeudas.pagado, 1400000);
+  assert.equal(v.kpisDeudas.detalleProximas, '1 vence en 7 días · 1 atrasada');
+  assert.equal(v.movimientos.find(m => m.id === 'op-t1').etiquetaCuota, 'Cuota 1 · Visa Oro');
+  assert.equal(v.movimientos.find(m => m.id === 'op-p1').etiquetaCuota, 'Cuota 1 · Vehículo');
+  assert.deepEqual(v.tarjetas[0].cuotas_detalle[0].pagos, [{ operacionId: 'op-t1', fecha: '2026-11-12', caja: 'Caja Principal', persona: 'Fernando', monto: 400000 }]);
+  assert.deepEqual(v.prestamos[0].cuotas_detalle[0].pagos, [{ operacionId: 'op-p1', fecha: '2026-11-05', caja: 'Caja Principal', persona: 'Fernando', monto: 1000000 }]);
 });

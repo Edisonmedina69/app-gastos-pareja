@@ -72,6 +72,17 @@ function tipoMovimiento(f) {
   return /^Reposición/.test(f.concepto || '') ? 'Reposición' : 'Egreso';
 }
 
+function pagosPorCuota(pagos = [], cuotas = [], movimientosPorId = new Map(), deudaId) {
+  return new Map(cuotas.filter(c => c.deuda_id === deudaId).map(c => {
+    const lista = (pagos || []).filter(p => p.cuota_id === c.id).flatMap(p => {
+      const m = movimientosPorId.get(p.operacion_id);
+      if (!m || m.anulado) return [];
+      return [{ operacionId: m.id, fecha: m.fecha, caja: m.cajaNombre || m.caja || '', persona: m.persona || '', monto: numero(p.monto) || m.monto }];
+    });
+    return [c.id, lista];
+  }));
+}
+
 /**
  * Movimientos desde org_movimientos_caja. Las reversiones no se listan: alimentan la auditoría.
  * Un original reemplazado por un ajuste se oculta y su reemplazo hereda el historial.
@@ -113,8 +124,8 @@ export function adaptarMovimientos(filas = [], clavePorUsuario = {}, eventosPorN
       fecha,
       mes, anio,
       categoria: f.tipo === 'cobro' ? 'Ingresos' : 'Diarios',
-      evento: f.tipo === 'transferencia' && f.motivo && eventosPorNombre[f.motivo] ? f.motivo : 'Gastos Diarios',
-      medio: f.medio_codigo || 'transferencia',
+      evento: f.tipo === 'ajuste' ? '' : f.tipo === 'transferencia' && f.motivo && eventosPorNombre[f.motivo] ? f.motivo : 'Gastos Diarios',
+      medio: f.tipo === 'ajuste' ? '' : f.medio_codigo || 'transferencia',
       comprobante: f.comprobante_nro || '',
       pedirReposicion: Boolean(f.pedir_reposicion),
       anulado: Boolean(f.anulado),
@@ -226,14 +237,23 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
   const cajas = adaptarCajas(raw.cajas, equipo.clavePorUsuario);
   const eventos = adaptarEventos(raw.eventos, raw.participantes, raw.gastosEventos, equipo.clavePorUsuario);
   const pagosTarjeta = new Set((raw.pagosDeudas || []).filter(p => raw.deudas.some(d => d.id === p.deuda_id && d.tipo === 'tarjeta')).map(p => p.operacion_id));
+  const deudaPorId = new Map((raw.deudas || []).map(d => [d.id, d]));
+  const cuotaPorId = new Map((raw.cuotasDeudas || []).map(c => [c.id, c]));
+  const etiquetaPorOp = new Map();
+  for (const p of raw.pagosDeudas || []) {
+    const d = deudaPorId.get(p.deuda_id);
+    const c = cuotaPorId.get(p.cuota_id);
+    if (d && c) etiquetaPorOp.set(p.operacion_id, `Cuota ${c.numero} · ${d.titulo}`);
+  }
   const movimientos = [
     ...adaptarMovimientos(raw.movimientos, equipo.clavePorUsuario, Object.fromEntries(eventos.map(e => [e.nombre, true])))
       // Pagar la tarjeta salda una deuda: no es un egreso nuevo (el consumo ya figura en sus compras).
-      .map(m => ({ ...m, tipo: pagosTarjeta.has(m.id) ? 'Transferencia' : m.tipo, cajaNombre: cajas.find(c => c.id === m.caja)?.nombre || '' })),
+      .map(m => ({ ...m, tipo: pagosTarjeta.has(m.id) ? 'Transferencia' : m.tipo, cajaNombre: cajas.find(c => c.id === m.caja)?.nombre || '', ...(etiquetaPorOp.has(m.id) ? { etiquetaCuota: etiquetaPorOp.get(m.id) } : {}) })),
     ...movimientosDeCompras(raw.comprasTarjeta, raw.deudas, equipo.clavePorUsuario, raw.cuotasDeudas),
   ].sort((a, b) => b.fecha.localeCompare(a.fecha));
-  const tarjetas = adaptarTarjetas(raw.deudas, raw.cuotasDeudas, usuarioId, raw.pagosDeudas);
-  const todosPrestamos = adaptarPrestamos(raw.deudas, raw.cuotasDeudas, usuarioId, raw.pagosDeudas, hoy);
+  const movimientosPorId = new Map(movimientos.map(m => [m.id, m]));
+  const tarjetas = adaptarTarjetas(raw.deudas, raw.cuotasDeudas, usuarioId, raw.pagosDeudas, movimientosPorId);
+  const todosPrestamos = adaptarPrestamos(raw.deudas, raw.cuotasDeudas, usuarioId, raw.pagosDeudas, hoy, movimientosPorId);
   const prestamos = todosPrestamos.filter(d => !d.finalizado);
   const clientes = adaptarCuentasPorCobrar(raw.cuentasPorCobrar, hoy);
   const actor = equipo.clavePorUsuario[usuarioId] || '';
@@ -247,7 +267,9 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
   // Gastos fijos: deudas sin tipo financiero (las tarjetas y los préstamos tienen su propia tarjeta).
   const deudasActivas = raw.deudas.filter(d => d.activa && (d.tipo || 'fijo') === 'fijo');
   const pagosPrestamo = new Set((raw.pagosDeudas || []).filter(p => todosPrestamos.some(d => d.id === p.deuda_id)).map(p => p.operacion_id));
-  const pagadoMes = movimientos.filter(m => !m.anulado && m.tipo === 'Egreso' && m.fecha.startsWith(mes) && (pagosPrestamo.has(m.id) || raw.deudas.some(d => d.debito_movimiento_id === m.id)));
+  // Pagado este mes: pagos de cuotas (préstamos y tarjetas, aunque el de tarjeta se muestre como transferencia) y débitos/pagos de fijos.
+  const opsDeudas = new Set((raw.pagosDeudas || []).map(p => p.operacion_id));
+  const pagadoMes = movimientos.filter(m => !m.anulado && m.fecha.startsWith(mes) && (opsDeudas.has(m.id) || pagosPrestamo.has(m.id) || raw.deudas.some(d => d.debito_movimiento_id === m.id)));
   const enSieteDias = new Date(`${hoy}T12:00:00`); enSieteDias.setDate(enSieteDias.getDate() + 7);
   const limiteProximas = fechaLocal(enSieteDias);
   // Próximas: gastos fijos y cuotas de préstamo que vencen en 7 días (las atrasadas también se deben).
@@ -279,7 +301,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
     previsiones: adaptarPrevisiones(raw.previsiones, raw.gastosPrevision, movimientos, equipo.clavePorUsuario, mes),
     reposicionDestacada: reposiciones.find(r => r.estado !== 'Recibido') ? { titulo: reposiciones.find(r => r.estado !== 'Recibido').titulo, detalle: `${reposiciones.find(r => r.estado !== 'Recibido').caja} · Débito realizado` } : null,
     kpisDeudas: {
-      proximas: proximas.reduce((s, m) => s + m, 0), detalleProximas: `${proximas.length} ${proximas.length === 1 ? 'vence' : 'vencen'} en 7 días`,
+      proximas: proximas.reduce((s, m) => s + m, 0), detalleProximas: (() => { const atrasadas = prestamos.reduce((n, d) => n + (d.mora?.cuotas || 0), 0); const enSemana = proximas.length - atrasadas; return `${enSemana} ${enSemana === 1 ? 'vence' : 'vencen'} en 7 días${atrasadas ? ` · ${atrasadas} ${atrasadas === 1 ? 'atrasada' : 'atrasadas'}` : ''}`; })(),
       porReponer, detallePorReponer: reposiciones.filter(r => r.estado !== 'Recibido').map(r => r.caja).join(' · ') || 'Sin reposiciones',
       pagado: pagadoMes.reduce((s, m) => s + m.monto, 0), detallePagado: `${pagadoMes.length} ${pagadoMes.length === 1 ? 'compromiso' : 'compromisos'} al día`,
     },
@@ -305,11 +327,12 @@ const ESTADO_CICLO = { pendiente: 'pendiente', cerrada: 'pagado', pagada: 'pagad
  * Tarjetas de organización en la forma que usa TarjetaDeuda (aprobada en el prototipo):
  * cada ciclo es una cuota; el disponible se calcula con el saldo del ciclo abierto.
  */
-export function adaptarTarjetas(deudas = [], cuotas = [], usuarioId = null, pagos = []) {
+export function adaptarTarjetas(deudas = [], cuotas = [], usuarioId = null, pagos = [], movimientosPorId = new Map()) {
   return deudas.filter(d => d.tipo === 'tarjeta' && d.activa).map(d => {
     const ciclos = cuotas.filter(c => c.deuda_id === d.id).sort((a, b) => a.numero - b.numero);
     const abierto = ciclos.filter(c => c.estado === 'pendiente').at(-1);
     const saldo = abierto ? numero(abierto.saldo_inicial) + numero(abierto.compras) - numero(abierto.abonado) : 0;
+    const pagosMapa = pagosPorCuota(pagos, cuotas, movimientosPorId, d.id);
     return {
       id: d.id, titulo: d.titulo, tipo: 'tarjeta_credito', estado: 'activa', alcance: null, moneda: d.moneda || 'PYG',
       operaciones: operacionesDeDeuda(pagos, d.id),
@@ -318,10 +341,12 @@ export function adaptarTarjetas(deudas = [], cuotas = [], usuarioId = null, pago
       fecha_cierre_tarjeta: d.dia_cierre, tasa_interes: numero(d.tasa_interes), nro_tarjeta: d.nro_tarjeta || '',
       cuotas_detalle: ciclos.map(c => {
         const total = numero(c.saldo_inicial) + numero(c.compras);
+        const listaPagos = pagosMapa.get(c.id) || [];
         return {
           id: c.id, deuda_maestra_id: d.id, numero_cuota: c.numero, monto_cuota: total, monto_abonado: numero(c.abonado),
           pago_minimo: Math.round(total * 0.1), cargos: 0, interes: numero(c.interes),
           fecha_vencimiento: c.fecha_vencimiento, fecha_cierre: c.fecha_cierre, estado: ESTADO_CICLO[c.estado] || 'pendiente',
+          ...(listaPagos.length ? { pagos: listaPagos } : {}),
         };
       }),
     };
@@ -358,13 +383,18 @@ const operacionesDeDeuda = (pagos = [], deudaId) => (pagos || []).filter(p => p.
  * Préstamos de organización en la forma que usa TarjetaDeuda (tipo 'fija' | 'flexible').
  * Mora: cuotas pendientes con vencimiento anterior a hoy. Finalizado: sin cuotas pendientes.
  */
-export function adaptarPrestamos(deudas = [], cuotas = [], usuarioId = null, pagos = [], hoy = fechaLocal()) {
+export function adaptarPrestamos(deudas = [], cuotas = [], usuarioId = null, pagos = [], hoy = fechaLocal(), movimientosPorId = new Map()) {
   return deudas.filter(d => (d.tipo === 'prestamo_fijo' || d.tipo === 'prestamo_flexible') && d.activa).map(d => {
-    const detalle = cuotas.filter(c => c.deuda_id === d.id).sort((a, b) => a.numero - b.numero).map(c => ({
-      id: c.id, deuda_maestra_id: d.id, numero_cuota: c.numero, monto_cuota: numero(c.saldo_inicial) + numero(c.compras),
-      monto_abonado: numero(c.abonado), cargos: numero(c.cargos), pago_minimo: 0,
-      fecha_vencimiento: c.fecha_vencimiento, estado: c.estado === 'pagada' ? 'pagado' : 'pendiente',
-    }));
+    const pagosMapa = pagosPorCuota(pagos, cuotas, movimientosPorId, d.id);
+    const detalle = cuotas.filter(c => c.deuda_id === d.id).sort((a, b) => a.numero - b.numero).map(c => {
+      const listaPagos = pagosMapa.get(c.id) || [];
+      return {
+        id: c.id, deuda_maestra_id: d.id, numero_cuota: c.numero, monto_cuota: numero(c.saldo_inicial) + numero(c.compras),
+        monto_abonado: numero(c.abonado), cargos: numero(c.cargos), pago_minimo: 0,
+        fecha_vencimiento: c.fecha_vencimiento, estado: c.estado === 'pagada' ? 'pagado' : 'pendiente',
+        ...(listaPagos.length ? { pagos: listaPagos } : {}),
+      };
+    });
     const pendientes = detalle.filter(c => c.estado === 'pendiente');
     const enMora = pendientes.filter(c => c.fecha_vencimiento < hoy);
     return {
