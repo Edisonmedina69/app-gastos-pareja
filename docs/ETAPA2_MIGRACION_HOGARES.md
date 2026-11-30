@@ -1,6 +1,6 @@
 # Etapa 2 — Migración de hogares a organización
 
-Estado: **herramientas listas y ensayadas en local** con datos sintéticos (`supabase/tests/run_migracion_hogares.py`, 38 verificaciones) y con una **copia anonimizada de producción** (30/11/2026, ver abajo). **Ejecutada en producción el 30/11/2026**: 13 hogares migrados sin diferencias; 4 sin integrantes quedan para la etapa 3.
+Estado: **herramientas listas y ensayadas en local** con datos sintéticos (`supabase/tests/run_migracion_hogares.py`, 38 verificaciones) y con una **copia anonimizada de producción** (30/11/2026, ver abajo). **Ejecutada en producción el 30/11/2026**: 13 hogares migrados sin diferencias; los 4 sin integrantes se eliminaron con respaldo. No quedan hogares.
 
 ## Qué hace `migrar_hogar_org(espacio)`
 
@@ -57,4 +57,4 @@ La copia se anonimizó dentro de Supabase (consulta de solo lectura): nombres �
 
 Hallazgo corregido en el ensayo: los gastos fijos de monto variable (6 de 43) no tenían equivalente en organización; ahora se soportan.
 
-**Decisión (30/11/2026)**: el hogar sin integrantes con datos es una copia de demostración ("Hogar Demo 🧪", igual al c914 migrado): no se migra y se elimina en la etapa 3 junto con los otros 3 hogares vacíos.
+**Decisión (30/11/2026)**: el hogar sin integrantes con datos es una copia de demostración ("Hogar Demo 🧪", igual al c914 migrado): no se migró; los 4 hogares sin integrantes se eliminaron el mismo día con respaldo previo en el esquema `respaldo`. Producción queda con 0 hogares.
