@@ -285,3 +285,21 @@ test('salud financiera de organización: deudas reales repartidas entre integran
   assert.deepEqual([u2.individual.carga, u2.individual.ingresos, Math.round(u2.individual.indice * 100) / 100], [500000, 4000000, 12.5]);
   assert.equal(u1.balanceHogar, 6000000 - 500000 - 1000000);
 });
+
+test('asistente: contexto compacto de 60 días sin anulados y resumen de compromisos', async () => {
+  const { contextoAsistente } = await import('./adaptadores.js');
+  const vista = {
+    movimientos: [
+      { id: 'a', tipo: 'Egreso', concepto: 'Insumos', monto: 85000, fecha: '2026-11-20', cajaNombre: 'Caja de Edison', anulado: false, auditoria: [{ x: 1 }] },
+      { id: 'b', tipo: 'Egreso', concepto: 'Viejo', monto: 1, fecha: '2026-08-01', anulado: false },
+      { id: 'c', tipo: 'Egreso', concepto: 'Anulado', monto: 1, fecha: '2026-11-21', anulado: true },
+      { id: 'd', tipo: 'Ingreso', concepto: 'Cobro', monto: 2400000, fecha: '2026-11-27', anulado: false },
+    ],
+    prestamos: [{ titulo: 'Vehículo', tipo: 'fija', moneda: 'PYG', mora: { cuotas: 1 }, cuotas_detalle: [{ estado: 'pendiente', monto_cuota: 1000000, monto_abonado: 200000, fecha_vencimiento: '2026-11-10' }] }],
+    tarjetas: [],
+  };
+  const c = contextoAsistente(vista, '2026-11-27');
+  assert.deepEqual(c.gastos, [{ concepto: 'Insumos', monto: 85000, fecha: '2026-11-20', caja: 'Caja de Edison' }]);
+  assert.deepEqual(c.ingresos.map(i => i.concepto), ['Cobro']);
+  assert.deepEqual(c.compromisos, [{ titulo: 'Vehículo', tipo: 'fija', moneda: 'PYG', cuota_pendiente: 800000, vence: '2026-11-10', cuotas_atrasadas: 1 }]);
+});

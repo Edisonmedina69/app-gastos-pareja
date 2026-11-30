@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Toaster, toast } from 'react-hot-toast';
 import styles from '../../../prototypes/Prototipos.module.css';
 import FormulariosPrototipo from '../../../prototypes/FormulariosPrototipo';
@@ -8,7 +8,8 @@ import { feedbackConfirmacion } from '../../../shared/lib/feedback';
 import { Monto } from '../../../shared/ui/Monto';
 import { Cotizacion } from '../../../shared/ui/Cotizacion';
 import { Button, Field, IconButton, Input, Modal, Select } from '../../../shared/ui';
-import { Bell, Plus, Sparkles, Building2, ArrowUpRight } from '../../../shared/ui/Iconos';
+import { Bell, Plus, Sparkles, Building2, ArrowUpRight, Bot } from '../../../shared/ui/Iconos';
+import { obtenerCotizacion } from '../../../services/cotizaciones.service';
 import { formatarInput, desformatearInput } from '../../../shared/lib/formatters';
 import { avisarExito, avisarError, opcionesToaster } from '../../../shared/lib/avisos';
 import { formatearErrorAmigable } from '../../../shared/lib/erroresAmigables';
@@ -23,6 +24,8 @@ import Historial from '../../historial/components/Historial';
 import Ingresos from '../../ingresos/components/Ingresos';
 import Cuentas from '../../deudas/components/Cuentas';
 import IngresoMagico from '../../dashboard/components/IngresoMagico';
+import { contextoAsistente } from '../lib/adaptadores';
+const AsistenteGemini = lazy(() => import('../../asistente/components/AsistenteGemini'));
 import ModalDeuda from '../../deudas/components/modales/ModalDeuda';
 import ModalCompra from '../../deudas/components/modales/ModalCompra';
 import ModalAbono from '../../deudas/components/modales/ModalAbono';
@@ -74,6 +77,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
   const [moneda, setMoneda] = useState('PYG');
   const [modal, setModal] = useState(null);
   const [magico, setMagico] = useState(false);
+  const [asistente, setAsistente] = useState(false);
   const [invitacion, setInvitacion] = useState(null);
   const [avisos, setAvisos] = useState(false);
   const [temaOscuro, setTemaOscuro] = useState(() => document.documentElement.classList.contains('dark'));
@@ -268,7 +272,11 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
   async function registrarGastoIA(datos) {
     const cajaId = obtenerCajaUsuario(cajas, usuarioActual);
     const caja = cajaDe(cajaId);
-      const m = normalizarMovimientoCaja(nuevoMovimiento({ concepto: datos.concepto, monto: Number(datos.monto), moneda: datos.moneda || 'PYG', tasa: datos.tasa_cambio, caja: cajaId, tipo: 'Egreso', normalizado: false }), cajas);
+    // La IA puede detectar USD o BRL: sin cotización el gasto no se puede convertir a PYG (antes fallaba).
+    const monedaIA = datos.moneda || 'PYG';
+    const tasa = monedaIA === 'PYG' ? 1 : Number(datos.tasa_cambio) || await obtenerCotizacion(monedaIA, 'PYG');
+    if (!(tasa > 0)) throw new Error('No se pudo obtener la cotización. Cargá el gasto con Gasto rápido.');
+      const m = normalizarMovimientoCaja(nuevoMovimiento({ concepto: datos.concepto, monto: Number(datos.monto), moneda: monedaIA, tasa, caja: cajaId, tipo: 'Egreso', normalizado: false }), cajas);
       const importe = precision(m.importeCuenta, caja?.moneda || 'PYG');
       await operar(v => ({ ...v, movimientos: [m, ...v.movimientos], cajas: sumarCaja(v.cajas, cajaId, -importe) }), () => registrarMovimientoCajaOrg(espacioId, { idempotencia: clave(), tipo: 'pago', cuentaId: cajaId, importe, concepto: datos.concepto, tasaBase: caja?.moneda === 'PYG' ? null : caja?.tasa_base }), 'Guardado con éxito');
   }
@@ -308,7 +316,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
       <main className={styles.principal}>
         {formularioDeuda || <>
         <div className={styles.encabezado}><div><h1 className={styles.titulo}>{actual.label}</h1><p className={styles.subtitulo}>{subtitulos[pantalla]}</p></div><div className={styles.herramientas}>
-          {pantalla === 'inicio' ? <><Cotizacion moneda={moneda} /><Select aria-label="Moneda" className={styles.selectorCorto} value={moneda} onChange={e => setMoneda(e.target.value)}><option value="PYG"> PYG</option><option value="USD"> USD</option><option value="BRL"> BRL</option></Select><Button variante="secondary" onClick={() => setMagico(true)}><Sparkles size={16} />Gasto IA (Voz/Foto)</Button><Button onClick={() => abrir('gasto')}><Plus size={16} />Gasto rápido</Button></> : <span className={styles.secundario}>{mesActual()}</span>}
+          {pantalla === 'inicio' ? <><Cotizacion moneda={moneda} /><Select aria-label="Moneda" className={styles.selectorCorto} value={moneda} onChange={e => setMoneda(e.target.value)}><option value="PYG"> PYG</option><option value="USD"> USD</option><option value="BRL"> BRL</option></Select><Button variante="secondary" onClick={() => setMagico(true)}><Sparkles size={16} />Gasto IA (Voz/Foto)</Button><Button variante="secondary" onClick={() => setAsistente(true)}><Bot size={16} />Asistente IA</Button><Button onClick={() => abrir('gasto')}><Plus size={16} />Gasto rápido</Button></> : <span className={styles.secundario}>{mesActual()}</span>}
         </div></div>
         {pantalla === 'inicio' && <Inicio organizacion={{ cajas, movimientos, clientes, deudas: [], moneda, actor, perfiles, reposicionPorCaja: vista.reposicionPorCaja, porReponer: vista.porReponer, vencimientos: vista.vencimientos, reposicionDestacada: vista.reposicionDestacada, salud: vista.salud, hoy: new Date(), onTransferir: () => abrir('transferencia'), onNuevaCaja: () => abrir('caja'), onReponer: () => navegar('cuentas'), onNavegar: navegar }} />}
         {pantalla === 'historial' && <Historial organizacion={{ movimientos, cajas, perfiles, pendienteReponer: vista.porReponer, integrantes: personas, eventosFiltro: [...eventos.map(e => e.nombre), 'Gastos Diarios'], nombreCaja: id => (cajaDe(id)?.nombre || '').replace(/^Caja\s+/i, ''), onComprobante: m => abrir('comprobante', m), onEditar: m => abrirAuditoria(m), onRevertir: m => abrirAuditoria(m, true) }} />}
@@ -387,6 +395,9 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
         if (hecho) cerrar();
       }}><div className={styles.contexto}><Avatar nombre={perfilForm.nombre || actor} foto={perfilForm.foto} /><div className={styles.concepto}><p className={styles.nombre}>{perfilForm.nombre || actor} {perfilForm.apodo && <Estado tono="primary">{perfilForm.apodo}</Estado>}</p><p className={styles.secundario}>Integrante activo en {activo.nombre}</p></div></div><Field label="Nombre del usuario">{props => <Input {...props} value={perfilForm.nombre} onChange={e => setPerfilForm(f => ({ ...f, nombre: e.target.value }))} required maxLength={80} />}</Field><Field label="Apodo (aparece como etiqueta al lado del nombre)">{props => <Input {...props} value={perfilForm.apodo} onChange={e => setPerfilForm(f => ({ ...f, apodo: e.target.value }))} placeholder="Ej: @edi o Edi" maxLength={40} />}</Field><div className={styles.contexto}><label className={styles.actor}><Button type="button" variante="secondary" tamano="sm" onClick={() => document.getElementById('input-foto-usuario')?.click()}>Cambiar foto del usuario</Button><input id="input-foto-usuario" aria-label="Foto del usuario" type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) reducirImagen(f).then(foto => setPerfilForm(v => ({ ...v, foto }))).catch(avisarError); }} /></label>{rolActual === 'Admin' && <label className={styles.actor}><Button type="button" variante="secondary" tamano="sm" onClick={() => document.getElementById('input-foto-org')?.click()}>{`Cambiar foto de ${activo.nombre}`}</Button><input id="input-foto-org" aria-label={`Foto de la organización (${activo.nombre})`} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) reducirImagen(f).then(fotoOrg => setPerfilForm(v => ({ ...v, fotoOrg }))).catch(avisarError); }} /></label>}</div><div className={styles.acciones}><Button variante="secondary" onClick={cerrar}>Cancelar</Button><Button type="submit">Guardar perfil</Button></div></form></Modal>}
     {modal && !['transferencia', 'reversion', 'editarMovimiento', 'editarPendiente', 'eliminarPendiente', 'eliminarEvento', 'eliminarMiembro', 'archivarDeuda', 'perfil', 'deudaFinanciera', 'compraTarjeta', 'pagoCuota', 'pagoFijo', 'medioPago', 'prevision', 'archivarPrevision', 'archivarProgramado', 'cerrarCiclo', 'deshacerCierre'].includes(modal.tipo) && (modal.tipo === 'comprobante' ? <Modal titulo="Comprobante" onClose={cerrar} ancho="lg"><VistaPreviaComprobante documento={modal.datos} /></Modal> : <FormulariosPrototipo demo={false} actor={usuarioActual} personas={personas} reposicion={reposicionModal} eventos={eventos} clientes={clientes} previsiones={vista.previsiones} gastos={movimientos.filter(m => m.tipo === 'Egreso')} tipo={modal.tipo} datos={modal.datos} cajas={cajas} invitacion={invitacion} onGuardar={guardar} onClose={cerrar} />)}
+    {asistente && <Modal titulo="Asistente IA" onClose={() => setAsistente(false)} ancho="lg"><Suspense fallback={<p role="status">Cargando…</p>}>
+      <AsistenteGemini enModal usuarioActual={usuarioActual} monedaGlobal={moneda} saludFinanciera={vista.salud} {...contextoAsistente(vista)} />
+    </Suspense></Modal>}
     {magico && <IngresoMagico isOpen onClose={() => setMagico(false)} monedaGlobal={moneda} onConfirm={datos => registrarGastoIA(datos).catch(avisarError)} />}
     {avisos && <Modal titulo="Notificaciones" onClose={() => setAvisos(false)}><div className={styles.avisos}>{reposicionesAbiertas.map(r => <div key={r.id} className={styles.aviso}><p className={styles.nombre}>{r.estado === 'Enviado' ? 'Envío por confirmar' : 'Reposición pendiente'}</p><p className={styles.detalle}>{r.titulo} · {<Monto valor={r.monto} />} · {r.titular}</p></div>)}{pendientesRevision.length > 0 && <div className={styles.aviso}><p className={styles.nombre}>Gastos por revisar</p><p className={styles.detalle}>{pendientesRevision.length} gastos esperan tu revisión.</p></div>}{!cantidadAvisos && <p className={styles.texto}>Sin novedades.</p>}<Button className={styles.anchoCompleto} onClick={() => { setAvisos(false); navegar(pendientesRevision.length ? 'eventos' : 'cuentas'); }}>Revisar <ArrowUpRight size={16} /></Button></div></Modal>}
   </div>;

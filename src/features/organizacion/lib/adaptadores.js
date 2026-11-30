@@ -462,3 +462,23 @@ export function saludOrganizacion({ usuarioId, movimientos = [], cajas = [], deu
   const sueldoPropio = programados.filter(p => p.usuario_id === usuarioId).slice(0, 1);
   return calcularSaludFinanciera({ usuarioActual: { id: usuarioId }, deudas: compartidas, ingresos, gastos, gastosProgramados: sueldoPropio, participantes: integrantes }, new Date(conMediodia(hoy)));
 }
+
+/**
+ * Contexto compacto para el asistente (etapa 1g): últimos 60 días de movimientos vigentes con solo concepto, monto,
+ * fecha y tipo, más un resumen de préstamos y tarjetas. La versión familiar envía las listas completas.
+ */
+export function contextoAsistente(vista, hoy = fechaLocal()) {
+  const desde = new Date(`${hoy}T12:00:00`); desde.setDate(desde.getDate() - 60);
+  const limite = fechaLocal(desde);
+  const recorte = m => ({ concepto: m.concepto, monto: m.monto, fecha: m.fecha, caja: m.cajaNombre || '' });
+  const recientes = (vista.movimientos || []).filter(m => !m.anulado && m.fecha >= limite);
+  return {
+    gastos: recientes.filter(m => m.tipo === 'Egreso').slice(0, 80).map(recorte),
+    ingresos: recientes.filter(m => m.tipo === 'Ingreso').slice(0, 40).map(recorte),
+    compromisos: [...(vista.prestamos || []), ...(vista.tarjetas || [])].map(d => {
+      const cuota = d.cuotas_detalle?.find(c => c.estado === 'pendiente');
+      return { titulo: d.titulo, tipo: d.tipo, moneda: d.moneda, cuota_pendiente: cuota ? Math.max(0, cuota.monto_cuota - cuota.monto_abonado) : 0,
+        vence: cuota?.fecha_vencimiento || null, cuotas_atrasadas: d.mora?.cuotas || 0 };
+    }),
+  };
+}
