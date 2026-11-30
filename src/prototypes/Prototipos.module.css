@@ -29,7 +29,7 @@
 .detalle { font-size:.75rem; color:var(--text-muted); margin-top:8px; }
 .anchoCompleto { width:100%; }
 @media(min-width:1024px) { .contenedor { padding-left:232px; } .barraMovil { display:none; } .soloEscritorio { display:block; } .principal { padding-bottom:32px; } }
-@media(max-width:767px) { .breadcrumb { padding:12px 16px; } .breadcrumb .ruta { display:none; } .principal { padding:24px 16px 110px; } .herramientas { width:100%; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); } .herramientas>* { min-width:0; } .herramientas>button { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .encabezado { gap:16px; } }
+@media(max-width:767px) { .breadcrumb { padding:12px 16px; } .breadcrumb .ruta { display:none; } .principal { padding:20px 16px 110px; } .encabezado { gap:14px; } .herramientas { width:100%; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; } .herramientas>* { min-width:0; width:100%; } .herramientas .selectorCorto { width:100%; } .herramientas>button { width:100%; padding-inline:10px; font-size:.8125rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .herramientas>button[class*="solido"] { grid-column:1 / -1; } }
 .toast { background:var(--bg-elevated); color:var(--text-main); border:1px solid var(--border-subtle); border-radius:var(--radius-base); }
 /* Avisos persistentes (etapa 1h): punto de "sin leer" y acento por tipo. */
 .sinLeer { display:inline-block; width:8px; height:8px; margin-right:8px; border-radius:50%; background:var(--accent); vertical-align:middle; }
