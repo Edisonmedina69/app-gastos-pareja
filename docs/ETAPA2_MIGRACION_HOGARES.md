@@ -1,6 +1,6 @@
 # Etapa 2 — Migración de hogares a organización
 
-Estado: **herramientas listas y ensayadas en local** con datos sintéticos (`supabase/tests/run_migracion_hogares.py`, 38 verificaciones) y con una **copia anonimizada de producción** (30/11/2026, ver abajo). No se ejecutó nada en producción.
+Estado: **herramientas listas y ensayadas en local** con datos sintéticos (`supabase/tests/run_migracion_hogares.py`, 38 verificaciones) y con una **copia anonimizada de producción** (30/11/2026, ver abajo). Herramientas aplicadas en producción y simuladas el 30/11/2026 (13 hogares migrarían sin diferencias, 4 omitidos, 0 errores); **ningún hogar migrado todavía**.
 
 ## Qué hace `migrar_hogar_org(espacio)`
 
