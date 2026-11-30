@@ -320,3 +320,11 @@ test('invitaciones: solo las vigentes (sin revocar, sin vencer y con usos)', asy
   ], '2026-11-30');
   assert.deepEqual(r, [{ id: 'i1', rol: 'Cargar y ver', usos: 1, maxUsos: 2, vence: '2026-12-05' }]);
 });
+
+test('saldo de apertura (ajuste): tipo propio con su signo; no cuenta como ingreso ni egreso', () => {
+  const [salida, entrada] = adaptarMovimientos([
+    { id: 'a1', tipo: 'ajuste', concepto: 'Saldo de apertura', cuenta_id: 'c1', importe_firmado: -4850000, importe_base_firmado: -4850000, registrado_por: 'u1', fecha_efectiva: '2026-12-01' },
+    { id: 'a2', tipo: 'ajuste', concepto: 'Saldo de apertura', cuenta_id: 'c2', importe_firmado: 270000, importe_base_firmado: 270000, registrado_por: 'u1', fecha_efectiva: '2026-12-01' },
+  ], {}, {});
+  assert.deepEqual([salida.tipo, salida.entrada, salida.monto, entrada.tipo, entrada.entrada], ['Ajuste', false, 4850000, 'Ajuste', true]);
+});

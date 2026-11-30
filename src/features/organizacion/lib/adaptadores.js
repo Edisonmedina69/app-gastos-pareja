@@ -66,6 +66,8 @@ export function adaptarCajas(filas = [], clavePorUsuario = {}) {
 
 function tipoMovimiento(f) {
   if (f.tipo === 'cobro') return 'Ingreso';
+  // Saldo de apertura de la migración (etapa 2): no es ingreso ni gasto, no entra en totales ni KPIs.
+  if (f.tipo === 'ajuste') return 'Ajuste';
   if (f.tipo === 'transferencia') return /^Reposición/.test(f.concepto || '') ? 'Reposición' : 'Transferencia';
   return /^Reposición/.test(f.concepto || '') ? 'Reposición' : 'Egreso';
 }
@@ -103,6 +105,7 @@ export function adaptarMovimientos(filas = [], clavePorUsuario = {}, eventosPorN
       caja: f.cuenta_id,
       monto: Math.abs(numero(f.importe_base_firmado)),
       importeCuenta: Math.abs(numero(f.importe_firmado)),
+      entrada: numero(f.importe_firmado) > 0,
       cuentaDestinoId: f.cuenta_destino_id || undefined,
       importeDestino: f.cuenta_destino_id ? Math.abs(numero(f.importe_destino)) : undefined,
       moneda: 'PYG',
