@@ -53,6 +53,8 @@ try:
         raise RuntimeError('Postgres local no inició')
     sql(stubs)
     sql(schema.split(migration)[0])
+    # Como en producción: el esquema respaldo ya existe con respaldos anteriores que nunca se tocan.
+    sql("create schema respaldo; create table respaldo.espacios_20261127(id uuid); insert into respaldo.espacios_20261127 values (gen_random_uuid());")
     antes = dump()
     sql(migration)
     salida = sql((root / 'supabase/tests/migracion_hogares_test.sql').read_text())
@@ -60,6 +62,7 @@ try:
     assert oks >= MINIMO, f'Se esperaban {MINIMO} verificaciones, hubo {oks}'
     sql(rollback)
     assert dump() == antes, 'El rollback no restauró el esquema previo'
+    assert sql('select count(*) from respaldo.espacios_20261127;').stdout.strip().splitlines()[-2].strip() == '1', 'El rollback tocó respaldos anteriores'
     sql(migration)
     sql(rollback)
     print(f'OK: {oks} verificaciones de la migración de hogares; rollback restaura el esquema previo')

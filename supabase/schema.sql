@@ -5537,7 +5537,8 @@ set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
 -- Respaldo previo por hogar (solo service_role): copia exacta de las filas familiares antes de migrar.
-create schema respaldo;
+-- El esquema ya existe en producción con respaldos anteriores (27/11/2026): se reutiliza sin tocar esas tablas.
+create schema if not exists respaldo;
 revoke all on schema respaldo from public, anon, authenticated;
 grant usage on schema respaldo to service_role;
 do $$ declare t text; begin

@@ -229,5 +229,16 @@ begin
 end $$;
 drop table public.org_migracion_origen;
 drop table public.org_migraciones;
-drop schema respaldo cascade;
+-- Solo las tablas de esta migración: el esquema respaldo conserva los respaldos anteriores.
+drop table respaldo.espacios;
+drop table respaldo.perfiles;
+drop table respaldo.espacio_miembros;
+drop table respaldo.gastos;
+drop table respaldo.ingresos_mensuales;
+drop table respaldo.deudas_maestras;
+drop table respaldo.cuotas_detalle;
+drop table respaldo.gastos_programados;
+drop table respaldo.ingresos_programados;
+drop table respaldo.historial_salarios;
+drop table respaldo.notificaciones;
 commit;
