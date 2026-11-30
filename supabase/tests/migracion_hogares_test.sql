@@ -113,7 +113,8 @@ select pg_temp.check((:'res'::jsonb->'omitidos') @> '[{"tabla":"deudas_maestras"
 select pg_temp.check((select monto=100000 from public.org_previsiones where espacio_id=:'A' and nombre='Ocio') and exists(select 1 from public.org_prevision_gastos g join public.org_previsiones p on p.id=g.prevision_id where p.nombre='Ocio' and p.espacio_id=:'A')
   and exists(select 1 from public.org_operaciones where espacio_id=:'A' and concepto='Cine'),'presupuesto → previsión; el gasto [B: Ocio] queda vinculado y sin prefijo');
 select pg_temp.check((select debito_movimiento_id is not null and fecha_vencimiento > (date_trunc('month', current_date) + interval '1 month')::date - 1 and nro_cuenta='001-1' and nombre_titular='Tigo S.A.' from public.org_deudas where espacio_id=:'A' and titulo='Internet'),'gasto fijo pagado este mes queda al día, con su cuenta');
-select pg_temp.check((:'res'::jsonb->'omitidos') @> '[{"motivo":"Gasto fijo de monto variable (sin monto)"},{"motivo":"Previsión en otra moneda, sin monto o repetida"},{"motivo":"Sueldo en otra moneda o con datos inválidos"}]','fijo variable, previsión en BRL y sueldo en USD quedan informados como omitidos');
+select pg_temp.check((:'res'::jsonb->'omitidos') @> '[{"motivo":"Previsión en otra moneda, sin monto o repetida"},{"motivo":"Sueldo en otra moneda o con datos inválidos"}]','previsión en BRL y sueldo en USD quedan informados como omitidos');
+select pg_temp.check((select monto=0 and not debito_automatico and medio_codigo='efectivo' from public.org_deudas where espacio_id=:'A' and titulo='Luz'),'un gasto fijo de monto variable se migra con monto 0');
 select id as sueldo from public.org_ingresos_programados where espacio_id=:'A' and descripcion='Sueldo Ana' \gset
 select pg_temp.check((select p.beneficiario_usuario_id='80000000-0000-4000-8000-000000000001' and c.nombre='Caja de Ana' and p.monto_descuento=350000 and p.concepto_descuento='Descuento automático' from public.org_ingresos_programados p join public.org_cuentas c on c.id=p.caja_id where p.id=:'sueldo'),'sueldo con beneficiario, caja y descuento');
 select pg_temp.check(exists(select 1 from public.org_ingreso_acreditaciones where ingreso_programado_id=:'sueldo' and periodo=date_trunc('month', current_date)::date),'el sueldo ya cobrado este mes queda acreditado (no se cobra dos veces)');
@@ -133,6 +134,14 @@ reset role;
 select pg_temp.como(1); select public.seleccionar_espacio(:'A');
 select public.pagar_cuota_deuda_org(:'A',gen_random_uuid(),(select id from public.org_deuda_cuotas where deuda_id=:'auto' and numero=2),1000000);
 select pg_temp.check(public.acreditar_ingresos_programados_org(:'A')=0,'la acreditación automática no repite el sueldo del mes');
+select id as luz from public.org_deudas where espacio_id=:'A' and titulo='Luz' \gset
+select id as caja_ana from public.org_cuentas where espacio_id=:'A' and nombre='Caja de Ana' \gset
+select pg_temp.check(pg_temp.rechaza(format($$select public.pagar_deuda_org(%L,gen_random_uuid(),%L)$$,:'A',:'luz'),'mayor a cero'),'un fijo variable exige el monto real al pagar');
+select public.pagar_deuda_org(:'A',gen_random_uuid(),:'luz',null,null,null,null,185000);
+select pg_temp.check((select debito_movimiento_id is not null from public.org_deudas where id=:'luz'),'un fijo variable se paga con el monto de la factura');
+select pg_temp.check(pg_temp.rechaza(format($$select public.guardar_deuda_org(%L,null,'Agua',0,current_date+5,true,%L)$$,:'A',:'caja_ana'),'monto variable no puede tener débito'),'un fijo variable no admite débito automático');
+select public.guardar_deuda_org(:'A',null,'Agua',0,current_date+5);
+select pg_temp.check((select monto=0 from public.org_deudas where espacio_id=:'A' and titulo='Agua'),'se puede crear un gasto fijo de monto variable');
 select id as caja_ana from public.org_cuentas where espacio_id=:'A' and nombre='Caja de Ana' \gset
 select public.ajustar_movimiento_caja_org(:'A',gen_random_uuid(),(select o.id from public.org_operaciones o join public.org_apuntes a on a.operacion_id=o.id where o.espacio_id=:'A' and o.tipo='ajuste' and a.cuenta_id=:'caja_ana'),'Tenía ese dinero');
 reset role;

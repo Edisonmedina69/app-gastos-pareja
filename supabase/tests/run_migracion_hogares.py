@@ -5,7 +5,7 @@ import uuid
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
-MINIMO = 33
+MINIMO = 38
 container = 'migracion-hogares-' + uuid.uuid4().hex[:10]
 version = '20261209120000_migracion_hogares'
 # Sustitutos mínimos de auth/storage/extensions; el resto sale del esquema documentado.

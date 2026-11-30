@@ -5826,14 +5826,10 @@ begin
       insert into public.org_migracion_origen(origen_tabla, origen_id, espacio_id, destino_tabla, destino_id, moneda, monto)
         values('gastos_programados', r.id, p_espacio, 'org_previsiones', v_op, r.moneda, r.monto);
     else
-      if r.monto <= 0 then
-        insert into public.org_migracion_origen(origen_tabla, origen_id, espacio_id, destino_tabla) values('gastos_programados', r.id, p_espacio, null);
-        v_omitidos := v_omitidos || jsonb_build_object('tabla', 'gastos_programados', 'id', r.id, 'motivo', 'Gasto fijo de monto variable (sin monto)');
-        continue;
-      end if;
+      -- Monto variable (0 en la app familiar): gasto fijo de monto variable.
       insert into public.org_deudas(espacio_id, titulo, monto, moneda, fecha_vencimiento, frecuencia, activa, creado_por, medio_codigo,
           tipo_cuenta, alias_cuenta, nro_cuenta, nombre_titular, ci_titular)
-        values(p_espacio, left(trim(r.concepto), 120), case when r.moneda = 'PYG' then round(r.monto) else round(r.monto, 2) end,
+        values(p_espacio, left(trim(r.concepto), 120), greatest(case when r.moneda = 'PYG' then round(r.monto) else round(r.monto, 2) end, 0),
           case when r.moneda in ('PYG','USD','BRL') then r.moneda else 'PYG' end,
           public.proximo_dia_mes_org(current_date, least(greatest(r.dia_recurrencia, 1), 31)), 'mensual', r.activo, v_admin, public.migracion_medio_org(r.medio_pago),
           case when r.medio_pago = 'transferencia' and r.tipo_cuenta in ('alias','nro_cuenta') then r.tipo_cuenta end,
@@ -6108,6 +6104,116 @@ begin
     values(p_espacio_id_esperado, auth.uid(), 'operaciones', v_o.id, 'ajustar',
       jsonb_build_object('motivo', trim(p_motivo), 'monto_anterior', v_anterior, 'monto_nuevo', p_nuevo_importe, 'reemplazo', v_nueva));
   return v_nueva;
+end $$;
+
+-- Gastos fijos de monto variable (6 de 43 en producción): monto 0, sin débito automático; se pagan con el monto real.
+alter table public.org_deudas drop constraint org_deudas_monto_check,
+  add constraint org_deudas_monto_check check (monto > 0 or (tipo = 'fijo' and monto = 0 and not debito_automatico));
+create or replace function public.guardar_deuda_org(
+  p_espacio_id_esperado uuid, p_id uuid, p_titulo text, p_monto numeric, p_fecha_vencimiento date,
+  p_debito_automatico boolean default false, p_caja_debito_id uuid default null,
+  p_frecuencia text default 'mensual', p_moneda text default 'PYG'
+) returns uuid language plpgsql security definer set search_path = '' as $$
+declare v_id uuid;
+begin
+  perform public.validar_contexto(p_espacio_id_esperado);
+  if not public.tiene_permiso(p_espacio_id_esperado,'gastos', case when p_id is null then 'crear' else 'editar' end) then
+    raise exception 'No tenés permiso para gestionar deudas' using errcode = '42501';
+  end if;
+  -- Monto 0 = gasto fijo de monto variable (como en la parte familiar): se paga con el monto real de cada factura.
+  if coalesce(p_monto, 0) = 0 then
+    if coalesce(p_debito_automatico, false) then raise exception 'Un gasto fijo de monto variable no puede tener débito automático' using errcode = '22023'; end if;
+  else
+    perform public.validar_importe_tasa_org(p_moneda, p_monto, case when p_moneda = 'PYG' then 1 else 2 end, 'deuda');
+  end if;
+  if coalesce(p_debito_automatico,false) and not exists (
+    select 1 from public.org_cuentas where espacio_id = p_espacio_id_esperado and id = p_caja_debito_id and activa
+  ) then raise exception '¿De qué caja se debita? Elegí una caja activa' using errcode = '22023'; end if;
+  if p_id is null then
+    insert into public.org_deudas(espacio_id, titulo, monto, moneda, fecha_vencimiento, frecuencia, debito_automatico, caja_debito_id, creado_por)
+      values(p_espacio_id_esperado, trim(p_titulo), coalesce(p_monto, 0), p_moneda, p_fecha_vencimiento, p_frecuencia,
+        coalesce(p_debito_automatico,false), case when p_debito_automatico then p_caja_debito_id end, auth.uid())
+      returning id into v_id;
+  else
+    update public.org_deudas set titulo = trim(p_titulo), monto = coalesce(p_monto, 0), moneda = p_moneda, fecha_vencimiento = p_fecha_vencimiento,
+        frecuencia = p_frecuencia, debito_automatico = coalesce(p_debito_automatico,false),
+        caja_debito_id = case when p_debito_automatico then p_caja_debito_id end
+      where espacio_id = p_espacio_id_esperado and id = p_id and activa and tipo = 'fijo' returning id into v_id;
+    if v_id is null then raise exception 'Deuda inexistente' using errcode = '22023'; end if;
+  end if;
+  return v_id;
+end $$;
+
+create or replace function public.generar_avisos_org(p_espacio_id_esperado uuid)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare v_total integer := 0; v_n integer; v_mes date := date_trunc('month', current_date)::date;
+begin
+  perform public.validar_contexto(p_espacio_id_esperado);
+  if not public.tiene_permiso(p_espacio_id_esperado,'finanzas','ver') then return 0; end if;
+
+  -- Cuotas de préstamos y ciclos de tarjeta con saldo que vencen hoy o en los próximos 2 días.
+  insert into public.org_avisos(espacio_id, tipo, titulo, mensaje, clave)
+    select p_espacio_id_esperado, 'alerta', 'Vencimiento',
+      left(case when d.tipo = 'tarjeta' then 'Pago de "' || d.titulo || '"' else 'Cuota ' || c.numero || ' de "' || d.titulo || '"' end
+        || case c.fecha_vencimiento - current_date when 0 then ' vence hoy' when 1 then ' vence mañana' else ' vence en 2 días' end
+        || ' · ' || public.formato_monto_org(c.saldo_inicial + c.compras - c.abonado, d.moneda), 300),
+      'venc:' || c.id || ':' || c.fecha_vencimiento
+    from public.org_deuda_cuotas c join public.org_deudas d on d.id = c.deuda_id
+    where c.espacio_id = p_espacio_id_esperado and d.activa and c.estado = 'pendiente'
+      and c.saldo_inicial + c.compras - c.abonado > 0 and c.fecha_vencimiento between current_date and current_date + 2
+    on conflict (espacio_id, clave) do nothing;
+  get diagnostics v_n = row_count; v_total := v_total + v_n;
+
+  -- Cuotas de préstamos ya vencidas sin pagar (mora): un aviso por cuota.
+  insert into public.org_avisos(espacio_id, tipo, titulo, mensaje, clave)
+    select p_espacio_id_esperado, 'alerta', 'Cuota atrasada',
+      left('Cuota ' || c.numero || ' de "' || d.titulo || '" venció el ' || to_char(c.fecha_vencimiento, 'DD/MM')
+        || ' · ' || public.formato_monto_org(c.saldo_inicial - c.abonado, d.moneda), 300),
+      'mora:' || c.id
+    from public.org_deuda_cuotas c join public.org_deudas d on d.id = c.deuda_id
+    where c.espacio_id = p_espacio_id_esperado and d.activa and d.tipo in ('prestamo_fijo','prestamo_flexible')
+      and c.estado = 'pendiente' and c.fecha_vencimiento < current_date
+    on conflict (espacio_id, clave) do nothing;
+  get diagnostics v_n = row_count; v_total := v_total + v_n;
+
+  -- Gastos fijos con pago manual que vencen hoy o en los próximos 2 días (pagar mueve el vencimiento al mes siguiente).
+  insert into public.org_avisos(espacio_id, tipo, titulo, mensaje, clave)
+    select p_espacio_id_esperado, 'info', 'Gasto fijo por pagar',
+      left('"' || d.titulo || '"' || case d.fecha_vencimiento - current_date when 0 then ' vence hoy' when 1 then ' vence mañana' else ' vence en 2 días' end
+        || ' · ' || case when d.monto = 0 then 'monto variable' else public.formato_monto_org(d.monto, d.moneda) end, 300),
+      'fijo:' || d.id || ':' || d.fecha_vencimiento
+    from public.org_deudas d
+    where d.espacio_id = p_espacio_id_esperado and d.activa and d.tipo = 'fijo' and not d.debito_automatico
+      and d.fecha_vencimiento between current_date and current_date + 2
+    on conflict (espacio_id, clave) do nothing;
+  get diagnostics v_n = row_count; v_total := v_total + v_n;
+
+  -- Previsiones que superaron su límite este mes (gastos vinculados no anulados).
+  insert into public.org_avisos(espacio_id, tipo, titulo, mensaje, clave)
+    select p_espacio_id_esperado, 'alerta', 'Previsión excedida',
+      left('"' || p.nombre || '" superó su límite de ' || public.formato_monto_org(p.monto, 'PYG') || ' este mes', 300),
+      'prev:' || p.id || ':' || to_char(v_mes, 'YYYY-MM')
+    from public.org_previsiones p
+    where p.espacio_id = p_espacio_id_esperado and p.activa and p.monto < (
+      select coalesce(sum(-a.importe_base_firmado), 0) from public.org_prevision_gastos g
+        join public.org_operaciones o on o.id = g.operacion_id
+        join public.org_apuntes a on a.operacion_id = o.id
+      where g.prevision_id = p.id and o.fecha_efectiva >= v_mes
+        and not exists (select 1 from public.org_operaciones r where r.reversa_de = o.id))
+    on conflict (espacio_id, clave) do nothing;
+  get diagnostics v_n = row_count; v_total := v_total + v_n;
+
+  -- Sueldos e ingresos programados acreditados este mes: aviso para su beneficiario (o para todos).
+  insert into public.org_avisos(espacio_id, usuario_id, tipo, titulo, mensaje, clave)
+    select p_espacio_id_esperado, i.beneficiario_usuario_id, 'exito', 'Ingreso acreditado',
+      left('"' || i.descripcion || '" se acreditó · ' || public.formato_monto_org(i.monto, i.moneda), 300),
+      'acred:' || i.id || ':' || to_char(a.periodo, 'YYYY-MM')
+    from public.org_ingreso_acreditaciones a join public.org_ingresos_programados i on i.id = a.ingreso_programado_id
+    where a.espacio_id = p_espacio_id_esperado and a.periodo = v_mes
+      and not exists (select 1 from public.org_operaciones r where r.reversa_de = a.operacion_id)
+    on conflict (espacio_id, clave) do nothing;
+  get diagnostics v_n = row_count; v_total := v_total + v_n;
+  return v_total;
 end $$;
 
 revoke all on function public.migracion_clave_org(text), public.migracion_asentar_org(uuid,text,text,date,text,text,uuid,uuid,numeric,text), public.migracion_medio_org(text), public.verificar_migracion_hogar_org(uuid), public.migrar_hogar_org(uuid) from public, anon, authenticated;
