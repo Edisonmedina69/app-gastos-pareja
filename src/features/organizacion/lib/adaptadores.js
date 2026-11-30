@@ -280,7 +280,8 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
       ...raw.deudas.filter(d => !d.activa).map(d => ({ id: d.id, titulo: d.titulo, monto: numero(d.monto), detalle: `Finalizado · ${fechaCorta(d.fecha_vencimiento)}` })),
       ...todosPrestamos.filter(d => d.finalizado).map(d => ({ id: d.id, titulo: d.titulo, monto: d.totalPagado, detalle: `${d.cuotas_detalle.length} de ${d.cuotas_detalle.length} cuotas · Finalizado el ${fechaCorta(d.cuotas_detalle.at(-1)?.fecha_vencimiento)}` })),
     ],
-    programados: ingresosMensualesDesdeCuentas(clientes),
+    // Sueldos e ingresos programados reales (etapa 1e) con su acreditación del mes.
+    ...adaptarIngresosProgramados(raw.ingresosProgramados, raw.acreditaciones, raw.historialSalarios, movimientos, cajas, equipo.clavePorUsuario, hoy),
     detalleVencidas: vencidas === 1 ? '1 mensualidad vencida' : `${vencidas} mensualidades vencidas`,
     fotoEspacio: raw.fotoEspacio || '',
   };
@@ -399,4 +400,32 @@ export function adaptarPrevisiones(previsiones = [], vinculos = [], movimientos 
     para_quien: p.responsable_usuario_id ? clavePorUsuario[p.responsable_usuario_id] || 'Ex integrante' : 'Ambos',
     consumido: consumo.get(p.id) || 0,
   }));
+}
+
+/**
+ * Sueldos e ingresos programados en la forma de PanelIngresosFijos y PanelHistorialSalarial.
+ * Cobrado este mes: acreditación del mes cuyo cobro sigue vigente (no anulado). Pendiente: día de cobro alcanzado y sin cobro.
+ */
+export function adaptarIngresosProgramados(programados = [], acreditaciones = [], historial = [], movimientos = [], cajas = [], clavePorUsuario = {}, hoy = fechaLocal()) {
+  const periodo = `${hoy.slice(0, 7)}-01`;
+  const vigentes = new Set(movimientos.filter(m => !m.anulado).map(m => m.id));
+  const lista = (programados || []).map(p => {
+    const acreditacion = (acreditaciones || []).find(a => a.ingreso_programado_id === p.id && String(a.periodo).slice(0, 10) === periodo);
+    const cobradoEsteMes = Boolean(acreditacion && vigentes.has(acreditacion.operacion_id));
+    return {
+      id: p.id, descripcion: p.descripcion, monto: numero(p.monto), moneda: p.moneda || 'PYG', dia_recurrencia: Number(p.dia_recurrencia),
+      solo_dias_habiles: p.solo_dias_habiles !== false, ajuste_dia_habil: p.ajuste_dia_habil || 'anterior', categoria: p.categoria || 'Sueldo',
+      caja_id: p.caja_id, caja: (cajas.find(c => c.id === p.caja_id)?.nombre || '').replace(/^Caja\s+/i, '') || 'asignada',
+      usuario_id: p.beneficiario_usuario_id || null, beneficiario: p.beneficiario_usuario_id ? clavePorUsuario[p.beneficiario_usuario_id] || 'Ex integrante' : '',
+      monto_descuento: numero(p.monto_descuento), concepto_descuento: p.concepto_descuento || '', cobradoEsteMes,
+    };
+  });
+  const programadoPorId = Object.fromEntries(lista.map(p => [p.id, p]));
+  return {
+    programados: lista,
+    historialSalarios: (historial || []).map(h => ({
+      id: h.id, created_at: h.created_at, monto_anterior: numero(h.monto_anterior), monto_nuevo: numero(h.monto_nuevo), moneda: h.moneda || 'PYG',
+      motivo: programadoPorId[h.ingreso_programado_id] ? `${h.motivo} · ${programadoPorId[h.ingreso_programado_id].descripcion}` : h.motivo,
+    })),
+  };
 }

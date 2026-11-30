@@ -89,3 +89,13 @@ export const guardarPrevisionOrg = (espacioId, { id = null, nombre, monto, respo
 export const archivarPrevisionOrg = (espacioId, id) => supabase.rpc('archivar_prevision_org', { p_espacio_id_esperado: espacioId, p_id: id });
 export const registrarGastoPrevisionOrg = (espacioId, { idempotencia, previsionId, cuentaId, importe, concepto, medio = 'transferencia', comprobante = null, tasaBase = null, pedirReposicion = false }) =>
   supabase.rpc('registrar_gasto_prevision_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_prevision_id: previsionId, p_cuenta_id: cuentaId, p_importe: importe, p_concepto: concepto, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_pedir_reposicion: pedirReposicion });
+
+// Etapa 1e: sueldos e ingresos programados (acreditación por día hábil) e historial salarial.
+export const listarIngresosProgramadosOrg = espacioId => supabase.from('org_ingresos_programados').select('*').eq('espacio_id', espacioId).eq('activo', true).order('dia_recurrencia');
+export const listarAcreditacionesOrg = espacioId => supabase.from('org_ingreso_acreditaciones').select('ingreso_programado_id,periodo,operacion_id,operacion_descuento_id').eq('espacio_id', espacioId);
+export const listarHistorialSalariosOrg = espacioId => supabase.from('org_historial_salarios').select('*').eq('espacio_id', espacioId).order('created_at', { ascending: false });
+export const guardarIngresoProgramadoOrg = (espacioId, { id = null, descripcion, monto, dia, cajaId, beneficiarioUsuarioId = null, categoria = 'Sueldo', soloDiasHabiles = true, ajusteDiaHabil = 'anterior', montoDescuento = 0, conceptoDescuento = null }) =>
+  supabase.rpc('guardar_ingreso_programado_org', { p_espacio_id_esperado: espacioId, p_id: id, p_descripcion: descripcion, p_monto: monto, p_dia: dia, p_caja_id: cajaId, p_beneficiario_usuario_id: beneficiarioUsuarioId, p_categoria: categoria, p_solo_dias_habiles: soloDiasHabiles, p_ajuste_dia_habil: ajusteDiaHabil, p_monto_descuento: montoDescuento, p_concepto_descuento: conceptoDescuento || null });
+export const archivarIngresoProgramadoOrg = (espacioId, id) => supabase.rpc('archivar_ingreso_programado_org', { p_espacio_id_esperado: espacioId, p_id: id });
+export const acreditarIngresoProgramadoOrg = (espacioId, { idempotencia, id }) => supabase.rpc('acreditar_ingreso_programado_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id });
+export const acreditarIngresosProgramadosOrg = espacioId => supabase.rpc('acreditar_ingresos_programados_org', { p_espacio_id_esperado: espacioId });

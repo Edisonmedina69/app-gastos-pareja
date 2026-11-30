@@ -239,3 +239,23 @@ test('previsiones: consumo del mes con gastos vinculados no anulados y destinata
   const r = adaptarPrevisiones(previsiones, vinculos, movimientos, { u2: 'Edison' }, '2026-11');
   assert.deepEqual(r.map(p => [p.nombre, p.concepto, p.monto, p.para_quien, p.consumido]), [['Oficina', 'Oficina', 1000000, 'Ambos', 600000], ['Viáticos', 'Viáticos', 300000, 'Edison', 120000]]);
 });
+
+test('sueldos programados: cobrado del mes con cobro vigente, beneficiario por clave e historial con descripción', async () => {
+  const { adaptarIngresosProgramados } = await import('./adaptadores.js');
+  const programados = [
+    { id: 's1', descripcion: 'Sueldo Edison', monto: '4000000', moneda: 'PYG', dia_recurrencia: 1, solo_dias_habiles: false, ajuste_dia_habil: 'anterior', categoria: 'Sueldo', caja_id: 'c2', beneficiario_usuario_id: 'u2', monto_descuento: '350000', concepto_descuento: 'Cuota préstamo' },
+    { id: 's2', descripcion: 'Alquiler cochera', monto: 500000, moneda: 'PYG', dia_recurrencia: 10, caja_id: 'cp', beneficiario_usuario_id: null, monto_descuento: 0 },
+    { id: 's3', descripcion: 'Honorarios', monto: 900000, dia_recurrencia: 5, caja_id: 'cp' },
+  ];
+  const acreditaciones = [
+    { ingreso_programado_id: 's1', periodo: '2026-11-01', operacion_id: 'op1' },
+    { ingreso_programado_id: 's2', periodo: '2026-11-01', operacion_id: 'op2' },
+    { ingreso_programado_id: 's3', periodo: '2026-10-01', operacion_id: 'op3' },
+  ];
+  const movimientos = [{ id: 'op1', anulado: false }, { id: 'op2', anulado: true }, { id: 'op3', anulado: false }];
+  const cajas = [{ id: 'c2', nombre: 'Caja de Edison' }, { id: 'cp', nombre: 'Caja Principal' }];
+  const historial = [{ id: 'h1', ingreso_programado_id: 's1', monto_anterior: 3500000, monto_nuevo: '4000000', moneda: 'PYG', motivo: 'Aumento Salarial', created_at: '2026-11-02T10:00:00Z' }];
+  const r = adaptarIngresosProgramados(programados, acreditaciones, historial, movimientos, cajas, { u2: 'Edison' }, '2026-11-27');
+  assert.deepEqual(r.programados.map(p => [p.id, p.cobradoEsteMes, p.caja, p.beneficiario, p.monto_descuento]), [['s1', true, 'de Edison', 'Edison', 350000], ['s2', false, 'Principal', '', 0], ['s3', false, 'Principal', '', 0]]);
+  assert.deepEqual(r.historialSalarios.map(h => [h.motivo, h.monto_anterior, h.monto_nuevo]), [['Aumento Salarial · Sueldo Edison', 3500000, 4000000]]);
+});
