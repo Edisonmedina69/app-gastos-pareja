@@ -18,7 +18,9 @@ export default function EventosOrganizacion({
   onEliminarEvento,
   onComprobante,
   onAprobar,
-  onTransferir
+  onTransferir,
+  roles = {},
+  soloLectura = false
 }) {
   const { opcionesPorGrupo } = useCatalogos();
   const nombreTipo = tipo => opcionesPorGrupo.tipo_evento?.find(o => o.value === tipo)?.label || tipo;
@@ -46,9 +48,10 @@ export default function EventosOrganizacion({
   }
 
   if (evento) {
-    const involucrado = evento.involucrados.includes(actor);
+    // Solo ver consulta el evento sin seleccionar ni aprobar, igual que un involucrado.
+    const involucrado = evento.involucrados.includes(actor) || soloLectura;
     const todosIntegrantes = Object.keys(perfiles);
-    const revisores = todosIntegrantes.filter(p => !evento.involucrados.includes(p));
+    const revisores = todosIntegrantes.filter(p => !evento.involucrados.includes(p) && roles[p] !== 'Solo ver');
     const textoRevisores = revisores.length > 0
       ? `Revisa ${revisores.map(r => perfiles[r]?.nombre || r).join(' o ')}`
       : 'Requiere otro integrante no involucrado para dar OK';
@@ -69,7 +72,7 @@ export default function EventosOrganizacion({
             <span className={styles.meta}>{fecha(evento.fecha)} · {nombreTipo(evento.tipo)}</span>
           </div>
         </div>
-        {onEliminarEvento && <Button variante="ghost" aria-label={`Eliminar evento ${evento.nombre}`} onClick={() => onEliminarEvento(evento)}>
+        {!soloLectura && onEliminarEvento && <Button variante="ghost" aria-label={`Eliminar evento ${evento.nombre}`} onClick={() => onEliminarEvento(evento)}>
           <Trash2 size={16} />Eliminar evento
         </Button>}
       </div>
@@ -82,9 +85,9 @@ export default function EventosOrganizacion({
               <p className={styles.meta}>{textoRevisores}</p>
             </div>
           </div>
-          <Estado tono={involucrado ? 'warning' : 'success'}>{involucrado ? 'Requiere OK de otro integrante' : `Revisando como ${actor}`}</Estado>
+          <Estado tono={involucrado ? 'warning' : 'success'}>{soloLectura ? 'Solo lectura' : involucrado ? 'Requiere OK de otro integrante' : `Revisando como ${actor}`}</Estado>
         </div>
-        {involucrado && <p className={styles.regla}><LockKeyhole size={16} />Participás en este evento. Otro integrante debe aprobar.</p>}
+        {involucrado && <p className={styles.regla}><LockKeyhole size={16} />{soloLectura ? 'Tenés acceso de solo lectura: podés ver los gastos y sus comprobantes.' : 'Participás en este evento. Otro integrante debe aprobar.'}</p>}
         <div className={styles.seleccion}>
           <label className={styles.checkbox}>
             <input aria-label="Seleccionar todo" type="checkbox" checked={!involucrado && elegibles.length > 0 && elegibles.every(g => seleccion.includes(g.id))} disabled={involucrado || !elegibles.length} onChange={e => setSeleccion(e.target.checked ? elegibles.map(g => g.id) : [])} />
@@ -114,12 +117,12 @@ export default function EventosOrganizacion({
             {(g.url || g.comprobante) && <Button variante="secondary" aria-label={`${g.url ? 'Ver documento adjunto' : 'Ver referencia de comprobante'} de ${g.concepto}`} onClick={() => onComprobante({ ...g, fecha: evento.fecha })}>
               <ReceiptText size={17} />{g.url ? 'Ver documento adjunto' : 'Ver referencia'}
             </Button>}
-            <Button variante="ghost" disabled={g.estado === 'Anulado'} onClick={() => onEditar?.(evento, g)}>
+            {!soloLectura && <><Button variante="ghost" disabled={g.estado === 'Anulado'} onClick={() => onEditar?.(evento, g)}>
               {g.movimientoId ? 'Editar / Ajustar' : 'Editar'}
             </Button>
             <Button variante="ghost" disabled={g.estado === 'Anulado'} onClick={() => onEliminar?.(evento, g)}>
               {g.movimientoId ? 'Anular / Eliminar' : 'Eliminar'}
-            </Button>
+            </Button></>}
             {g.auditoria?.map((a, i) => <p key={i} className={styles.auditoria}>{a.accion} · {a.actor} · {a.motivo}</p>)}
           </article>)}
           {!evento.gastos.length && <p className={styles.vacio}>Este evento aún no tiene gastos registrados.</p>}
@@ -146,7 +149,7 @@ export default function EventosOrganizacion({
           <SlidersHorizontal size={16} />Filtros
         </Button>
       </div>
-      <Button visual="solido" onClick={onNuevo}><Plus size={16} />Nuevo evento</Button>
+      {!soloLectura && <Button visual="solido" onClick={onNuevo}><Plus size={16} />Nuevo evento</Button>}
     </div>
     {mostrarFiltros && <div className={styles.filtrosCompactos}>
       <Select aria-label="Tipo de evento" value={tipo} onChange={e => { setTipo(e.target.value); setPagina(1); }}>
@@ -177,7 +180,7 @@ export default function EventosOrganizacion({
               <Button variante="secondary" tamano="sm" onClick={() => abrirDetalle(e.id)}>
                 Ver detalles <ArrowRight size={14} />
               </Button>
-              {onEliminarEvento && <Button variante="ghost" tamano="sm" aria-label={`Eliminar ${e.nombre}`} onClick={() => onEliminarEvento(e)}>
+              {!soloLectura && onEliminarEvento && <Button variante="ghost" tamano="sm" aria-label={`Eliminar ${e.nombre}`} onClick={() => onEliminarEvento(e)}>
                 Eliminar
               </Button>}
             </div>

@@ -124,7 +124,8 @@ export function adaptarMovimientos(filas = [], clavePorUsuario = {}, eventosPorN
       fecha,
       mes, anio,
       categoria: f.tipo === 'cobro' ? 'Ingresos' : 'Diarios',
-      evento: f.tipo === 'ajuste' ? '' : f.tipo === 'transferencia' && f.motivo && eventosPorNombre[f.motivo] ? f.motivo : 'Gastos Diarios',
+      // Los cobros no son gastos: se agrupan como Ingresos y no como Gastos Diarios.
+      evento: f.tipo === 'ajuste' ? '' : f.tipo === 'cobro' ? 'Ingresos' : f.tipo === 'transferencia' && f.motivo && eventosPorNombre[f.motivo] ? f.motivo : 'Gastos Diarios',
       medio: f.tipo === 'ajuste' ? '' : f.medio_codigo || 'transferencia',
       comprobante: f.comprobante_nro || '',
       pedirReposicion: Boolean(f.pedir_reposicion),

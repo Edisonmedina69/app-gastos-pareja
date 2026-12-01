@@ -28,6 +28,8 @@ export default function TarjetaDeuda({
   const cuotaActual = d.cuotas_detalle?.filter(c => c.estado === 'pendiente').sort((a, b) => new Date(a.fecha_vencimiento) - new Date(b.fecha_vencimiento))[0];
   const estaExpandida = deudaExpandida === d.id;
   const esMia = d.creador_id === usuarioActual?.id;
+  // Solo ver (organización) consulta sin acciones: el servidor rechazaría pagos, compras y ediciones.
+  const soloLectura = datosHogar?.rol === 'lectura';
   const creador = usuarios?.find(u => u.id === d.creador_id);
   const nombreCreador = creador ? creador.nombre : 'Pareja';
   const totalPagado = d.cuotas_detalle?.reduce((acc, c) => acc + Number(c.monto_abonado), 0) || 0;
@@ -52,15 +54,15 @@ export default function TarjetaDeuda({
           </span>
         </button>
         <div className={styles.accionesCabecera}>
-          {d.medio_pago === 'transferencia' ? <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} className={styles.botonMedioPago}>
+          {d.medio_pago === 'transferencia' ? <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} disabled={soloLectura} className={styles.botonMedioPago}>
               {d.tipo_cuenta === 'alias' && d.alias_cuenta ? <>Alias: {d.alias_cuenta}</> : d.tipo_cuenta === 'nro_cuenta' && d.nro_cuenta ? <>Cta: {d.nro_cuenta}{d.nombre_titular ? ` · ${d.nombre_titular}` : ''}</> : <>Transferencia</>} <Edit2 size={12} />
-            </button> : d.medio_pago === 'efectivo' ? <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} className={styles.botonMedioPago}>
+            </button> : d.medio_pago === 'efectivo' ? <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} disabled={soloLectura} className={styles.botonMedioPago}>
                Pago en efectivo <Edit2 size={12} />
-            </button> : <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} className={styles.botonMedioPago}>
+            </button> : <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} disabled={soloLectura} className={styles.botonMedioPago}>
               {d.medio_pago ? <NombreCatalogo grupo="medio_pago" codigo={d.medio_pago} /> : 'Sin medio de pago'} <Edit2 size={12} />
             </button>}
-          {onAuditarPago && d.cuotas_detalle?.some(c => Number(c.monto_abonado) > 0) && <button type="button" onClick={() => onAuditarPago(d, false)} className={styles.accion}>Ajustar pago</button>}
-          {(esMia || datosHogar.rol === 'superadmin' || datosHogar.rol === 'admin_hogar') && <span className={styles.accionesIconos}>
+          {!soloLectura && onAuditarPago && d.cuotas_detalle?.some(c => Number(c.monto_abonado) > 0) && <button type="button" onClick={() => onAuditarPago(d, false)} className={styles.accion}>Ajustar pago</button>}
+          {!soloLectura && (esMia || datosHogar.rol === 'superadmin' || datosHogar.rol === 'admin_hogar') && <span className={styles.accionesIconos}>
             <button type="button" onClick={() => iniciarEdicionDeuda(d)} title="Editar compromiso" aria-label={`Editar ${d.titulo}`} className={styles.iconoAccion}><Edit2 size={16} /></button>
             <button type="button" onClick={() => eliminarDeuda(d)} title="Eliminar compromiso" aria-label={`Eliminar ${d.titulo}`} className={styles.iconoAccion}><Trash2 size={16} /></button>
           </span>}
@@ -332,7 +334,7 @@ export default function TarjetaDeuda({
               <div>{etiquetaMonto}</div>
               <div className={styles.importe}>{<Monto valor={montoAPagar} moneda={d.moneda} />}</div>
             </div>
-            {pestana === 'activas' && cuotaActual && (d.alcance !== 'individual' || esMia) && (() => {
+            {!soloLectura && pestana === 'activas' && cuotaActual && (d.alcance !== 'individual' || esMia) && (() => {
           let mostrarCerrarCiclo = false;
           if (d.tipo === 'tarjeta_credito' && d.fecha_cierre_tarjeta) {
             const cierreActualStr = obtenerFechaCierreExacta(cuotaActual.fecha_vencimiento, d.fecha_cierre_tarjeta);
@@ -429,7 +431,7 @@ export default function TarjetaDeuda({
                         <span className={styles.estadoDeuda} data-tono={estadoVisual === 'pagado' ? undefined : estadoVisual === 'vencida' ? 'danger' : 'warning'}>
                           {c.estado === 'pagado' ? 'Pagada' : esVencida ? `Vencida · ${formatearFechaCorta(c.fecha_vencimiento)}` : `Vence ${formatearFechaCorta(c.fecha_vencimiento)}`}
                         </span>
-                        {d.tipo === 'tarjeta_credito' && c.estado === 'pagado' && c.numero_cuota === maxClosedNum && nextPendiente && <button type="button" onClick={e => {
+                        {!soloLectura && d.tipo === 'tarjeta_credito' && c.estado === 'pagado' && c.numero_cuota === maxClosedNum && nextPendiente && <button type="button" onClick={e => {
                   e.stopPropagation();
                   deshacerCierreTarjeta(d, c);
                 }} className={styles.accion}>
@@ -438,7 +440,7 @@ export default function TarjetaDeuda({
                       </div>
                       <div className={styles.importeCuota}>
                         <strong>{<Monto valor={c.monto_cuota} moneda={d.moneda} />}</strong>
-                        {c.estado === 'pendiente' && (d.alcance !== 'individual' || esMia) && <button type="button" onClick={e => {
+                        {!soloLectura && c.estado === 'pendiente' && (d.alcance !== 'individual' || esMia) && <button type="button" onClick={e => {
                   e.stopPropagation();
                   onAbonar(c, d);
                 }} className={`${styles.accion} ${styles.accionPrimaria}`}>

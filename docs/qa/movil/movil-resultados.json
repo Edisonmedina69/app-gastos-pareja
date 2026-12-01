@@ -1,0 +1,89 @@
+{
+  "resultados": [
+    [
+      "OK",
+      "M0 Inicio: sin desborde horizontal en 390 px"
+    ],
+    [
+      "OK",
+      "M0 Movim.: sin desborde horizontal en 390 px"
+    ],
+    [
+      "OK",
+      "M0 Ingresos: sin desborde horizontal en 390 px"
+    ],
+    [
+      "OK",
+      "M0 Deudas: sin desborde horizontal en 390 px"
+    ],
+    [
+      "OK",
+      "M0 Eventos: sin desborde horizontal en 390 px"
+    ],
+    [
+      "OK",
+      "M0 Equipo: sin desborde horizontal en 390 px"
+    ],
+    [
+      "OK",
+      "M0b el aviso de bienvenida aparece una sola vez y se cierra solo"
+    ],
+    [
+      "OK",
+      "M1 gasto rápido desde el celular"
+    ],
+    [
+      "OK",
+      "M2 doble toque en Guardar no duplica"
+    ],
+    [
+      "OK",
+      "M3 sin red: avisa, no guarda y conserva lo cargado; al volver la red guarda una sola vez"
+    ],
+    [
+      "OK",
+      "M4 cobrar a un cliente con comprobante adjunto"
+    ],
+    [
+      "OK",
+      "M5 pagar la cuota 2 del préstamo bancario"
+    ],
+    [
+      "OK",
+      "M6 cargar una compra con la tarjeta"
+    ],
+    [
+      "OK",
+      "M7 pagar una deuda fija (Internet)"
+    ],
+    [
+      "OK",
+      "M8 Cristian carga un gasto del viaje con foto desde el celular"
+    ],
+    [
+      "OK",
+      "M8b eliminar un gasto del viaje deja rastro (queda anulado, no se borra)"
+    ],
+    [
+      "OK",
+      "M9 Nelson revisa el viaje: ve el comprobante, da OK y transfiere"
+    ],
+    [
+      "OK",
+      "M10 Solo ver: la interfaz no ofrece acciones que el servidor le va a rechazar"
+    ],
+    [
+      "OK",
+      "M10b Solo ver: no tiene Gasto rápido ni Gasto IA"
+    ],
+    [
+      "OK",
+      "M10c Solo ver: puede abrir el comprobante del viaje y no cambia permisos del equipo"
+    ],
+    [
+      "OK",
+      "M11 el viaje no sugiere como revisora a quien solo puede ver"
+    ]
+  ],
+  "hallazgos": []
+}

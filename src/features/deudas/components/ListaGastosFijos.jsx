@@ -11,7 +11,8 @@ export default function ListaGastosFijos({
   abrirEdicionFijo,
   abrirEdicionMedioPago,
   abrirPagoFijo,
-  eliminarGastoFijo
+  eliminarGastoFijo,
+  soloLectura = false
 }) {
   return deudasFijas.length === 0 ? <div className={`glass-card ${styles.registro}`}>
         <Calendar size={40} />
@@ -19,7 +20,7 @@ export default function ListaGastosFijos({
         <p className={styles.texto}>
           Registrá tus servicios indispensables (agua, luz, internet) para tenerlos siempre a mano y simplificar tu control mensual.
         </p>
-        <div className={styles.fila}>
+        {!soloLectura && <div className={styles.fila}>
           <button onClick={preCargarPlantillas} className={styles.accion}>
             Pre-cargar Plantilla de Supervivencia
           </button>
@@ -28,15 +29,15 @@ export default function ListaGastosFijos({
       }} className={styles.accion}>
             Agregar Gasto Fijo Manual
           </button>
-        </div>
+        </div>}
       </div> : <div className={styles.grupo}>
         <div className={styles.barra}>
           <span>
             Servicios y Compras Recurrentes ({deudasFijas.length})
           </span>
-          <button onClick={preCargarPlantillas} className={styles.accion}>
+          {!soloLectura && <button onClick={preCargarPlantillas} className={styles.accion}>
             + Recargar Plantilla Básica
-          </button>
+          </button>}
         </div>
 
         {deudasFijas.map(f => {
@@ -53,24 +54,24 @@ export default function ListaGastosFijos({
                   <p className={styles.texto}>
                     Categoría: {f.categoria} • Vence el: {f.dia_recurrencia} de cada mes • {f.para_quien === 'Ambos' ? 'Familia' : `Para: ${f.para_quien}`}
                   </p>
-                  {f.medio_pago === 'transferencia' ? <button type="button" onClick={() => abrirEdicionMedioPago(f, 'gasto_fijo')} className={styles.fila}>
+                  {f.medio_pago === 'transferencia' ? <button type="button" onClick={() => abrirEdicionMedioPago(f, 'gasto_fijo')} disabled={soloLectura} className={styles.fila}>
                       {f.tipo_cuenta === 'alias' && f.alias_cuenta && <><Hash size={10} /> Alias: {f.alias_cuenta} <Edit2 size={9} className={styles.icono} /></>}
                       {f.tipo_cuenta === 'nro_cuenta' && f.nro_cuenta && <><Hash size={10} /> Cta: {f.nro_cuenta} {f.nombre_titular ? `• ${f.nombre_titular}` : ''} <Edit2 size={9} className={styles.icono} /></>}
                       {!f.alias_cuenta && !f.nro_cuenta && <>Transferencia <Edit2 size={9} className={styles.icono} /></>}
-                    </button> : f.medio_pago === 'efectivo' ? <button type="button" onClick={() => abrirEdicionMedioPago(f, 'gasto_fijo')} className={styles.fila}>
+                    </button> : f.medio_pago === 'efectivo' ? <button type="button" onClick={() => abrirEdicionMedioPago(f, 'gasto_fijo')} disabled={soloLectura} className={styles.fila}>
                        Pago en efectivo <Edit2 size={9} className={styles.icono} />
-                    </button> : <button type="button" onClick={() => abrirEdicionMedioPago(f, 'gasto_fijo')} className={styles.fila}>
+                    </button> : <button type="button" onClick={() => abrirEdicionMedioPago(f, 'gasto_fijo')} disabled={soloLectura} className={styles.fila}>
                        Sin medio de pago <Edit2 size={9} />
                     </button>}
                 </div>
-                <div className={styles.fila}>
+                {!soloLectura && <div className={styles.fila}>
                   <button aria-label={`Editar ${f.concepto}`} onClick={() => abrirEdicionFijo(f)} disabled={pagado} className={styles.accion}>
                     <Edit2 size={15} />
                   </button>
                   <button aria-label={`Eliminar ${f.concepto}`} onClick={() => eliminarGastoFijo(f.id, f.concepto)} className={styles.accion}>
                     <Trash2 size={15} />
                   </button>
-                </div>
+                </div>}
               </div>
 
               <div className={styles.barra}>
@@ -78,7 +79,7 @@ export default function ListaGastosFijos({
                   {f.monto > 0 ? formatearNumero(f.monto, f.moneda) : 'Monto Variable '}
                 </div>
 
-                {!pagado ? <button type="button" onClick={() => abrirPagoFijo(f)} className={`${styles.accion} ${styles.accionPrimaria}`}>
+                {soloLectura ? null : !pagado ? <button type="button" onClick={() => abrirPagoFijo(f)} className={`${styles.accion} ${styles.accionPrimaria}`}>
                     <CheckCircle size={14} /> PAGAR / REGISTRAR
                   </button> : <div className={styles.estadoDeuda}>
                     <CheckCircle size={12} /> ABONADO EN EL MES

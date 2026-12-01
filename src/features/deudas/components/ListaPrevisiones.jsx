@@ -9,7 +9,8 @@ export default function ListaPrevisiones({
   obtenerNombreDestinatario,
   abrirNuevaPrevision,
   abrirEdicionPrevision,
-  eliminarPrevision
+  eliminarPrevision,
+  soloLectura = false
 }) {
   return previsiones.length === 0 ? <div className={`glass-card ${styles.registro}`}>
         <Calendar size={40} />
@@ -17,23 +18,23 @@ export default function ListaPrevisiones({
         <p className={styles.texto}>
           Establecé límites mensuales para categorías específicas (ocio, belleza, salidas) para controlar tus gastos de manera inteligente y ver tu progreso en tiempo real.
         </p>
-        <div className={styles.fila}>
+        {!soloLectura && <div className={styles.fila}>
           <button onClick={() => {
         abrirNuevaPrevision();
       }} className={styles.accion}>
             Definir Nueva Previsión
           </button>
-        </div>
+        </div>}
       </div> : <div className={styles.grupo}>
         <div className={styles.barra}>
           <span>
             Previsiones de Gasto Activas ({previsiones.length})
           </span>
-          <button onClick={() => {
+          {!soloLectura && <button onClick={() => {
         abrirNuevaPrevision();
       }} className={styles.accion}>
             + Nueva Previsión
-          </button>
+          </button>}
         </div>
 
         {previsiones.map(p => {
@@ -51,14 +52,14 @@ export default function ListaPrevisiones({
                     {p.para_quien === 'Ambos' ? ' Compartido' : ` Para: ${obtenerNombreDestinatario(p)}`}
                   </span>
                 </div>
-                <div className={styles.fila}>
+                {!soloLectura && <div className={styles.fila}>
                   <button aria-label={`Editar ${p.concepto}`} onClick={() => abrirEdicionPrevision(p)} className={styles.accion}>
                     <Edit2 size={15} />
                   </button>
                   <button aria-label={`Eliminar ${p.concepto}`} onClick={() => eliminarPrevision(p.id, p.concepto)} className={styles.accion}>
                     <Trash2 size={15} />
                   </button>
-                </div>
+                </div>}
               </div>
 
               <div className={styles.grupo}>

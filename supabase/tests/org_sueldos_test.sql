@@ -63,19 +63,20 @@ select pg_temp.check((select moneda='PYG' and monto_descuento=350000 and benefic
 reset role;
 -- Recién programados (hoy): todavía no se acreditan solos; se simula que existen desde el mes pasado.
 select pg_temp.como(2);
--- s1 (día 1) ya pasó: no se acredita solo; s2 solo si hoy es justo su día de cobro (fin de mes).
-select pg_temp.check(public.acreditar_ingresos_programados_org(:'org') = case when public.fecha_cobro_org(extract(year from current_date)::integer,extract(month from current_date)::integer,(select dia_recurrencia from public.org_ingresos_programados where id=:'s2'),false,'anterior') <= current_date then 1 else 0 end and pg_temp.acred(:'s1') is null,'un ingreso programado después de su día de cobro no se acredita solo este mes');
+-- s1 (día 1) ya pasó, salvo el día 1, en que se acredita al crearlo; s2 solo si hoy es justo su día de cobro (fin de mes).
+select pg_temp.check(public.acreditar_ingresos_programados_org(:'org') = case when public.fecha_cobro_org(extract(year from current_date)::integer,extract(month from current_date)::integer,(select dia_recurrencia from public.org_ingresos_programados where id=:'s2'),false,'anterior') <= current_date then 1 else 0 end + case when extract(day from current_date)=1 then 1 else 0 end
+  and (pg_temp.acred(:'s1') is null) = (extract(day from current_date) <> 1),'un ingreso programado después de su día de cobro no se acredita solo este mes (el día 1 ya es su día)');
 reset role;
 update public.org_ingresos_programados set created_at = created_at - interval '40 days' where id in (:'s1', :'s2');
 select pg_temp.como(3);
-select pg_temp.check(public.acreditar_ingresos_programados_org(:'org')=0 and pg_temp.saldo(:'caja2')=0,'Solo ver no dispara la acreditación automática');
+select pg_temp.check(public.acreditar_ingresos_programados_org(:'org')=0 and pg_temp.saldo(:'caja2')=case when extract(day from current_date)=1 then 3650000 else 0 end,'Solo ver no dispara la acreditación automática');
 select pg_temp.check((select count(*) from public.org_ingresos_programados where espacio_id=:'org')=2,'Solo ver consulta los ingresos programados');
 reset role;
 
 -- Acreditación automática al cargar (Cargar y ver): cobro + descuento, una sola vez por mes
 select pg_temp.como(2);
 select public.acreditar_ingresos_programados_org(:'org') as n \gset
-select pg_temp.check(:'n'::integer = 1 and pg_temp.acred(:'s1') is not null,'se acredita el ingreso cuyo día de cobro ya llegó');
+select pg_temp.check(:'n'::integer = case when extract(day from current_date)=1 then 0 else 1 end and pg_temp.acred(:'s1') is not null,'se acredita el ingreso cuyo día de cobro ya llegó');
 select pg_temp.check(public.acreditar_ingresos_programados_org(:'org')=0,'la acreditación automática es idempotente');
 select pg_temp.check((select o.concepto='Sueldo Edison' and o.tipo='cobro' and o.fecha_efectiva=date_trunc('month',current_date)::date from public.org_operaciones o where o.id=(pg_temp.acred(:'s1')).operacion_id),'el sueldo entra como cobro con la fecha de cobro');
 select pg_temp.check((select o.concepto='Descuento automático · Cuota préstamo' and o.tipo='pago' from public.org_operaciones o where o.id=(pg_temp.acred(:'s1')).operacion_descuento_id),'el descuento sale como pago');

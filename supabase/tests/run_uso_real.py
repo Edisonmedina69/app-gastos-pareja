@@ -1,4 +1,8 @@
-"""Escenario de uso real (hogar + CaninDevs) en un Postgres efímero sin red, con datos inventados."""
+"""Escenarios de uso real en un Postgres efímero sin red, con datos inventados.
+
+Sin argumentos corre hogar + CaninDevs (uso_real_test.sql); con --ampliado, préstamos, tarjetas,
+pagos de deudas, previsiones, sueldos, avisos, cuentas en otra moneda y equipo (uso_real_ampliado_test.sql).
+"""
 import os
 import re
 import subprocess
@@ -40,7 +44,8 @@ try:
         raise RuntimeError('Postgres local no inició')
     sql(stubs)
     sql((root / 'supabase/schema.sql').read_text())
-    salida = sql((root / 'supabase/tests/uso_real_test.sql').read_text(), stop=False)
+    prueba = 'uso_real_ampliado_test.sql' if '--ampliado' in sys.argv else 'uso_real_test.sql'
+    salida = sql((root / 'supabase/tests' / prueba).read_text(), stop=False)
     if os.environ.get('USO_REAL_SALIDA'):
         Path(os.environ['USO_REAL_SALIDA']).write_text(salida.stdout + '\n--- stderr ---\n' + salida.stderr)
     lineas = (salida.stderr + salida.stdout).splitlines()
