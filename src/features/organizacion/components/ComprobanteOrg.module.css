@@ -24,5 +24,5 @@
 .adjuntar { display:flex; flex-direction:column; gap:12px; }
 .estado { font-size:.75rem; color:var(--text-muted); }
 .error { font-size:.75rem; color:var(--color-danger); }
-.enlaces { display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.enlaces { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:100%; }
 .enlace { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; text-underline-offset:4px; font-size:.8125rem; color:var(--accent); }

@@ -1,9 +1,7 @@
 import styles from "./ComprobanteOrg.module.css";
-import { Monto } from "../../../shared/ui/Monto";
-import { NombreCatalogo } from '../../../shared/ui/NombreCatalogo';
 import { formatearErrorAmigable } from "../../../shared/lib/erroresAmigables";
-import { fecha } from '../lib/presentacion';
-import { ReceiptText, CheckCircle2 } from '../../../shared/ui/Iconos';
+import { ReceiptText } from '../../../shared/ui/Iconos';
+import { enlaceAdjuntoOperacionOrg } from '../../../services/tesoreria.service';
 function ArchivoComprobante({
   archivo,
   concepto
@@ -23,16 +21,11 @@ export function VistaPreviaComprobante({
 }) {
   if (documento.archivo instanceof Blob) return <ArchivoComprobante archivo={documento.archivo} concepto={documento.concepto} />;
   return <article aria-label="Vista previa del comprobante" className={styles.documento}>
-    <div className={styles.encabezado}><div><ReceiptText className={styles.icono} size={28} /><h3 className={styles.emisor}>Comercial del Este</h3><p className={styles.meta}>RUC 80012345-6 · Ciudad del Este</p></div><span className={styles.ejemplo}>DOCUMENTO<br />DE EJEMPLO</span></div>
-    <div className={styles.identificacion}><div><p className={styles.etiqueta}>Comprobante</p><p className={styles.codigo}>001-001-{documento.comprobante || '0084920'}</p></div><div className={styles.derecha}><p className={styles.etiqueta}>Fecha</p><p className={styles.fecha}>{fecha(documento.fecha || '2026-11-25')}</p></div></div>
-    <div className={styles.fila}><div><p className={styles.nombre}>{documento.concepto}</p><p className={styles.meta}>1 unidad · IVA incluido</p></div><strong className={styles.importe}>{<Monto valor={documento.monto} />}</strong></div>
-    <div className={styles.total}><span className={styles.nombre}>Total pagado</span><strong className={styles.totalImporte}>{<Monto valor={documento.monto} />}</strong></div><p className={styles.medio}><CheckCircle2 size={15} /><NombreCatalogo grupo="medio_pago" codigo={documento.medio || documento.medio_pago || 'transferencia'} /> · #{documento.comprobante || '84920'}</p>
-    <div className={styles.barras} aria-hidden="true">{Array.from({
-        length: 45
-      }, (_, i) => <span key={i} className={"" + " " + styles.barra + " " + (i % 3 === 0 ? styles.barraAncha : styles.barraFina)} />)}</div><p className={styles.validez}>Muestra visual · Sin validez tributaria</p>
+    <div className={styles.encabezado}><div><ReceiptText className={styles.icono} size={28} /><h3 className={styles.emisor}>No hay un archivo adjunto</h3><p className={styles.meta}>{documento.concepto || 'Este movimiento'}</p></div></div>
+    <p className={styles.meta}>No se guardó un documento para esta operación.{documento.comprobante ? ` La referencia registrada es ${documento.comprobante}.` : ''}</p>
   </article>;
 }
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Field, Input, Select } from '../../../shared/ui';
 import { descartarComprobanteOrg, listarReservasComprobanteOrg, procesarComprobanteOrg, reservarComprobanteOrg, subirComprobanteOrg } from '../../../services/comprobantes.service';
 import { vigenciaContexto } from '../../../services/espacios.service';
@@ -164,7 +157,8 @@ export function AdjuntarComprobanteOrg({
 }
 export function VerComprobanteOrg({
   espacioId,
-  adjuntoId
+  adjuntoId,
+  previsualizar = false
 }) {
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
@@ -175,8 +169,8 @@ export function VerComprobanteOrg({
       return () => clearTimeout(timer);
     }
   }, [url]);
-  if (!adjuntoId) return null;
-  async function abrir() {
+  const abrir = useCallback(async () => {
+    if (!adjuntoId) return;
     setOcupado(true);
     setError('');
     const vigente = vigenciaContexto();
@@ -189,10 +183,49 @@ export function VerComprobanteOrg({
     } finally {
       setOcupado(false);
     }
-  }
-  return <span className={styles.enlaces}>
-    <Button variante="secondary" tamano="sm" cargando={ocupado} onClick={abrir}>Consultar comprobante</Button>
-    {url && <a className={styles.enlace} href={url} target="_blank" rel="noopener noreferrer">Abrir documento (60 s)</a>}
+  }, [espacioId, adjuntoId]);
+  useEffect(() => {
+    if (previsualizar) void abrir();
+  }, [previsualizar, abrir]);
+  if (!adjuntoId) return null;
+  return <div className={styles.enlaces}>
+    {!previsualizar && <Button variante="secondary" tamano="sm" cargando={ocupado} onClick={abrir}>Consultar comprobante</Button>}
+    {url && <a className={styles.enlace} href={url} target="_blank" rel="noopener noreferrer">Abrir documento en otra pestaña</a>}
+    {ocupado && previsualizar && <p role="status" className={styles.estado}>Cargando comprobante…</p>}
     {error && <span role="alert" className={styles.error}>{error}</span>}
-  </span>;
+    {url && previsualizar && <iframe className={styles.pdf} src={url} title="Comprobante adjunto" />}
+  </div>;
+}
+
+/** Abre un adjunto privado guardado en Storage o una URL heredada. */
+export function VerAdjuntoOperacionOrg({ documento }) {
+  const [url, setUrl] = useState('');
+  const [urlDescarga, setUrlDescarga] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let vigente = true;
+    const ruta = documento?.comprobanteUrl || documento?.url;
+    if (!ruta) return undefined;
+    const resolver = ruta.startsWith('https://')
+      ? Promise.resolve([{ data: { signedUrl: ruta } }, { data: { signedUrl: ruta } }])
+      : Promise.all([enlaceAdjuntoOperacionOrg(ruta), enlaceAdjuntoOperacionOrg(ruta, true)]);
+    resolver.then(([vista, descarga]) => {
+      if (!vigente) return;
+      if (vista.error || descarga.error) setError(formatearErrorAmigable(vista.error || descarga.error));
+      else {
+        setUrl(vista.data?.signedUrl || '');
+        setUrlDescarga(descarga.data?.signedUrl || vista.data?.signedUrl || '');
+      }
+    }).catch(fallo => vigente && setError(formatearErrorAmigable(fallo)));
+    return () => { vigente = false; };
+  }, [documento]);
+  const ruta = documento?.comprobanteUrl || documento?.url || '';
+  if (error) return <p role="alert" className={styles.error}>{error}</p>;
+  if (!url) return <p role="status" className={styles.estado}>Cargando documento…</p>;
+  return <div className={styles.enlaces}>
+    {ruta.toLowerCase().split('?')[0].endsWith('.pdf')
+      ? <iframe className={styles.pdf} src={url} title={`Documento de ${documento.concepto || 'la operación'}`} />
+      : <img className={styles.imagen} src={url} alt={`Documento de ${documento.concepto || 'la operación'}`} />}
+    <a className={styles.enlace} href={urlDescarga} download>Descargar documento</a>
+  </div>;
 }
