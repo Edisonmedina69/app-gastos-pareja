@@ -33,6 +33,34 @@ export const listarOperacionesOrg = (espacioId, limite = 50) =>
     .order('created_at', { ascending: false })
     .limit(limite);
 
+export const listarComprobantesOperacionesOrg = (espacioId, limite = 500) =>
+  supabase
+    .from('org_operaciones')
+    .select('id,comprobante_id,comprobante_url,comprobante_nro')
+    .eq('espacio_id', espacioId)
+    .or('comprobante_id.not.is.null,comprobante_url.not.is.null')
+    .order('created_at', { ascending: false })
+    .limit(limite);
+
+export const subirAdjuntoOperacionOrg = async (espacioId, archivo, eventoId = null) => {
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error) throw error;
+  if (!user) throw new Error('Iniciá sesión para adjuntar un documento.');
+  const extension = archivo.type === 'application/pdf' ? 'pdf' : archivo.type === 'image/jpeg' ? 'jpg' : 'png';
+  const ruta = eventoId
+    ? `${espacioId}/eventos/${eventoId}/${user.id}/${crypto.randomUUID()}.${extension}`
+    : `${espacioId}/operaciones/${user.id}/${crypto.randomUUID()}.${extension}`;
+  const subida = await supabase.storage.from('org-adjuntos').upload(ruta, archivo, {
+    contentType: archivo.type, upsert: false, cacheControl: '0',
+  });
+  if (subida.error) throw subida.error;
+  return ruta;
+};
+
+export const enlaceAdjuntoOperacionOrg = (ruta, descargar = false) =>
+  supabase.storage.from('org-adjuntos').createSignedUrl(ruta, 60, descargar ? { download: ruta.split('/').at(-1) } : undefined);
+
+
 export const listarReporteSociosOrg = espacioId =>
   supabase
     .from('org_reporte_socios')
