@@ -11,6 +11,7 @@ import { Avatar, Estado } from '../features/organizacion/components/FinanzasUI';
 import { avisarExito, avisarError } from '../shared/lib/avisos';
 import { personas as personasEjemplo } from './datos';
 import { fechaLocal } from '../features/organizacion/lib/adaptadores';
+import { calcularCuotas, fechasCuotas } from '../features/organizacion/lib/planesCobro';
 const titulos = {
   gasto: 'Gasto rápido',
   gastoEvento: 'Agregar gasto al evento',
@@ -58,6 +59,9 @@ export default function FormulariosPrototipo({
   } = useCotizacion(moneda);
   const [participantes, setParticipantes] = useState([]);
   const [persona, setPersona] = useState('');
+  const [tipoPlanCobro, setTipoPlanCobro] = useState('unica');
+  const [cantidadCuotas, setCantidadCuotas] = useState('3');
+  const [fechaInicioCobro, setFechaInicioCobro] = useState(fechaLocal());
   const prevision = previsiones.find(p => p.id === presupuesto);
   // Con datos reales la previsión trae su consumo del mes; el prototipo lo calcula por el prefijo del concepto.
   const consumido = prevision ? prevision.consumido ?? gastos.filter(g => g.concepto.startsWith(`[B: ${prevision.concepto.replace('[PRESUPUESTO] ', '')}]`)).reduce((s, g) => s + Number(g.monto), 0) : 0;
@@ -92,6 +96,11 @@ export default function FormulariosPrototipo({
         valores.set('moneda', moneda);
         
       }
+      if (tipo === 'cuentaCobrar') {
+        valores.set('tipoPlan', tipoPlanCobro);
+        valores.set('cantidadCuotas', cantidadCuotas);
+        valores.set('frecuencia', tipoPlanCobro === 'mensual' ? 'mensual' : 'unica');
+      }
       valores.set('tasa', String(tasaManual || tasa || ''));
       if (moneda !== 'PYG' && !(Number(tasaManual || tasa) > 1)) {
         setError('Indicá una cotización válida.');
@@ -118,7 +127,7 @@ export default function FormulariosPrototipo({
             required: true,
             defaultValue: editandoDeuda?.concepto ?? editandoProgramado?.descripcion,
             maxLength: 100
-          })}</div>{campo('Monto', 'monto', {
+        })}</div>{campo(tipo === 'cuentaCobrar' && tipoPlanCobro === 'cuotas' ? 'Total del proyecto' : tipoPlanCobro === 'mensual' && tipo === 'cuentaCobrar' ? 'Importe mensual' : 'Monto', 'monto', {
           value: montoFormateado,
           onChange: e => setMontoFormateado(formatarInput(e.target.value)),
           required: true,
@@ -133,10 +142,12 @@ export default function FormulariosPrototipo({
       {tipo === 'cuentaCobrar' && <><Field label="Persona o cliente">{props => <Select {...props} searchable value={persona} onChange={e => setPersona(e.target.value)} name="persona"><option value="">Crear persona o cliente</option>{[...new Set(clientes.map(c => c.nombre))].map(n => <option key={n}>{n}</option>)}</Select>}</Field>{!persona && campo('Nombre de persona o cliente', 'nombrePersona', {
           required: true,
           placeholder: 'Ej. Juan Pérez'
-        })}<div className={styles.grilla}>{campo('Vencimiento', 'vencimiento', {
+        })}<div className={styles.grilla}><Field label="Tipo de cobro">{props => <Select {...props} value={tipoPlanCobro} onChange={e => setTipoPlanCobro(e.target.value)}><option value="unica">Una sola vez</option><option value="cuotas">Proyecto en cuotas</option><option value="mensual">Mensualidad hasta cancelar</option></Select>}</Field>{campo('Primer vencimiento', 'vencimiento', {
             type: 'date',
-            required: true
-          })}<Field label="Frecuencia">{props => <Select {...props} name="frecuencia"><option value="unica">Única</option><option value="mensual">Mensual</option></Select>}</Field></div></>}
+            required: true,
+            value: fechaInicioCobro,
+            onChange: e => setFechaInicioCobro(e.target.value)
+          })}{tipoPlanCobro === 'cuotas' && <Field label="Cantidad de cuotas">{props => <Input {...props} type="number" min="1" max="120" step="1" value={cantidadCuotas} onChange={e => setCantidadCuotas(e.target.value)} required />}</Field>}</div>{tipoPlanCobro === 'cuotas' && <div className={styles.ayuda}><CalendarClock size={15} />Cuotas mensuales; se usa el mismo día y en meses más cortos el último día. El resto se ajusta en la última cuota.{calcularCuotas(montoGasto, cantidadCuotas).length > 0 && <span> · {calcularCuotas(montoGasto, cantidadCuotas).map((x, i) => `${i + 1} (${fechasCuotas(fechaInicioCobro, cantidadCuotas)[i]}): ${formatarInput(String(x))}`).join(' · ')}</span>}</div>}{tipoPlanCobro === 'mensual' && <div className={styles.ayuda}><CalendarClock size={15} />Se genera cada mes y podés cancelarlo cuando quieras; lo ya vencido seguirá pendiente de cobro.</div>}</>}
       {tipo === 'caja' && <>{campo('Nombre de la caja', 'nombre', {
           placeholder: 'Ej. Caja de Cristian',
           required: true

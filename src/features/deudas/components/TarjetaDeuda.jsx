@@ -37,32 +37,35 @@ export default function TarjetaDeuda({
   const cuotasTotalesCount = d.cuotas_detalle?.length || 0;
   const pagadaEsteMes = verificarSiFuePagadaEsteMes(d);
   return <motion.div key={d.id} layout className={`glass-card ${styles.registro}`}>
-      <div className={styles.barra}>
+      <div className={styles.cabeceraDeuda}>
         <button type="button" aria-expanded={estaExpandida} className={styles.encabezadoDeuda} onClick={() => setDeudaExpandida(estaExpandida ? null : d.id)}>
-          <div className={styles.fila}>
+          <span className={styles.fila}>
             <h4 className={styles.titulo}>{d.titulo}</h4>
-            {d.alcance === 'individual' ? <div className={styles.fila}><Lock size={10} /> {esMia ? 'Mía' : `De ${nombreCreador}`}</div> : d.alcance && <div className={styles.fila}><Users size={10} /> Familiar</div>}
-            {pagadaEsteMes && <div>
-                 Este mes pagado
-              </div>}
-          </div>
-          <p className={styles.texto}>
-            {d.tipo === 'tarjeta_credito' ? ' Tarjeta de Crédito' : d.tipo === 'fija' ? ' Préstamo Fijo' : ' Crédito Flexible'}
-            {d.nro_tarjeta && ` • Term. ${d.nro_tarjeta}`}
-            {d.tasa_interes > 0 && ` • Interés: ${d.tasa_interes}%`}
-            {d.alcance && ` • ${d.alcance}`}
-          </p>
-          {d.medio_pago === 'transferencia' ? <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} className={styles.fila}>
-              {d.tipo_cuenta === 'alias' && d.alias_cuenta && <><Hash size={10} /> Alias: {d.alias_cuenta} <Edit2 size={9} className={styles.icono} /></>}
-              {d.tipo_cuenta === 'nro_cuenta' && d.nro_cuenta && <><Hash size={10} /> Cta: {d.nro_cuenta} {d.nombre_titular ? `• ${d.nombre_titular}` : ''} <Edit2 size={9} className={styles.icono} /></>}
-              {!d.alias_cuenta && !d.nro_cuenta && <>Transferencia <Edit2 size={9} className={styles.icono} /></>}
-            </button> : d.medio_pago === 'efectivo' ? <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} className={styles.fila}>
-               Pago en efectivo <Edit2 size={9} className={styles.icono} />
-            </button> : <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} className={styles.fila}>
-              {d.medio_pago ? <NombreCatalogo grupo="medio_pago" codigo={d.medio_pago} /> : 'Sin medio de pago'} <Edit2 size={9} />
-            </button>}
+            {d.alcance === 'individual' ? <span className={styles.fila}><Lock size={12} /> {esMia ? 'Mía' : `De ${nombreCreador}`}</span> : d.alcance && <span className={styles.fila}><Users size={12} /> Familiar</span>}
+            {pagadaEsteMes && <span className={styles.pagadaMes}>Este mes pagado</span>}
+          </span>
+          <span className={styles.texto}>
+            {d.tipo === 'tarjeta_credito' ? 'Tarjeta de Crédito' : d.tipo === 'fija' ? 'Préstamo Fijo' : 'Crédito Flexible'}
+            {d.nro_tarjeta && ` · Term. ${d.nro_tarjeta}`}
+            {d.tasa_interes > 0 && ` · Interés: ${d.tasa_interes}%`}
+            {d.alcance && ` · ${d.alcance}`}
+          </span>
         </button>
-        <div className={styles.barra}>
+        <div className={styles.accionesCabecera}>
+          {d.medio_pago === 'transferencia' ? <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} className={styles.botonMedioPago}>
+              {d.tipo_cuenta === 'alias' && d.alias_cuenta ? <>Alias: {d.alias_cuenta}</> : d.tipo_cuenta === 'nro_cuenta' && d.nro_cuenta ? <>Cta: {d.nro_cuenta}{d.nombre_titular ? ` · ${d.nombre_titular}` : ''}</> : <>Transferencia</>} <Edit2 size={12} />
+            </button> : d.medio_pago === 'efectivo' ? <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} className={styles.botonMedioPago}>
+               Pago en efectivo <Edit2 size={12} />
+            </button> : <button type="button" onClick={() => abrirEdicionMedioPago(d, 'deuda')} className={styles.botonMedioPago}>
+              {d.medio_pago ? <NombreCatalogo grupo="medio_pago" codigo={d.medio_pago} /> : 'Sin medio de pago'} <Edit2 size={12} />
+            </button>}
+          {onAuditarPago && d.cuotas_detalle?.some(c => Number(c.monto_abonado) > 0) && <button type="button" onClick={() => onAuditarPago(d, false)} className={styles.accion}>Ajustar pago</button>}
+          {(esMia || datosHogar.rol === 'superadmin' || datosHogar.rol === 'admin_hogar') && <span className={styles.accionesIconos}>
+            <button type="button" onClick={() => iniciarEdicionDeuda(d)} title="Editar compromiso" aria-label={`Editar ${d.titulo}`} className={styles.iconoAccion}><Edit2 size={16} /></button>
+            <button type="button" onClick={() => eliminarDeuda(d)} title="Eliminar compromiso" aria-label={`Eliminar ${d.titulo}`} className={styles.iconoAccion}><Trash2 size={16} /></button>
+          </span>}
+        </div>
+        <div className={styles.estadoVencimiento}>
           {(() => {
           const hoy = new Date();
           hoy.setHours(0, 0, 0, 0);
@@ -73,31 +76,22 @@ export default function TarjetaDeuda({
             return fv < hoy;
           }) || [];
           const diffDias = cuotaActual ? Math.ceil((new Date(new Date(cuotaActual.fecha_vencimiento).setHours(0, 0, 0, 0)) - hoy) / (1000 * 60 * 60 * 24)) : null;
-          return <div className={styles.fila}>
+          return <div className={styles.estadoResumen}>
               {cuotasVencidas.length > 0 ? <span className={styles.estadoDeuda} data-tono="danger"><AlertTriangle size={11} /> {cuotasVencidas.length} {cuotasVencidas.length === 1 ? 'atrasada' : 'atrasadas'}</span> : diffDias !== null && diffDias >= 0 && diffDias <= 7 ? <span className={styles.estadoDeuda} data-tono="warning">{diffDias === 0 ? 'vence hoy' : `vence en ${diffDias} ${diffDias === 1 ? 'día' : 'días'}`}</span> : <span className={styles.estadoDeuda}>al día</span>}
               {cuotaActual && <span className={styles.vencimientoLinea}>VENCE {formatearFechaCorta(cuotaActual.fecha_vencimiento)}</span>}
             </div>;
         })()}
-          <div className={styles.fila}>
-            {(esMia || datosHogar.rol === 'superadmin' || datosHogar.rol === 'admin_hogar') && <button type="button" onClick={() => iniciarEdicionDeuda(d)} title="Editar compromiso" aria-label={`Editar ${d.titulo}`} className={styles.fila}>
-                <Edit2 size={14} />
-              </button>}
-              {onAuditarPago && d.cuotas_detalle?.some(c => Number(c.monto_abonado) > 0) && <button type="button" onClick={() => onAuditarPago(d, false)} className={styles.accion}>Ajustar pago</button>}
-            {(esMia || datosHogar.rol === 'superadmin' || datosHogar.rol === 'admin_hogar') && <button type="button" onClick={() => eliminarDeuda(d)} title="Eliminar compromiso" aria-label={`Eliminar ${d.titulo}`} className={styles.fila}>
-                <Trash2 size={14} />
-              </button>}
-          </div>
         </div>
       </div>
 
       {d.tipo === 'tarjeta_credito' ? <div>
           {/* Resumen Principal (Siempre visible) */}
-          <div className={styles.barra}>
-            <div>
-              <div>Uso de Línea</div>
-              <div>
+          <div className={styles.resumenTarjeta}>
+            <div className={styles.usoLinea}>
+              <div className={styles.etiquetaLinea}>Uso de línea</div>
+              <div className={styles.valorLinea}>
                 {<Monto valor={Math.max(0, d.linea_credito_total - d.linea_credito_disponible)} moneda={d.moneda} />}
-                <span> / {<Monto valor={d.linea_credito_total} moneda={d.moneda} />}</span>
+                <span>de {<Monto valor={d.linea_credito_total} moneda={d.moneda} />}</span>
               </div>
             </div>
             <button type="button" aria-expanded={estaExpandida} onClick={() => setDeudaExpandida(estaExpandida ? null : d.id)} className={`${styles.accion} ${styles.accionDetalle}`}>
@@ -175,7 +169,7 @@ export default function TarjetaDeuda({
                 alertas.push({
                   id: 'vence_pronto',
                   icono: <Clock size={12} className={styles.icono} />,
-                  texto: `Vence en ${diffVencDays} ${diffVencDays === 1 ? 'día' : 'días'} ⏳`,
+                texto: `Vence en ${diffVencDays} ${diffVencDays === 1 ? 'día' : 'días'}`,
                   clase: 'bg-warning/10 border-warning/25 text-warning'
                 });
               }
@@ -222,7 +216,7 @@ export default function TarjetaDeuda({
           })()}
 
                 {/* DETALLE DE LÍNEA DE CRÉDITO */}
-                <div className={styles.grilla}>
+                <div className={styles.resumenLinea}>
                   <div>
                     <div>Disponible</div>
                     <div>
@@ -262,21 +256,21 @@ export default function TarjetaDeuda({
             };
             const prevCierreStr = formatLocalYMD(prevCierre);
             const nextCierreStr = formatLocalYMD(nextCierre);
-            return <div className={styles.campo}>
-                      <div className={styles.barra}>
+                    return <div className={styles.fechasTarjeta}>
+                      <div className={styles.detalleFecha}>
                         <span> Cierre Anterior:</span>
                         <span>{formatearFechaCorta(prevCierreStr)}</span>
                       </div>
-                      <div className={styles.barra}>
+                      <div className={styles.detalleFecha}>
                         <span> Cierre Actual:</span>
                         <span>{formatearFechaCorta(cierreActualStr)}</span>
                       </div>
-                      <div className={styles.barra}>
+                      <div className={styles.detalleFecha}>
                         <span> Próximo Cierre:</span>
                         <span>{formatearFechaCorta(nextCierreStr)}</span>
                       </div>
-                      <div className={styles.barra}>
-                        <span>⏳ Vence el:</span>
+                      <div className={`${styles.detalleFecha} ${styles.fechaVencimiento}`}>
+                        <span>Vence el</span>
                         <span>{formatearFechaCorta(cuotaActual.fecha_vencimiento)}</span>
                       </div>
                     </div>;
@@ -288,8 +282,8 @@ export default function TarjetaDeuda({
             const minPagoVal = cuotaActual.pago_minimo || saldoConsumido * 0.1;
             const mesesProyeccion = 10;
             const interesTotalEstimado = saldoConsumido * (d.tasa_interes / 100) * (mesesProyeccion / 12);
-            return <div>
-                       <strong>Proyección:</strong> Si pagás solo el pago mínimo ({<Monto valor={minPagoVal} moneda={d.moneda} />}), te llevará aprox. <strong>{mesesProyeccion} meses</strong> liquidar el saldo total y pagarás un aproximado de <strong>{<Monto valor={interesTotalEstimado} moneda={d.moneda} />}</strong> en intereses.
+            return <div className={styles.proyeccion}>
+                       <strong>Proyección</strong><span>Si pagás solo el pago mínimo ({<Monto valor={minPagoVal} moneda={d.moneda} />}), te llevará aprox. <strong>{mesesProyeccion} meses</strong> liquidar el saldo total y pagarás un aproximado de <strong>{<Monto valor={interesTotalEstimado} moneda={d.moneda} />}</strong> en intereses.</span>
                     </div>;
           })()}
               </motion.div>}
@@ -376,7 +370,7 @@ export default function TarjetaDeuda({
       opacity: 1,
       height: 'auto'
     }} className={styles.grupo}>
-          {d.tipo === 'fija' && d.tasa_interes > 0 ? <div>
+              {d.tipo === 'fija' && d.tasa_interes > 0 ? <div className={styles.tablaCuotas}>
               <table>
                 <thead>
                   <tr>
@@ -429,8 +423,8 @@ export default function TarjetaDeuda({
           const esVencida = c.estado !== 'pagado' && fv && fv < hoy;
           const estadoVisual = c.estado === 'pagado' ? 'pagado' : esVencida ? 'vencida' : 'pendiente';
           return <div key={c.id} className={styles.cuotaFila} data-estado={estadoVisual}>
-                    <div className={styles.barra}>
-                      <div className={styles.fila}>
+                    <div className={styles.cabeceraCuota}>
+                      <div className={styles.estadoCuota}>
                         <strong>Cuota {c.numero_cuota}</strong>
                         <span className={styles.estadoDeuda} data-tono={estadoVisual === 'pagado' ? undefined : estadoVisual === 'vencida' ? 'danger' : 'warning'}>
                           {c.estado === 'pagado' ? 'Pagada' : esVencida ? `Vencida · ${formatearFechaCorta(c.fecha_vencimiento)}` : `Vence ${formatearFechaCorta(c.fecha_vencimiento)}`}
@@ -442,8 +436,8 @@ export default function TarjetaDeuda({
                             Deshacer Cierre
                           </button>}
                       </div>
-                      <div className={styles.fila}>
-                        <span>{<Monto valor={c.monto_cuota} moneda={d.moneda} />}</span>
+                      <div className={styles.importeCuota}>
+                        <strong>{<Monto valor={c.monto_cuota} moneda={d.moneda} />}</strong>
                         {c.estado === 'pendiente' && (d.alcance !== 'individual' || esMia) && <button type="button" onClick={e => {
                   e.stopPropagation();
                   onAbonar(c, d);

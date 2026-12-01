@@ -20,11 +20,19 @@
 .acciones { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:12px; border-top:1px solid var(--border-subtle); padding-top:20px; }
 :global(.glass-card).registro { position:relative; padding:20px; margin-bottom:14px; border:1px solid var(--border-subtle); border-radius:var(--radius-base); background:var(--bg-surface); box-shadow:var(--shadow-surface); }
 .registro h3,.registro h4 { font:600 1rem var(--font-sans); color:var(--text-main); }
-.encabezadoDeuda { display:flex; width:100%; flex-direction:column; align-items:stretch; gap:10px; padding:12px; border:1px solid var(--border-subtle); border-radius:var(--radius-base); background:var(--bg-elevated); color:var(--text-main); text-align:start; cursor:pointer; }
-.encabezadoDeuda:hover { border-color:var(--accent); background:var(--accent-soft); }
-.encabezadoDeuda:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-.encabezadoDeuda>div { width:100%; }
-.accionDetalle { min-width:132px; border-color:var(--accent) !important; background:var(--accent-soft) !important; color:var(--text-main) !important; box-shadow:var(--shadow-surface); }
+.cabeceraDeuda { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:12px 20px; padding-bottom:14px; border-bottom:1px solid var(--border-subtle); }
+.registro .encabezadoDeuda { display:flex; width:100%; min-width:0; flex-direction:column; align-items:stretch; gap:8px; padding:4px 0; border:0; border-radius:0; background:transparent; color:var(--text-main); text-align:start; cursor:pointer; box-shadow:none; }
+.encabezadoDeuda:hover { color:var(--accent); background:transparent !important; }
+.encabezadoDeuda:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.encabezadoDeuda>span { width:100%; }
+.accionesCabecera { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; }
+.accionesIconos { display:flex; align-items:center; gap:6px; }
+.registro .botonMedioPago { min-height:38px; border-color:var(--border-subtle); background:var(--bg-elevated); white-space:nowrap; }
+.registro .iconoAccion { width:40px; min-width:40px; min-height:40px; padding:8px; }
+.estadoVencimiento { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0; }
+.estadoResumen { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.pagadaMes { color:var(--accent); font-size:.75rem; font-weight:600; }
+.accionDetalle { min-width:148px; white-space:nowrap; border-color:var(--accent) !important; background:var(--accent-soft) !important; color:var(--text-main) !important; box-shadow:var(--shadow-surface); }
 .accionDetalle[aria-expanded=true] { background:var(--accent) !important; color:var(--text-on-accent) !important; }
 .registro p { font-size:.8125rem; }
 .registro button:not(.accion) { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; min-width:44px; background:var(--bg-elevated); border:1px solid var(--border-subtle); color:var(--text-main); border-radius:var(--radius-base); padding:8px 12px; font:500 .75rem var(--font-sans); cursor:pointer; box-shadow:var(--shadow-surface); }
@@ -36,20 +44,35 @@
 .estadoDeuda { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; padding:3px 9px; border-radius:999px; font:600 .75rem/1.3 var(--font-sans); background:var(--accent-soft); color:var(--accent); border:1px solid oklch(from var(--accent) l c h / .24); }
 .estadoDeuda[data-tono=warning] { background:oklch(from var(--color-warning) l c h / .14); color:var(--color-warning); border-color:oklch(from var(--color-warning) l c h / .28); }
 .estadoDeuda[data-tono=danger] { background:oklch(from var(--color-danger) l c h / .14); color:var(--color-danger); border-color:oklch(from var(--color-danger) l c h / .28); }
-.panelDetalles { margin-top:14px; padding:16px; border-radius:var(--radius-base); background:var(--bg-elevated); border:1px solid var(--border-subtle); box-shadow:var(--shadow-surface); display:flex; flex-direction:column; gap:12px; }
-.panelDetalles>.barra,.panelDetalles>.grilla,.panelDetalles>.campo { padding:12px 14px; border:1px solid var(--border-subtle); border-radius:var(--radius-base); background:var(--bg-surface); }
+.resumenTarjeta { display:flex; align-items:end; justify-content:space-between; gap:16px; padding-top:16px; }
+.usoLinea { min-width:0; }
+.etiquetaLinea { color:var(--text-muted); font-size:.8125rem; }
+.valorLinea { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; margin-top:4px; font:600 1.125rem var(--font-mono); font-variant-numeric:tabular-nums; }
+.valorLinea>span { color:var(--text-muted); font:400 .8125rem var(--font-sans); }
+.resumenLinea { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; border-block:1px solid var(--border-subtle); }
+.resumenLinea>div { min-width:0; padding:14px 16px; border-inline-start:1px solid var(--border-subtle); }
+.resumenLinea>div:first-child { border-inline-start:0; }
+.resumenLinea>div>div:first-child { color:var(--text-muted); font-size:.8125rem; }
+.resumenLinea>div>div+div { margin-top:6px; font-weight:600; font-variant-numeric:tabular-nums; }
+.fechasTarjeta { display:flex; flex-direction:column; min-width:0; }
+.detalleFecha { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--border-subtle); font-size:.8125rem; }
+.detalleFecha:last-child { border-bottom:0; }
+.fechaVencimiento { color:var(--text-main); font-weight:600; }
+.proyeccion { display:grid; gap:6px; padding-top:12px; border-top:1px solid var(--border-subtle); font-size:.8125rem; line-height:1.55; color:var(--text-muted); }
+.proyeccion>strong { color:var(--text-main); }
+.panelDetalles { margin-top:12px; padding:0; background:transparent; border:0; box-shadow:none; display:flex; flex-direction:column; gap:0; }
 .grilla>div { min-width:0; padding:12px; border-inline-start:1px solid var(--border-subtle); }
 .grilla>div:first-child { border-inline-start:0; }
 .grilla>div>div+div { margin-top:8px; font-weight:600; font-variant-numeric:tabular-nums; }
-.cuotaFila .barra { padding-bottom:8px; border-bottom:1px solid var(--border-subtle); }
-.cuotaFila .barra+ .pagoCuota { margin-top:4px; }
-.cuotaFila> .pagoCuota+ .pagoCuota { border-top-style:dashed; }
+.cabeceraCuota { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; padding-bottom:8px; border-bottom:1px solid var(--border-subtle); }
+.estadoCuota,.importeCuota { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+.importeCuota { justify-content:flex-end; font-variant-numeric:tabular-nums; }
 .registro button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
-.cuotaFila { display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:var(--radius-base); background:var(--bg-surface); border:1px solid var(--border-subtle); border-inline-start:3px solid var(--border-subtle); }
-.cuotaFila[data-estado=pagado] { border-inline-start-color:var(--accent); }
-.cuotaFila[data-estado=vencida] { border-inline-start-color:var(--color-danger); background:oklch(from var(--color-danger) l c h / .04); }
-.cuotaFila[data-estado=pendiente] { border-inline-start-color:var(--color-warning); }
-.pagoCuota { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; font-size:.75rem; color:var(--text-main); padding:8px 10px; border-radius:calc(var(--radius-base) * .7); background:var(--bg-elevated); border:1px solid var(--border-subtle); }
+.cuotaFila { display:flex; flex-direction:column; gap:8px; padding:12px 0; border:0; border-bottom:1px solid var(--border-subtle); background:transparent; }
+.cuotaFila:first-child { border-top:1px solid var(--border-subtle); }
+.cuotaFila[data-estado=vencida] .estadoDeuda { color:var(--color-danger); }
+.tablaCuotas { min-width:0; overflow-x:auto; }
+.pagoCuota { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 0 0; color:var(--text-muted); font-size:.75rem; }
 .registro table { width:100%; border-collapse:collapse; font-size:.75rem; }
 .registro td,.registro th { padding:12px 6px; border-bottom:1px solid var(--border-subtle); font-weight:400; text-align:start; }
 .registro th { background:var(--bg-elevated); position:sticky; top:0; font-weight:600; }
@@ -59,7 +82,7 @@
 .estado { display:inline-flex; align-items:center; gap:4px; font-size:.6875rem; color:var(--accent); background:var(--accent-soft); border-radius:calc(var(--radius-base) * .5); padding:3px 6px; }
 .cargando { animation:girar .8s linear infinite; }
 @keyframes girar { to { transform:rotate(360deg); } }
-@media(max-width:767px) { .montosDeuda { grid-template-columns:repeat(2,minmax(0,1fr)); } .grilla { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } :global(.glass-card).registro { padding-block:16px; } .barra { flex-wrap:wrap; } .accionesTarjeta { width:100%; display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; } }
+@media(max-width:767px) { .montosDeuda { grid-template-columns:repeat(2,minmax(0,1fr)); } .grilla { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; } :global(.glass-card).registro { padding:14px; } .barra { flex-wrap:wrap; } .cabeceraDeuda { grid-template-columns:minmax(0,1fr); gap:8px; } .accionesCabecera { justify-content:flex-start; } .estadoVencimiento { flex-wrap:wrap; } .resumenTarjeta { align-items:center; } .resumenLinea { grid-template-columns:repeat(2,minmax(0,1fr)); } .resumenLinea>div:nth-child(3) { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid var(--border-subtle); border-inline-start:0; } .resumenLinea>div:nth-child(3)>div+div { margin:0; } .accionesTarjeta { width:100%; display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; } .cabeceraCuota { grid-template-columns:minmax(0,1fr); gap:8px; } .importeCuota { justify-content:space-between; } }
 @media(prefers-reduced-motion:reduce) { .cargando { animation:none; } }
 .control:not([type=checkbox]) { width:100%; min-height:44px; border:1px solid var(--border-subtle); border-radius:var(--radius-base); background:var(--bg-canvas); color:var(--text-main); padding:12px; font:400 1rem var(--font-sans); outline:none; }
 .control:focus { border-color:var(--accent); }
