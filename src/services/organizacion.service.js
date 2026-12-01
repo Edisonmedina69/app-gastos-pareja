@@ -24,6 +24,10 @@ export const registrarMovimientoCajaOrg = (espacioId, { idempotencia, tipo, cuen
 // #42 Cuentas por cobrar.
 export const guardarCuentaPorCobrarOrg = (espacioId, { id = null, cliente, concepto, monto, vencimiento, frecuencia = 'unica', moneda = 'PYG' }) =>
   supabase.rpc('guardar_cuenta_por_cobrar_org', { p_espacio_id_esperado: espacioId, p_id: id, p_cliente_nombre: cliente, p_concepto: concepto, p_monto: monto, p_fecha_vencimiento: vencimiento, p_frecuencia: frecuencia, p_moneda: moneda });
+export const crearPlanCobroOrg = (espacioId, { cliente, concepto, monto, vencimiento, tipo, cantidad = null, moneda = 'PYG' }) =>
+  supabase.rpc('crear_plan_cobro_org', { p_espacio_id_esperado: espacioId, p_cliente_nombre: cliente, p_concepto: concepto, p_monto: monto, p_fecha_vencimiento: vencimiento, p_tipo: tipo, p_cantidad: cantidad, p_moneda: moneda });
+export const cancelarPlanCobroOrg = (espacioId, planId) =>
+  supabase.rpc('cancelar_plan_cobro_org', { p_espacio_id_esperado: espacioId, p_plan_id: planId });
 export const eliminarCuentaPorCobrarOrg = (espacioId, id) => supabase.rpc('eliminar_cuenta_por_cobrar_org', { p_espacio_id_esperado: espacioId, p_id: id });
 export const cobrarCuentaPorCobrarOrg = (espacioId, { idempotencia, id, cuentaId = null, medio = 'transferencia', comprobante = null, tasaBase = null }) =>
   supabase.rpc('cobrar_cuenta_por_cobrar_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase });

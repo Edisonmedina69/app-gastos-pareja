@@ -26,3 +26,7 @@ Ver [auditoría, pruebas y plan de aplicación de etapa 1](../../docs/ETAPA1_MEM
 
 **Aplicadas en producción el 28/11/2026** (con autorización, por el conector de Supabase y sin las líneas `begin;`/`commit;`, porque el conector ya envuelve cada migración en una transacción): `20261129140000_catalogos_sistema` quedó registrada como versión `20261128204753` (`catalogos_sistema`) y `20261130120000_organizacion_unificada` como `20261128205504` (`organizacion_unificada`). Las 34 funciones coinciden byte a byte con este repositorio. La única excepción son 4 funciones (`ajustar_movimiento_caja_org`, `cobrar_cuenta_por_cobrar_org`, `confirmar_recepcion_deuda_org`, `registrar_gasto_evento_org`) que se aplicaron sin sus comentarios internos; ignorando los comentarios, son idénticas.
 
+## Planes de cuentas por cobrar
+
+`20261210120000_planes_cuentas_cobrar.sql` agrega proyectos en hasta 120 cuotas mensuales y planes de mensualidad cancelables. La cancelación conserva todas las facturas ya generadas y evita que el próximo cobro cree otra. Convierte las cadenas mensuales existentes a planes para hacerlas cancelables. La migración está preparada en el repositorio; todavía no fue aplicada a ninguna base.
+

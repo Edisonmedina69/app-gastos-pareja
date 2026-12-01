@@ -148,6 +148,11 @@ export function adaptarCuentasPorCobrar(filas = [], hoy = fechaLocal()) {
     moneda: f.moneda || 'PYG',
     vencimiento: f.fecha_vencimiento,
     frecuencia: f.frecuencia,
+    planId: f.plan_id || null,
+    tipoPlan: f.tipo_plan || null,
+    numeroCuota: f.numero_cuota || null,
+    totalCuotas: f.total_cuotas || null,
+    planActivo: f.plan_activo !== false,
     estado: f.estado === 'cobrado' ? 'Cobrado' : f.fecha_vencimiento < hoy ? 'Vencido' : 'Pendiente',
     movimientoId: f.movimiento_id || null,
     iniciales: iniciales(f.cliente_nombre),
@@ -156,7 +161,7 @@ export function adaptarCuentasPorCobrar(filas = [], hoy = fechaLocal()) {
 
 /** Cuentas mensuales pendientes como "Ingresos mensuales" (forma de PanelIngresosFijos). */
 export function ingresosMensualesDesdeCuentas(clientes = []) {
-  return clientes.filter(c => c.frecuencia === 'mensual' && c.estado !== 'Cobrado').map(c => ({
+  return clientes.filter(c => c.frecuencia === 'mensual' && c.estado !== 'Cobrado' && c.planActivo !== false).map(c => ({
     id: c.id, descripcion: `${c.nombre} · ${c.concepto}`, monto: c.monto, moneda: c.moneda || 'PYG',
     dia_recurrencia: Number(String(c.vencimiento).slice(8, 10)) || 1, solo_dias_habiles: false, ajuste_dia_habil: 'anterior',
     categoria: 'Clientes', usuario_id: null,
