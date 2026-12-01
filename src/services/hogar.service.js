@@ -66,8 +66,9 @@ export const crearEspacio = (espacio) => supabase.from("espacios").insert([espac
 export const crearEspacioSoloId = (espacio) =>
   supabase.from("espacios").insert([espacio]).select("id").single();
 
+/** Devuelve las filas actualizadas: una lista vacía significa que la política descartó la escritura. */
 export const actualizarEspacio = (espacioId, cambios) =>
-  supabase.from("espacios").update(cambios).eq("id", espacioId);
+  supabase.from("espacios").update(cambios).eq("id", espacioId).select("id");
 
 /** Borra un espacio; la base elimina en cascada todo lo vinculado. */
 export const eliminarEspacio = (espacioId) => supabase.from("espacios").delete().eq("id", espacioId);

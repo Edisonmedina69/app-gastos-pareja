@@ -197,7 +197,10 @@ export function VerComprobanteOrg({
   </div>;
 }
 
-/** Abre un adjunto privado guardado en Storage o una URL heredada. */
+// Solo se abren archivos privados del bucket por enlace firmado; nunca una URL guardada tal cual.
+const esUrlExterna = ruta => /^[a-z][a-z0-9+.-]*:/i.test(ruta || '');
+
+/** Abre un adjunto privado guardado en Storage (solo por enlace firmado). */
 export function VerAdjuntoOperacionOrg({ documento }) {
   const [url, setUrl] = useState('');
   const [urlDescarga, setUrlDescarga] = useState('');
@@ -206,10 +209,8 @@ export function VerAdjuntoOperacionOrg({ documento }) {
     let vigente = true;
     const ruta = documento?.comprobanteUrl || documento?.url;
     if (!ruta) return undefined;
-    const resolver = ruta.startsWith('https://')
-      ? Promise.resolve([{ data: { signedUrl: ruta } }, { data: { signedUrl: ruta } }])
-      : Promise.all([enlaceAdjuntoOperacionOrg(ruta), enlaceAdjuntoOperacionOrg(ruta, true)]);
-    resolver.then(([vista, descarga]) => {
+    if (esUrlExterna(ruta)) return undefined;
+    Promise.all([enlaceAdjuntoOperacionOrg(ruta), enlaceAdjuntoOperacionOrg(ruta, true)]).then(([vista, descarga]) => {
       if (!vigente) return;
       if (vista.error || descarga.error) setError(formatearErrorAmigable(vista.error || descarga.error));
       else {
@@ -220,6 +221,7 @@ export function VerAdjuntoOperacionOrg({ documento }) {
     return () => { vigente = false; };
   }, [documento]);
   const ruta = documento?.comprobanteUrl || documento?.url || '';
+  if (esUrlExterna(ruta)) return <p role="alert" className={styles.error}>Este comprobante no es un archivo de la organización y no se puede abrir.</p>;
   if (error) return <p role="alert" className={styles.error}>{error}</p>;
   if (!url) return <p role="status" className={styles.estado}>Cargando documento…</p>;
   return <div className={styles.enlaces}>

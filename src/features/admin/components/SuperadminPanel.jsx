@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import * as hogarService from "../../../services/hogar.service";
 import { registrarCuentaSinSesion } from "../../../services/auth.service";
+import { cambiarLimiteSuperadmin, renombrarOrganizacionSuperadmin } from "../../../services/organizacion.service";
 import { eliminarGastosDeEspacio } from "../../../services/gastos.service";
 import { eliminarIngresosDeEspacio } from "../../../services/ingresos.service";
 import { eliminarDeudasDeEspacio } from "../../../services/deudas.service";
@@ -242,12 +243,23 @@ export default function SuperadminPanel({ datosHogar }) {
     setGuardando(true);
     const toastId = toast.loading("Guardando cambios del espacio...");
     try {
-      const { error } = await hogarService.actualizarEspacio(espacioAEditar.id, {
-        nombre_familia: editNombreFamilia.trim(),
-        limite_usuarios: parseInt(editLimiteUsuarios)
-      });
-      if (error) throw error;
-      toast.success("¡Hogar actualizado con éxito! ", { id: toastId });
+      const esOrganizacion = espacioAEditar.tipo === 'organizacion';
+      const nombre = editNombreFamilia.trim();
+      const limite = parseInt(editLimiteUsuarios, 10);
+      if (nombre !== espacioAEditar.nombre_familia) {
+        const r = esOrganizacion
+          ? await renombrarOrganizacionSuperadmin(espacioAEditar.id, nombre)
+          : await hogarService.actualizarEspacio(espacioAEditar.id, { nombre_familia: nombre });
+        if (r.error) throw r.error;
+        // Si la política descarta la escritura no hay error, pero tampoco filas: no se informa un éxito falso.
+        if (!esOrganizacion && !r.data?.length) throw Object.assign(new Error('No se pudo guardar el nombre del espacio'), { code: '22023' });
+      }
+      // El cupo se cambia por RPC: valida 1 a 10, no baja de los integrantes activos y deja auditoría.
+      if (limite !== Number(espacioAEditar.limite_usuarios)) {
+        const { error } = await cambiarLimiteSuperadmin(espacioAEditar.id, limite);
+        if (error) throw error;
+      }
+      toast.success(esOrganizacion ? "Organización actualizada" : "Hogar actualizado", { id: toastId });
       setMostrarModalEditar(false);
       setEspacioAEditar(null);
       await cargarEspacios();
