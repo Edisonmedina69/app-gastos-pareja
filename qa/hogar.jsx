@@ -11,10 +11,13 @@ export function useEspacios() {
     membresia: { id: 'qa-mem-1', espacio_id: user.espacio_id, usuario_id: user.id, rol_plantilla: 'admin', activo: true },
     perfil: user,
   };
+  // qa-pantalla=login|espacios muestra esas pantallas sin tocar Supabase.
+  const pantalla = sessionStorage.getItem('qa-pantalla');
+  const organizacion = { id: 'qa-org', nombre: 'Taller Medina & Asociados', tipo: 'organizacion' };
   return {
-    session,
-    espacios: [hogar],
-    activo: hogar,
+    session: pantalla === 'login' ? null : session,
+    espacios: pantalla === 'espacios' ? [hogar, organizacion] : [hogar],
+    activo: pantalla ? null : hogar,
     cargando: false,
     error: '',
     seleccionar: async () => {},

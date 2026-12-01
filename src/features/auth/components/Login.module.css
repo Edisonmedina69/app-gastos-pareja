@@ -1,0 +1,78 @@
+/* Acceso: misma superficie, tipografía y acento esmeralda que el resto de la app. */
+.pagina {
+  min-height: 100dvh; display: grid; place-items: center;
+  padding: calc(8 * var(--space)) calc(4 * var(--space)) max(calc(8 * var(--space)), env(safe-area-inset-bottom));
+  background:
+    radial-gradient(60rem 36rem at 12% -10%, oklch(from var(--accent) l c h / .09), transparent 70%),
+    var(--bg-canvas);
+}
+.composicion { width: 100%; max-width: 26rem; display: grid; gap: calc(8 * var(--space)); }
+
+.marca { display: flex; align-items: center; gap: calc(4 * var(--space)); }
+.sello {
+  display: grid; place-items: center; flex-shrink: 0; width: 56px; height: 56px;
+  border: 1px solid var(--border-subtle); border-radius: calc(var(--radius-base) + 4px);
+  background: var(--bg-surface); box-shadow: var(--shadow-surface);
+  color: var(--accent); font: 400 2.25rem/1 var(--font-serif);
+}
+.nombre { font: 400 clamp(2rem, 6vw, 2.5rem)/1.05 var(--font-serif); letter-spacing: -.02em; color: var(--text-main); }
+.origen {
+  display: flex; align-items: center; gap: 8px; margin-top: calc(2 * var(--space));
+  font: 600 .75rem/1.4 var(--font-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent);
+}
+/* Tricolor patrio, en pequeño: rojo, blanco y azul. */
+.bandera { display: inline-grid; grid-template-rows: repeat(3, 3px); width: 16px; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px var(--border-subtle); }
+.bandera i:nth-child(1) { background: oklch(.55 .2 27); }
+.bandera i:nth-child(2) { background: oklch(.97 0 0); }
+.bandera i:nth-child(3) { background: oklch(.45 .16 262); }
+.firma { margin-top: calc(1 * var(--space)); font-size: .875rem; color: var(--text-muted); }
+
+.panel {
+  padding: calc(6 * var(--space)); background: var(--bg-surface);
+  border: 1px solid var(--border-subtle); border-radius: calc(var(--radius-base) + 4px);
+  box-shadow: var(--shadow-surface), var(--shadow-elevated);
+}
+.titulo { font: 400 1.75rem/1.2 var(--font-serif); letter-spacing: -.01em; color: var(--text-main); margin-bottom: calc(6 * var(--space)); }
+.formulario { display: grid; gap: calc(5 * var(--space)); }
+.campo { display: grid; gap: calc(2 * var(--space)); }
+
+.entrada { position: relative; }
+.entrada input { padding-inline-start: 44px; }
+.entrada input.conRevelar { padding-inline-end: 48px; }
+.entrada input:-webkit-autofill,
+.entrada input:-webkit-autofill:hover,
+.entrada input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text-main); caret-color: var(--accent);
+  box-shadow: inset 0 0 0 100px var(--bg-elevated); transition: background-color 9999s;
+}
+.icono { position: absolute; inset-inline-start: 14px; top: 50%; translate: 0 -50%; color: var(--text-muted); pointer-events: none; transition: color 150ms var(--ease-out-expo); }
+.entrada:focus-within .icono { color: var(--accent); }
+
+.revelar {
+  position: absolute; inset-inline-end: 2px; top: 50%; translate: 0 -50%;
+  display: grid; place-items: center; width: 44px; height: 40px;
+  border: 0; border-radius: calc(var(--radius-base) - 2px); background: transparent; color: var(--text-muted);
+  transition: color 150ms var(--ease-out-expo), background-color 150ms var(--ease-out-expo);
+}
+.revelar:hover { color: var(--text-main); background: var(--accent-soft); }
+.revelar:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.revelar[aria-pressed=true] { color: var(--accent); }
+
+.error {
+  display: flex; align-items: flex-start; gap: 8px; padding: calc(3 * var(--space));
+  border: 1px solid oklch(from var(--color-danger) l c h / .3); border-radius: var(--radius-base);
+  background: oklch(from var(--color-danger) l c h / .08); color: var(--color-danger); font-size: .875rem; line-height: 1.5;
+}
+.error[hidden] { display: none; }
+.error svg { flex-shrink: 0; margin-top: 2px; }
+.enviar { width: 100%; margin-top: calc(1 * var(--space)); letter-spacing: .06em; }
+
+@media (min-width: 1024px) {
+  .composicion { max-width: 60rem; grid-template-columns: 1fr 26rem; align-items: center; gap: calc(16 * var(--space)); }
+  .marca { flex-direction: column; align-items: flex-start; gap: calc(6 * var(--space)); }
+  .sello { width: 72px; height: 72px; font-size: 3rem; }
+  .nombre { font-size: clamp(3rem, 5vw, 4.5rem); }
+  .origen { margin-top: calc(4 * var(--space)); }
+  .firma { font-size: 1rem; }
+  .panel { padding: calc(8 * var(--space)); }
+}

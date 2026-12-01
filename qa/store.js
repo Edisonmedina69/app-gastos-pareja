@@ -29,6 +29,8 @@ export async function call(name, args) {
     if (db.catalogos.some(f => f.grupo === fila.grupo && (f.codigo === fila.codigo || fila.activo && fila.es_default && f.activo && f.es_default))) return { data: null, error: { code: '23505' } };
     db.catalogos.push(fila); save(); return { data: fila, error: null };
   }
+  // Login de QA: la contraseña «incorrecta» simula la respuesta 400 de Supabase Auth.
+  if (name === 'iniciarSesion') return args[1] === 'incorrecta' ? { data: null, error: { status: 400, message: 'Invalid login credentials' } } : { data: {}, error: null };
   if (name === 'obtenerCotizacion') return ({ USD: 7500, BRL: 1350, PYG: 1 })[args[0]] || null;
   const [value, changes] = args;
   const cuotas = db.deudas.flatMap(d => d.cuotas_detalle || []);
