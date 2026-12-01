@@ -1,5 +1,5 @@
 import { Select } from '../../../shared/ui/Select';
-import { SelectorCatalogo, Field, SegmentedControl, Button } from '../../../shared/ui';
+import { SelectorCatalogo, Field } from '../../../shared/ui';
 import { useCatalogos } from '../../../shared/hooks/useCatalogos';
 import { lazy, Suspense } from 'react';
 const InicioOrganizacion = lazy(() => import('../../organizacion/components/InicioOrganizacion'));
@@ -11,7 +11,8 @@ import { insertarGastos } from "../../../services/gastos.service";
 import { toast } from "react-hot-toast";
 import { formatearNumero, formatarInput, desformatearInput, formatearFechaCorta } from "../../../shared/lib/formatters";
 import {
-  Plus, AlertTriangle, Users, Sparkles, Activity, User, Loader2, ArrowUpRight
+  Plus, Wallet, TrendingUp, AlertTriangle, Users,
+  Sparkles, CreditCard, HeartPulse, Activity, User, X, Loader2
 } from '../../../shared/ui/Iconos';
 import IngresoMagico from "./IngresoMagico";
 
@@ -37,9 +38,9 @@ function InicioHogar({
   // Lógica Semáforo (HU-10)
   const getColorSalud = (indice) => {
     const val = indice !== undefined ? indice : (saludFinanciera?.indice || 0);
-    if (val <= 30) return "text-success";
-    if (val <= 40) return "text-warning";
-    return "text-destructive";
+    if (val <= 30) return "text-emerald-400";
+    if (val <= 40) return "text-amber-400";
+    return "text-red-400";
   };
 
   const proximosVencimientos = deudas?.flatMap(d =>
@@ -144,109 +145,124 @@ function InicioHogar({
   return (
     <div className="space-y-6 pb-20">
       {!mostrarModalManual && <>
-      {/* Moneda y acciones de registro: lo primero que se usa al entrar. */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[1.75rem] leading-tight tracking-[-0.01em] text-foreground" style={{ fontFamily: 'var(--font-serif)' }}>Inicio</h1>
-        <SegmentedControl etiqueta="Moneda" opciones={[{ valor: 'PYG', etiqueta: 'PYG' }, { valor: 'BRL', etiqueta: 'BRL' }]} valor={monedaGlobal} onChange={setMonedaGlobal} />
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-         <button type="button" onClick={() => setMostrarMagico(true)} className="group flex items-center gap-4 p-4 sm:p-5 text-left rounded-2xl border border-border bg-card text-foreground shadow-[var(--shadow-surface)] transition-colors duration-150 hover:border-primary hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            <span className="grid place-items-center w-12 h-12 shrink-0 rounded-xl bg-primary text-primary-foreground"><Sparkles size={24} aria-hidden="true" /></span>
-            <span className="flex-1 min-w-0"><span className="block font-semibold">Gasto Inteligente</span><span className="block text-sm text-muted-foreground">Voz o Foto de Ticket</span></span>
-            <ArrowUpRight size={18} aria-hidden="true" className="shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
-         </button>
-         <button type="button" onClick={() => setMostrarModalManual(true)} className="group flex items-center gap-4 p-4 sm:p-5 text-left rounded-2xl border border-border bg-card text-foreground shadow-[var(--shadow-surface)] transition-colors duration-150 hover:border-primary hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            <span className="grid place-items-center w-12 h-12 shrink-0 rounded-xl bg-primary/15 text-primary"><Plus size={24} aria-hidden="true" /></span>
-            <span className="flex-1 min-w-0"><span className="block font-semibold">Gasto Manual</span><span className="block text-sm text-muted-foreground">Registro Tradicional</span></span>
-            <ArrowUpRight size={18} aria-hidden="true" className="shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
-         </button>
+      {/* Selector Moneda */}
+      <div className="flex justify-center">
+        <div className="inline-flex p-1 bg-white/5 border border-white/10 rounded-full backdrop-blur-md">
+          {[{id:"PYG", f:""}, {id:"BRL", f:""}].map(m => (
+            <button key={m.id} onClick={() => setMonedaGlobal(m.id)} className={`px-4 py-1.5 rounded-full text-xs font-black transition-colors duration-150 ${monedaGlobal===m.id?'bg-indigo-600 text-white shadow-lg':'text-slate-400'}`}><span>{m.f}</span> {m.id}</button>
+          ))}
+        </div>
       </div>
 
       {/* DASHBOARD PRINCIPAL */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
         {/* SALUD FINANCIERA */}
-        <section aria-labelledby="inicio-endeudamiento" className="glass-card flex flex-col gap-4 p-4 sm:p-5 md:col-span-2 xl:col-span-1">
-          <div className="flex flex-wrap gap-3 justify-between items-start">
+        <div className="glass-card flex flex-col justify-between p-4 relative overflow-hidden min-h-[110px]">
+          <div className="flex flex-wrap gap-3 justify-between items-start w-full">
             <div className="flex items-center gap-3">
-              <span className={`grid place-items-center w-10 h-10 rounded-xl bg-muted ${getColorSalud(metricasActivas.indice)}`}><Activity size={20} aria-hidden="true" /></span>
+              <div className={`w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center ${getColorSalud(metricasActivas.indice)}`}><Activity size={20} /></div>
               <div>
-                <h2 id="inicio-endeudamiento" className="text-sm text-muted-foreground">Endeudamiento</h2>
-                <p className={`text-[1.75rem] font-semibold leading-none tabular-nums mt-1 ${getColorSalud(metricasActivas.indice)}`}>{metricasActivas.indice.toFixed(1)}%</p>
+                <div className="text-xs text-slate-400 font-black uppercase tracking-widest leading-none mb-1">Endeudamiento</div>
+                <div className={`text-2xl font-black leading-none ${getColorSalud(metricasActivas.indice)}`}>{metricasActivas.indice.toFixed(1)}%</div>
               </div>
             </div>
-            <SegmentedControl etiqueta="Ver endeudamiento de" opciones={[{ valor: 'individual', etiqueta: 'Yo' }, { valor: 'familiar', etiqueta: 'Hogar' }]} valor={filtroSalud} onChange={setFiltroSalud} />
+
+            {/* Selector de Filtro */}
+            <div className="flex bg-white/5 p-0.5 rounded-lg border border-white/5 backdrop-blur-md">
+              {['individual', 'familiar'].map(f => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFiltroSalud(f)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-black uppercase transition-colors duration-150 ${filtroSalud === f ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400'}`}
+                >
+                  {f === 'individual' ? 'Yo' : 'Hogar'}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <dl className="grid grid-cols-2 gap-3 border-t border-border pt-3 text-sm">
-            <div><dt className="text-muted-foreground">Carga</dt><dd className="m-0 font-semibold tabular-nums">{formatearNumero(metricasActivas.carga, monedaGlobal)}</dd></div>
-            <div><dt className="text-muted-foreground">Ingresos</dt><dd className="m-0 font-semibold tabular-nums">{formatearNumero(metricasActivas.ingresos, monedaGlobal)}</dd></div>
-          </dl>
+          <div className="mt-3 border-t border-white/5 pt-2 flex flex-wrap gap-2 justify-between items-center text-xs text-slate-400 font-bold uppercase tracking-wider">
+            <span>Carga: {formatearNumero(metricasActivas.carga, monedaGlobal)}</span>
+            <span>Ingresos: {formatearNumero(metricasActivas.ingresos, monedaGlobal)}</span>
+          </div>
 
-          <p className="text-sm text-muted-foreground">{metricasActivas.indice <= 35 ? ' ¡Excelente control!' : ' Cuidado con las cuotas.'}</p>
-        </section>
+          <p className="text-xs text-slate-400 italic mt-1.5">{metricasActivas.indice <= 35 ? ' ¡Excelente control!' : ' Cuidado con las cuotas.'}</p>
+          <div className="absolute -bottom-2 -right-2 opacity-5"><HeartPulse size={56} /></div>
+        </div>
 
         {/* SALDOS */}
-        <section aria-labelledby="inicio-mi-saldo" className="glass-card p-4 sm:p-5">
-           <h2 id="inicio-mi-saldo" className="flex items-center gap-2 text-sm text-muted-foreground"><User size={16} aria-hidden="true" />Mi Saldo</h2>
-           <p className="text-[1.5rem] font-semibold tabular-nums text-foreground mt-2">{formatearNumero(saludFinanciera.ingresos - saludFinanciera.carga, monedaGlobal)}</p>
-           <p className="text-sm text-muted-foreground mt-2 leading-relaxed">Ingresos propios menos cuotas pendientes del ciclo.</p>
-        </section>
-        <section aria-labelledby="inicio-saldo-hogar" className="glass-card p-4 sm:p-5">
-           <h2 id="inicio-saldo-hogar" className="flex items-center gap-2 text-sm text-muted-foreground"><Users size={16} aria-hidden="true" />Saldo Hogar</h2>
-           <p className="text-[1.5rem] font-semibold tabular-nums text-primary mt-2">{formatearNumero(saludFinanciera.balanceHogar, monedaGlobal)}</p>
-           <p className="text-sm text-muted-foreground mt-2 leading-relaxed">Disponible tras gastos y compromisos del hogar.</p>
-        </section>
-        <section aria-labelledby="inicio-deudas" className="hidden 2xl:flex 2xl:flex-col glass-card p-4 sm:p-5">
-          <h2 id="inicio-deudas" className="text-sm text-muted-foreground">Deudas activas</h2>
-          <p className="text-[1.5rem] font-semibold tabular-nums mt-2">{deudas?.filter(d => d.estado !== 'cerrada').length || 0}</p>
-          <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{proximosVencimientos.length} cuotas vencen en los próximos 7 días.</p>
-          <Button visual="fantasma" tamano="sm" className="mt-auto self-start" onClick={() => navigate('/deudas')}>Revisar deudas<ArrowUpRight size={15} aria-hidden="true" /></Button>
+        <div className="contents">
+          <div className="glass-card p-4 border-l-4 border-l-emerald-500">
+             <div className="flex items-center gap-1.5 text-slate-400 mb-1"><User size={12}/><span className="text-xs font-black uppercase">Mi Saldo</span></div>
+             <div className="text-lg font-black text-white">{formatearNumero(saludFinanciera.ingresos - saludFinanciera.carga, monedaGlobal)}</div><p className="text-sm text-muted-foreground mt-3">Ingresos propios menos cuotas pendientes del ciclo.</p>
+          </div>
+          <div className="glass-card p-4 border-l-4 border-l-indigo-500">
+             <div className="flex items-center gap-1.5 text-slate-400 mb-1"><Users size={12}/><span className="text-xs font-black uppercase">Saldo Hogar</span></div>
+             <div className="text-lg font-black text-indigo-400">{formatearNumero(saludFinanciera.balanceHogar, monedaGlobal)}</div><p className="text-sm text-muted-foreground mt-3">Disponible tras gastos y compromisos del hogar.</p>
+          </div>
+        </div>
+        <section className="hidden 2xl:block glass-card border-l-4 border-l-amber-500">
+          <h3 className="text-xs font-black text-muted-foreground uppercase">Deudas activas</h3>
+          <p className="text-2xl font-black tabular-nums mt-2">{deudas?.filter(d => d.estado !== 'cerrada').length || 0}</p>
+          <p className="text-sm text-muted-foreground mt-3">{proximosVencimientos.length} cuotas vencen en los próximos 7 días.</p>
+          <button onClick={() => navigate('/deudas')} className="text-sm text-indigo-300 underline mt-3 min-h-touch">Revisar deudas</button>
         </section>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 items-start">
       {/* ALERTAS VENCIMIENTO */}
-          <section aria-labelledby="inicio-vencimientos" className="glass-card p-4 sm:p-5">
-            <h2 id="inicio-vencimientos" className="font-semibold text-foreground flex items-center gap-2"><AlertTriangle size={18} className="text-warning" aria-hidden="true" /> Vencimientos Críticos</h2>
-            <p className="text-sm text-muted-foreground mt-1 mb-4">{proximosVencimientos.length} cuotas pendientes en los próximos 7 días.</p>
-            <ul className="space-y-2">
-              {proximosVencimientos.map(v => {
-                const dias = Math.ceil((new Date(v.fecha_vencimiento) - new Date()) / (1000 * 60 * 60 * 24));
-                return (
-                <li key={v.id} className="flex flex-wrap justify-between items-center gap-x-4 gap-y-1 bg-background/60 p-3 rounded-xl border border-border">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground break-words">{v.titulo}</p>
-                    <p className="text-xs text-muted-foreground">Cuota {v.numero_cuota}</p>
-                  </div>
-                  <div className="text-right ml-auto">
-                    <p className="text-sm font-semibold tabular-nums text-foreground">{formatearNumero(v.monto_cuota - v.monto_abonado, v.moneda)}</p>
-                    <p className="text-xs text-warning">
-                      Vence: {formatearFechaCorta(v.fecha_vencimiento)} ({dias === 0 ? 'hoy' : `en ${dias} días`})
-                    </p>
-                  </div>
-                </li>
-                );
-              })}
-            </ul>
-          </section>
 
-      <section aria-labelledby="inicio-movimientos" className="glass-card p-4 sm:p-5 2xl:col-span-2">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
-          <h2 id="inicio-movimientos" className="font-semibold text-foreground">Últimos movimientos</h2>
-          <Button visual="fantasma" tamano="sm" onClick={() => navigate('/historial')}>Ver Libro Mayor<ArrowUpRight size={15} aria-hidden="true" /></Button>
-        </div>
-        <ul className="divide-y divide-border">
+        {(
+          <section className="glass-card border-l-4 border-l-amber-500">
+            <h3 className="text-xs font-black text-white uppercase tracking-widest flex items-center gap-2 mb-4"><AlertTriangle size={16} className="text-amber-500" /> Vencimientos Críticos</h3>
+            <p className="text-sm text-muted-foreground mb-4">{proximosVencimientos.length} cuotas pendientes en los próximos 7 días.</p>
+            <div className="space-y-2">
+              {proximosVencimientos.map(v => (
+                <div key={v.id} className="flex justify-between items-center bg-white/5 p-3 rounded-xl border border-white/5 group hover:bg-white/10 transition-colors duration-150">
+                  <div>
+                    <div className="text-xs font-bold text-white group-hover:text-amber-400 transition-colors">{v.titulo}</div>
+                    <div className="text-xs text-slate-400 font-bold uppercase">Cuota {v.numero_cuota}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-black text-white">{formatearNumero(v.monto_cuota - v.monto_abonado, v.moneda)}</div>
+                    <div className="text-xs text-amber-500 font-black uppercase tracking-tighter">
+                      Vence: {formatearFechaCorta(v.fecha_vencimiento)} ({Math.ceil((new Date(v.fecha_vencimiento) - new Date()) / (1000 * 60 * 60 * 24)) === 0 ? 'hoy' : `en ${Math.ceil((new Date(v.fecha_vencimiento) - new Date()) / (1000 * 60 * 60 * 24))} días`})
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+
+      <section className="glass-card 2xl:col-span-2">
+        <h3 className="font-bold mb-4">Últimos movimientos</h3>
+        <div className="divide-y divide-white/10">
           {[...(gastos || []).map(g => ({ ...g, tipoMovimiento: 'Gasto', fechaMovimiento: g.fecha || g.created_at })), ...ingresos.map(i => ({ ...i, tipoMovimiento: 'Ingreso', fechaMovimiento: i.fecha_efectiva || i.fecha || i.created_at }))]
             .sort((a, b) => new Date(b.fechaMovimiento) - new Date(a.fechaMovimiento)).slice(0, 5).map(m => (
-              <li key={`${m.tipoMovimiento}-${m.id}`} className="flex items-center justify-between gap-3 py-3">
-                <div className="min-w-0"><p className="text-sm font-semibold break-words">{m.concepto}</p><p className="text-xs text-muted-foreground">{m.tipoMovimiento} · {formatearFechaCorta(m.fechaMovimiento)}</p></div>
-                <span className={`text-sm font-semibold tabular-nums shrink-0 ${m.tipoMovimiento === 'Ingreso' ? 'text-success' : 'text-foreground'}`}>{m.tipoMovimiento === 'Ingreso' ? '+' : '−'}{formatearNumero(m.monto, m.moneda)}</span>
-              </li>
+              <div key={`${m.tipoMovimiento}-${m.id}`} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0"><p className="text-sm font-bold break-words">{m.concepto}</p><p className="text-xs text-muted-foreground">{m.tipoMovimiento} · {formatearFechaCorta(m.fechaMovimiento)}</p></div>
+                <span className={`text-sm font-bold tabular-nums shrink-0 ${m.tipoMovimiento === 'Ingreso' ? 'text-emerald-300' : 'text-foreground'}`}>{m.tipoMovimiento === 'Ingreso' ? '+' : '−'}{formatearNumero(m.monto, m.moneda)}</span>
+              </div>
             ))}
-        </ul>
-        {!gastos?.length && !ingresos.length && <p className="text-sm text-muted-foreground py-4">Todavía no hay movimientos registrados.</p>}
+          {!gastos?.length && !ingresos.length && <p className="text-sm text-muted-foreground py-4">Todavía no hay movimientos registrados.</p>}
+        </div>
+        <button onClick={() => navigate('/historial')} className="text-sm text-indigo-300 underline mt-4 min-h-touch">Ver Libro Mayor</button>
       </section>
+      </div>
+
+      {/* BOTONES DE REGISTRO */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+         <button onClick={() => setMostrarMagico(true)} className="glass-card flex items-center justify-center gap-3 py-8 border-2 border-dashed border-indigo-500/30 hover:bg-indigo-600/5 hover:border-indigo-500 transition-colors duration-150 active:scale-[0.98] group">
+            <div className="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-indigo-600/20 "><Sparkles size={24} /></div>
+            <div className="text-left"><span className="block text-sm font-black text-white uppercase tracking-tight">Gasto Inteligente</span><span className="block text-xs text-slate-400 font-bold uppercase tracking-widest">Voz o Foto de Ticket</span></div>
+         </button>
+         <button onClick={() => setMostrarModalManual(true)} className="glass-card flex items-center justify-center gap-3 py-8 border-2 border-dashed border-emerald-500/30 hover:bg-emerald-600/5 hover:border-emerald-500 transition-colors duration-150 active:scale-[0.98]">
+            <div className="w-12 h-12 bg-emerald-700 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-emerald-600/20"><Plus size={24} /></div>
+            <div className="text-left"><span className="block text-sm font-black text-white uppercase tracking-tight">Gasto Manual</span><span className="block text-xs text-slate-400 font-bold uppercase tracking-widest">Registro Tradicional</span></div>
+         </button>
       </div>
 
       </>}
