@@ -39,12 +39,12 @@ import ModalPrevision from '../../deudas/components/modales/ModalPrevision';
 import { calcularSaldoEInteres } from '../../deudas/lib/ciclosTarjeta';
 import EventosOrganizacion from './EventosOrganizacion';
 import EquipoOrganizacion from './EquipoOrganizacion';
-import { VistaPreviaComprobante } from './ComprobanteOrg';
+import { VerComprobanteOrg, VerAdjuntoOperacionOrg, VistaPreviaComprobante } from './ComprobanteOrg';
 import { PantallaNuevaTransferencia } from './TesoreriaOrg';
 import { Estado, Avatar } from './FinanzasUI';
 import { calcularAjusteMovimiento } from '../lib/auditoria';
 import { construirVistaOrganizacion, fechaLocal, plantillaDeRol, primerVencimientoPrestamo, rolInterfaz } from '../lib/adaptadores';
-import { transferirOrg } from '../../../services/tesoreria.service';
+import { listarComprobantesOperacionesOrg, transferirOrg, subirAdjuntoOperacionOrg } from '../../../services/tesoreria.service';
 import { actualizarMiembro, crearInvitacion, vigenciaContexto, listarInvitaciones, revocarInvitacion, salirDeEspacio } from '../../../services/espacios.service';
 import {
   listarCajasOrg, listarMovimientosCajaOrg, listarEquipoOrg, obtenerFotoEspacioOrg, listarCuentasPorCobrarOrg, listarDeudasOrg,
@@ -112,7 +112,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
       obtenerFotoEspacioOrg(espacioId), listarCuotasDeudasOrg(espacioId), listarComprasTarjetaOrg(espacioId), listarPagosDeudasOrg(espacioId),
       listarPrevisionesOrg(espacioId), listarGastosPrevisionOrg(espacioId),
       listarIngresosProgramadosOrg(espacioId), listarAcreditacionesOrg(espacioId), listarHistorialSalariosOrg(espacioId),
-      listarAvisosOrg(espacioId), listarLecturasAvisosOrg(espacioId), listarInvitaciones(espacioId),
+      listarAvisosOrg(espacioId), listarLecturasAvisosOrg(espacioId), listarInvitaciones(espacioId), listarComprobantesOperacionesOrg(espacioId),
     ]);
     const fallo = r.find(x => x?.error)?.error;
     if (fallo) throw fallo;
@@ -121,7 +121,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
     return construirVistaOrganizacion({ equipo, cajas, movimientos, cuentasPorCobrar, deudas, eventos, participantes, gastosEventos, fotoEspacio: r[8].data,
       cuotasDeudas: r[9].data || [], comprasTarjeta: r[10].data || [], pagosDeudas: r[11].data || [], previsiones: r[12].data || [], gastosPrevision: r[13].data || [],
       ingresosProgramados: r[14].data || [], acreditaciones: r[15].data || [], historialSalarios: r[16].data || [],
-      avisos: r[17].data || [], lecturasAvisos: r[18].data || [], invitaciones: r[19].data || [] }, usuarioId);
+      avisos: r[17].data || [], lecturasAvisos: r[18].data || [], invitaciones: r[19].data || [], comprobantesOperaciones: r[20].data || [] }, usuarioId);
   }, [espacioId, usuarioId]);
 
   useEffect(() => {
@@ -199,27 +199,37 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
     abrir(eliminar ? 'eliminarPendiente' : 'editarPendiente', { ...gasto, eventoId: evento.id, origen: 'evento' });
   }
 
-  async function guardar(tipo, valores) {
+  async function guardar(tipo, valores, archivo = null) {
     const monto = Number(valores.get('monto'));
     const cajaId = valores.get('caja') || obtenerCajaUsuario(cajas, usuarioActual);
     const caja = cajaDe(cajaId);
     let hecho = false;
+    let rutaAdjunto = null;
+    if (archivo) {
+      if (!['application/pdf', 'image/jpeg', 'image/png'].includes(archivo.type) || archivo.size < 1 || archivo.size > 10485760) {
+        avisarError(new Error('Elegí un PDF, JPG o PNG de hasta 10 MiB.'));
+        return;
+      }
+      const eventoAdjunto = tipo === 'gastoEvento' ? modal.datos.id : valores.get('evento') || null;
+      rutaAdjunto = await subirAdjuntoOperacionOrg(espacioId, archivo, eventoAdjunto);
+    }
+    const comprobanteGuardado = rutaAdjunto ? `@archivo:${rutaAdjunto}|${valores.get('comprobante') || ''}` : valores.get('comprobante');
     if (tipo === 'gasto' || tipo === 'gastoEvento') {
       const concepto = valores.get('concepto');
       const monedaGasto = valores.get('moneda') || 'PYG';
       const tasa = Number(valores.get('tasa')) || 1;
       const eventoId = valores.get('evento') || (tipo === 'gastoEvento' ? modal.datos.id : '');
       if (eventoId) {
-        const gasto = { id: clave(), concepto, monto: Math.round(monto * (monedaGasto === 'PYG' ? 1 : tasa)), persona: actor, caja: cajaId, medio: valores.get('medio'), estado: 'Pendiente de OK', comprobante: valores.get('comprobante') };
+        const gasto = { id: clave(), concepto, monto: Math.round(monto * (monedaGasto === 'PYG' ? 1 : tasa)), persona: actor, caja: cajaId, medio: valores.get('medio'), estado: 'Pendiente de OK', comprobante: valores.get('comprobante'), url: rutaAdjunto || undefined };
         hecho = await operar(v => ({ ...v, eventos: v.eventos.map(ev => ev.id === eventoId ? { ...ev, gastos: [...ev.gastos, gasto] } : ev) }),
-          () => registrarGastoEventoOrg(espacioId, { eventoId, concepto, monto, moneda: monedaGasto, tasa: monedaGasto === 'PYG' ? 1 : tasa, cajaId, medio: valores.get('medio'), comprobante: valores.get('comprobante') }),
+          () => registrarGastoEventoOrg(espacioId, { eventoId, concepto, monto, moneda: monedaGasto, tasa: monedaGasto === 'PYG' ? 1 : tasa, cajaId, medio: valores.get('medio'), comprobante: valores.get('comprobante'), comprobanteUrl: rutaAdjunto }),
           'Gasto enviado a revisión');
       } else {
-        const m = normalizarMovimientoCaja(nuevoMovimiento({ concepto, monto, moneda: monedaGasto, tasa, caja: cajaId, medio: valores.get('medio'), tipo: 'Egreso', comprobante: valores.get('comprobante'), normalizado: false }), cajas);
+        const m = normalizarMovimientoCaja(nuevoMovimiento({ concepto, monto, moneda: monedaGasto, tasa, caja: cajaId, medio: valores.get('medio'), tipo: 'Egreso', comprobante: valores.get('comprobante'), comprobanteUrl: rutaAdjunto, normalizado: false }), cajas);
         const importe = precision(m.importeCuenta, caja?.moneda || 'PYG');
         // Con previsión elegida, el gasto y su vínculo se registran juntos; superar el límite solo avisa (igual que familiar).
         const prevision = vista.previsiones.find(p => p.id === valores.get('presupuesto'));
-        const datosGasto = { idempotencia: clave(), cuentaId: cajaId, importe, concepto, medio: valores.get('medio'), comprobante: valores.get('comprobante'), tasaBase: caja?.moneda === 'PYG' ? null : caja?.tasa_base, pedirReposicion: valores.has('reposicion') };
+        const datosGasto = { idempotencia: clave(), cuentaId: cajaId, importe, concepto, medio: valores.get('medio'), comprobante: comprobanteGuardado, tasaBase: caja?.moneda === 'PYG' ? null : caja?.tasa_base, pedirReposicion: valores.has('reposicion') };
         hecho = await operar(v => ({ ...v, movimientos: [m, ...v.movimientos], cajas: sumarCaja(v.cajas, cajaId, -importe), previsiones: v.previsiones.map(p => p.id === prevision?.id ? { ...p, consumido: p.consumido + m.monto } : p) }),
           () => prevision ? registrarGastoPrevisionOrg(espacioId, { ...datosGasto, previsionId: prevision.id }) : registrarMovimientoCajaOrg(espacioId, { ...datosGasto, tipo: 'pago' }),
           valores.has('reposicion') ? 'Gasto guardado · Reposición solicitada' : 'Guardado con éxito');
@@ -250,12 +260,12 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
       if (cliente.estado === 'Cobrado') return;
       const importe = precision(cliente.monto / (caja?.moneda === 'PYG' ? 1 : caja?.tasa_base || 1), caja?.moneda || 'PYG');
       hecho = await operar(v => ({ ...v, clientes: v.clientes.map(c => c.id === cliente.id ? { ...c, estado: 'Cobrado' } : c), cajas: sumarCaja(v.cajas, cajaId, importe), movimientos: [nuevoMovimiento({ concepto: cliente.concepto, monto: cliente.monto, caja: cajaId, tipo: 'Ingreso' }), ...v.movimientos] }),
-        () => cobrarCuentaPorCobrarOrg(espacioId, { idempotencia: clave(), id: cliente.id, cuentaId: cajaId, medio: valores.get('medio'), comprobante: valores.get('comprobante'), tasaBase: cliente.moneda === 'PYG' ? null : Number(valores.get('tasa')) }),
+        () => cobrarCuentaPorCobrarOrg(espacioId, { idempotencia: clave(), id: cliente.id, cuentaId: cajaId, medio: valores.get('medio'), comprobante: comprobanteGuardado, tasaBase: cliente.moneda === 'PYG' ? null : Number(valores.get('tasa')) }),
         'Cobro registrado');
     } else if (tipo === 'reponer') {
       const r = modal.datos;
       hecho = await operar(v => ({ ...v, reposiciones: v.reposiciones.map(x => x.id === r.id ? { ...x, estado: 'Enviado' } : x) }),
-        () => reponerDeudaOrg(espacioId, { idempotencia: clave(), id: r.id, medio: valores.get('medio'), comprobante: valores.get('comprobante') }), 'Reposición enviada');
+        () => reponerDeudaOrg(espacioId, { idempotencia: clave(), id: r.id, medio: valores.get('medio'), comprobante: comprobanteGuardado }), 'Reposición enviada');
     } else if (tipo === 'evento') {
       const involucrados = valores.getAll('integrantes');
       hecho = await operar(v => ({ ...v, eventos: [...v.eventos, { id: clave(), nombre: valores.get('nombre'), tipo: valores.get('tipo'), fecha: valores.get('fecha'), involucrados, gastos: [] }] }),
@@ -443,7 +453,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
           () => actualizarPerfilOrg(espacioId, { nombre, apodo: perfilForm.apodo.trim(), fotoUrl: perfilForm.foto, fotoEspacioUrl: perfilForm.fotoOrg, cambiarFotoEspacio }), 'Perfil y organización actualizados');
         if (hecho) cerrar();
       }}><div className={styles.contexto}><Avatar nombre={perfilForm.nombre || actor} foto={perfilForm.foto} /><div className={styles.concepto}><p className={styles.nombre}>{perfilForm.nombre || actor} {perfilForm.apodo && <Estado tono="primary">{perfilForm.apodo}</Estado>}</p><p className={styles.secundario}>Integrante activo en {activo.nombre}</p></div></div><Field label="Nombre del usuario">{props => <Input {...props} value={perfilForm.nombre} onChange={e => setPerfilForm(f => ({ ...f, nombre: e.target.value }))} required maxLength={80} />}</Field><Field label="Apodo (aparece como etiqueta al lado del nombre)">{props => <Input {...props} value={perfilForm.apodo} onChange={e => setPerfilForm(f => ({ ...f, apodo: e.target.value }))} placeholder="Ej: @edi o Edi" maxLength={40} />}</Field><div className={styles.contexto}><label className={styles.actor}><Button type="button" variante="secondary" tamano="sm" onClick={() => document.getElementById('input-foto-usuario')?.click()}>Cambiar foto del usuario</Button><input id="input-foto-usuario" aria-label="Foto del usuario" type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) reducirImagen(f).then(foto => setPerfilForm(v => ({ ...v, foto }))).catch(avisarError); }} /></label>{rolActual === 'Admin' && <label className={styles.actor}><Button type="button" variante="secondary" tamano="sm" onClick={() => document.getElementById('input-foto-org')?.click()}>{`Cambiar foto de ${activo.nombre}`}</Button><input id="input-foto-org" aria-label={`Foto de la organización (${activo.nombre})`} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) reducirImagen(f).then(fotoOrg => setPerfilForm(v => ({ ...v, fotoOrg }))).catch(avisarError); }} /></label>}</div><div className={styles.acciones}><Button variante="secondary" onClick={cerrar}>Cancelar</Button><Button type="submit">Guardar perfil</Button></div></form></Modal>}
-    {modal && !['transferencia', 'reversion', 'editarMovimiento', 'editarPendiente', 'eliminarPendiente', 'cancelarPlanCobro', 'eliminarEvento', 'eliminarMiembro', 'archivarDeuda', 'perfil', 'deudaFinanciera', 'compraTarjeta', 'pagoCuota', 'pagoFijo', 'medioPago', 'prevision', 'archivarPrevision', 'archivarProgramado', 'revocarInvitacion', 'renombrarOrganizacion', 'salirOrganizacion', 'cerrarCiclo', 'deshacerCierre'].includes(modal.tipo) && (modal.tipo === 'comprobante' ? <Modal titulo="Comprobante" onClose={cerrar} ancho="lg"><VistaPreviaComprobante documento={modal.datos} /></Modal> : <FormulariosPrototipo demo={false} actor={usuarioActual} personas={personas} reposicion={reposicionModal} eventos={eventos} clientes={clientes} previsiones={vista.previsiones} gastos={movimientos.filter(m => m.tipo === 'Egreso')} tipo={modal.tipo} datos={modal.datos} cajas={cajas} invitacion={invitacion} onGuardar={guardar} onClose={cerrar} />)}
+    {modal && !['transferencia', 'reversion', 'editarMovimiento', 'editarPendiente', 'eliminarPendiente', 'cancelarPlanCobro', 'eliminarEvento', 'eliminarMiembro', 'archivarDeuda', 'perfil', 'deudaFinanciera', 'compraTarjeta', 'pagoCuota', 'pagoFijo', 'medioPago', 'prevision', 'archivarPrevision', 'archivarProgramado', 'revocarInvitacion', 'renombrarOrganizacion', 'salirOrganizacion', 'cerrarCiclo', 'deshacerCierre'].includes(modal.tipo) && (modal.tipo === 'comprobante' ? <Modal titulo="Comprobante" onClose={cerrar} ancho="lg">{modal.datos.comprobanteId ? <VerComprobanteOrg espacioId={espacioId} adjuntoId={modal.datos.comprobanteId} previsualizar /> : modal.datos.comprobanteUrl || modal.datos.url ? <VerAdjuntoOperacionOrg documento={modal.datos} /> : <VistaPreviaComprobante documento={modal.datos} />}</Modal> : <FormulariosPrototipo demo={false} actor={usuarioActual} personas={personas} reposicion={reposicionModal} eventos={eventos} clientes={clientes} previsiones={vista.previsiones} gastos={movimientos.filter(m => m.tipo === 'Egreso')} tipo={modal.tipo} datos={modal.datos} cajas={cajas} invitacion={invitacion} onGuardar={guardar} onClose={cerrar} />)}
     {panelSuperadmin && <Modal titulo="Superadmin · Organizaciones" onClose={() => setPanelSuperadmin(false)} ancho="lg"><Suspense fallback={<p role="status">Cargando…</p>}><SuperadminOrganizaciones /></Suspense></Modal>}
     {asistente && <Modal titulo="Asistente IA" onClose={() => setAsistente(false)} ancho="lg"><Suspense fallback={<p role="status">Cargando…</p>}>
       <AsistenteGemini enModal usuarioActual={usuarioActual} monedaGlobal={moneda} saludFinanciera={vista.salud} {...contextoAsistente(vista)} />

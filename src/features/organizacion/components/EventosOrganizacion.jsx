@@ -111,9 +111,9 @@ export default function EventosOrganizacion({
                 {g.auditoria?.at(-1)?.accion === 'Ajustado' && <Estado tono="warning">Ajustado</Estado>}
               </div>
             </div>
-            <Button variante="secondary" aria-label={`Ver foto boleta de ${g.concepto}`} onClick={() => onComprobante({ ...g, fecha: evento.fecha, comprobante: '84920' })}>
-              <ReceiptText size={17} />Ver foto boleta
-            </Button>
+            {(g.url || g.comprobante) && <Button variante="secondary" aria-label={`${g.url ? 'Ver documento adjunto' : 'Ver referencia de comprobante'} de ${g.concepto}`} onClick={() => onComprobante({ ...g, fecha: evento.fecha })}>
+              <ReceiptText size={17} />{g.url ? 'Ver documento adjunto' : 'Ver referencia'}
+            </Button>}
             <Button variante="ghost" disabled={g.estado === 'Anulado'} onClick={() => onEditar?.(evento, g)}>
               {g.movimientoId ? 'Editar / Ajustar' : 'Editar'}
             </Button>

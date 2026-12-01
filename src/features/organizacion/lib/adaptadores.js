@@ -245,6 +245,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
   const deudaPorId = new Map((raw.deudas || []).map(d => [d.id, d]));
   const cuotaPorId = new Map((raw.cuotasDeudas || []).map(c => [c.id, c]));
   const etiquetaPorOp = new Map();
+  const comprobantePorOp = new Map((raw.comprobantesOperaciones || []).map(o => [o.id, o]));
   for (const p of raw.pagosDeudas || []) {
     const d = deudaPorId.get(p.deuda_id);
     const c = cuotaPorId.get(p.cuota_id);
@@ -253,7 +254,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
   const movimientos = [
     ...adaptarMovimientos(raw.movimientos, equipo.clavePorUsuario, Object.fromEntries(eventos.map(e => [e.nombre, true])))
       // Pagar la tarjeta salda una deuda: no es un egreso nuevo (el consumo ya figura en sus compras).
-      .map(m => ({ ...m, tipo: pagosTarjeta.has(m.id) ? 'Transferencia' : m.tipo, cajaNombre: cajas.find(c => c.id === m.caja)?.nombre || '', ...(etiquetaPorOp.has(m.id) ? { etiquetaCuota: etiquetaPorOp.get(m.id) } : {}) })),
+      .map(m => ({ ...m, tipo: pagosTarjeta.has(m.id) ? 'Transferencia' : m.tipo, cajaNombre: cajas.find(c => c.id === m.caja)?.nombre || '', ...(comprobantePorOp.has(m.id) ? { comprobanteId: comprobantePorOp.get(m.id).comprobante_id || undefined, comprobanteUrl: comprobantePorOp.get(m.id).comprobante_url || undefined, comprobante: comprobantePorOp.get(m.id).comprobante_nro || m.comprobante } : {}), ...(etiquetaPorOp.has(m.id) ? { etiquetaCuota: etiquetaPorOp.get(m.id) } : {}) })),
     ...movimientosDeCompras(raw.comprasTarjeta, raw.deudas, equipo.clavePorUsuario, raw.cuotasDeudas),
   ].sort((a, b) => b.fecha.localeCompare(a.fecha));
   const movimientosPorId = new Map(movimientos.map(m => [m.id, m]));
