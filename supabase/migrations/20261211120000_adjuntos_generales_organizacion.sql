@@ -68,6 +68,7 @@ using (bucket_id<>'org-adjuntos') with check (bucket_id<>'org-adjuntos');
 
 revoke all on function public.org_adjunto_path_valido(text), public.puede_subir_adjunto_org(text), public.puede_leer_adjunto_org(text), public.puede_borrar_adjunto_org(text) from public, anon, authenticated;
 grant execute on function public.puede_subir_adjunto_org(text), public.puede_leer_adjunto_org(text), public.puede_borrar_adjunto_org(text) to authenticated;
+grant execute on function public.org_adjunto_path_valido(text), public.puede_subir_adjunto_org(text), public.puede_leer_adjunto_org(text), public.puede_borrar_adjunto_org(text) to service_role;
 
 create or replace function public.asentar_operacion_org(
   p_espacio uuid, p_tipo text, p_clave uuid, p_hash text, p_fecha date, p_concepto text,
