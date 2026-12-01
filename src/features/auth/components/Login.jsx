@@ -1,15 +1,23 @@
-import { avisarError } from "../../../shared/lib/avisos";
-import { useState } from "react";
+import { formatearErrorAmigable } from "../../../shared/lib/erroresAmigables";
+import { opcionesToaster } from "../../../shared/lib/avisos";
+import { useRef, useState } from "react";
 import { iniciarSesion } from "../../../services/auth.service";
 import { toast } from "react-hot-toast";
-import { motion } from "framer-motion";
-import { Lock, ArrowRight, ShieldCheck, Mail } from '../../../shared/ui/Iconos';
+import { motion, useReducedMotion } from "framer-motion";
+import { Lock, ArrowRight, Mail, Eye, EyeOff, AlertTriangle } from '../../../shared/ui/Iconos';
 import { Button, Input, Label } from "../../../shared/ui";
+import styles from "./Login.module.css";
+
+const MENSAJE_CREDENCIALES = "Credenciales inválidas. Revisá tu usuario y contraseña.";
 
 export default function Login() {
   const [usuario, setUsuario] = useState("");
   const [password, setPassword] = useState("");
   const [cargando, setCargando] = useState(false);
+  const [verPassword, setVerPassword] = useState(false);
+  const [error, setError] = useState("");
+  const campoPassword = useRef(null);
+  const reducirMovimiento = useReducedMotion();
 
   function normalizarUsuario(input) {
     const trimValue = input.trim().toLowerCase();
@@ -26,74 +34,104 @@ export default function Login() {
 
   async function handleAuth(e) {
     e.preventDefault();
-    if (!usuario.trim() || !password.trim()) return;
+    if (!usuario.trim() || !password.trim() || cargando) return;
 
     setCargando(true);
+    setError("");
     const toastId = toast.loading("Verificando acceso...");
 
     try {
       const emailNormalizado = normalizarUsuario(usuario);
 
-      const { error } = await iniciarSesion(emailNormalizado, password);
-      if (error) {
-        throw new Error("Credenciales inválidas. Revisá tu usuario y contraseña.");
+      const { error: errorAuth } = await iniciarSesion(emailNormalizado, password);
+      if (errorAuth) {
+        // Supabase responde 400 ante credenciales inválidas; el resto (red, límite) usa el mensaje amigable.
+        const mensaje = /invalid login credentials/i.test(errorAuth.message || "") || errorAuth.status === 400
+          ? MENSAJE_CREDENCIALES
+          : formatearErrorAmigable(errorAuth);
+        throw Object.assign(new Error(mensaje), { mostrar: true });
       }
       toast.success("¡Bienvenido de vuelta! ", { id: toastId });
     } catch (err) {
-      avisarError(err, { id: toastId });
+      const mensaje = err?.mostrar ? err.message : formatearErrorAmigable(err);
+      setError(mensaje);
+      toast.error(mensaje, { ...opcionesToaster, id: toastId, duration: 2800 });
+      // El foco vuelve a la contraseña con el texto seleccionado para reintentar rápido.
+      requestAnimationFrame(() => { campoPassword.current?.focus(); campoPassword.current?.select(); });
     } finally {
       setCargando(false);
     }
   }
 
+  const entrada = reducirMovimiento
+    ? {}
+    : { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] } };
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4 relative overflow-hidden">
-      {/* DISEÑO LINDO: BLOBS PATRIOS (Rojo, Blanco, Azul) */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-[10%] -left-[10%] w-[500px] h-[500px] bg-red-600/20 rounded-full blur-[120px] mix-blend-screen" />
-        <div className="absolute top-[20%] -right-[10%] w-[600px] h-[600px] bg-blue-600/20 rounded-full blur-[120px] mix-blend-screen" />
-        <div className="absolute -bottom-[20%] left-[20%] w-[500px] h-[500px] bg-white/10 rounded-full blur-[100px] mix-blend-screen" />
-      </div>
-
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md z-10">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-indigo-600 rounded-2xl shadow-xl shadow-indigo-500/20 mb-4">
-            <span className="text-white text-3xl font-bold italic">Ñ</span>
+    <main className={styles.pagina}>
+      <div className={styles.composicion}>
+        <header className={styles.marca}>
+          <span className={styles.sello} aria-hidden="true">Ñ</span>
+          <div>
+            <h1 className={styles.nombre}>ÑandeFinanza</h1>
+            <p className={styles.origen}>
+              <span className={styles.bandera} aria-hidden="true"><i /><i /><i /></span>
+              Sistema 100% Paraguayo
+            </p>
+            <p className={styles.firma}>Hecho con  y mucho Tereré </p>
           </div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">ÑandeFinanza</h1>
-          <p className="text-emerald-400 text-xs font-black uppercase tracking-[0.2em] mt-1"> Sistema 100% Paraguayo</p>
-          <p className="text-slate-400 mt-2 text-sm italic">Hecho con  y mucho Tereré </p>
-        </div>
+        </header>
 
-        <div className="glass-card border-white/10 p-6 sm:p-8 shadow-2xl relative overflow-hidden">
-          <h2 className="text-xl font-semibold text-white mb-6">
-            Iniciar Sesión
-          </h2>
+        <motion.section {...entrada} className={styles.panel} aria-labelledby="login-titulo">
+          <h2 id="login-titulo" className={styles.titulo}>Iniciar Sesión</h2>
 
-          <form onSubmit={handleAuth} className="space-y-5">
-            <div className="space-y-1.5">
+          <form onSubmit={handleAuth} className={styles.formulario}>
+            <div className={styles.campo}>
               <Label htmlFor="login-usuario">Usuario o Correo</Label>
-              <div className="relative">
-                <Mail aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
-                <Input id="login-usuario" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="Ej: edison o tu@email.com" value={usuario} onChange={(e) => setUsuario(e.target.value)} className="bg-slate-900/50 pl-11" required />
+              <div className={styles.entrada}>
+                <Mail aria-hidden="true" className={styles.icono} size={20} />
+                <Input
+                  id="login-usuario" name="username" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off"
+                  spellCheck={false} enterKeyHint="next" placeholder="Ej: edison o tu@email.com" value={usuario}
+                  onChange={(e) => { setUsuario(e.target.value); setError(""); }}
+                  aria-invalid={error ? true : undefined} aria-describedby={error ? "login-error" : undefined} required
+                />
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            <div className={styles.campo}>
               <Label htmlFor="login-password">Contraseña</Label>
-              <div className="relative">
-                <Lock aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
-                <Input id="login-password" type="password" autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} className="bg-slate-900/50 pl-11" required />
+              <div className={styles.entrada}>
+                <Lock aria-hidden="true" className={styles.icono} size={20} />
+                <Input
+                  ref={campoPassword} id="login-password" name="password" type={verPassword ? "text" : "password"}
+                  autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go"
+                  placeholder="••••••••" value={password}
+                  onChange={(e) => { setPassword(e.target.value); setError(""); }}
+                  aria-invalid={error ? true : undefined} aria-describedby={error ? "login-error" : undefined}
+                  className={styles.conRevelar} required
+                />
+                <button
+                  type="button" className={styles.revelar} onClick={() => setVerPassword(v => !v)}
+                  aria-controls="login-password" aria-pressed={verPassword}
+                  aria-label={verPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                  title={verPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                >
+                  {verPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+                </button>
               </div>
             </div>
 
-            <Button type="submit" tamano="lg" cargando={cargando} className="w-full">
+            <p id="login-error" role="alert" className={styles.error} hidden={!error}>
+              {error && <><AlertTriangle size={16} aria-hidden="true" />{error}</>}
+            </p>
+
+            <Button type="submit" tamano="lg" cargando={cargando} className={styles.enviar}>
               ENTRAR <ArrowRight size={18} aria-hidden="true" />
             </Button>
           </form>
-
-        </div>
-      </motion.div>
-    </div>
+        </motion.section>
+      </div>
+    </main>
   );
 }
