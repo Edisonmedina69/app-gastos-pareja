@@ -28,5 +28,5 @@ Ver [auditoría, pruebas y plan de aplicación de etapa 1](../../docs/ETAPA1_MEM
 
 ## Planes de cuentas por cobrar
 
-`20261210120000_planes_cuentas_cobrar.sql` agrega proyectos en hasta 120 cuotas mensuales y planes de mensualidad cancelables. La cancelación conserva todas las facturas ya generadas y evita que el próximo cobro cree otra. Convierte las cadenas mensuales existentes a planes para hacerlas cancelables. La migración está preparada en el repositorio; todavía no fue aplicada a ninguna base.
+`20261210120000_planes_cuentas_cobrar.sql` agrega proyectos en hasta 120 cuotas mensuales y planes de mensualidad cancelables. La cancelación conserva todas las facturas ya generadas y evita que el próximo cobro cree otra. Convierte las cadenas mensuales existentes a planes para hacerlas cancelables. Se aplicó y registró en producción el 1/12/2026 con autorización. Su rollback está en `../rollback/20261210120000_planes_cuentas_cobrar.down.sql`; conserva las cuentas y cobros como facturas individuales. `python3 supabase/tests/run_planes_cobrar.py` prueba la migración, las 67 verificaciones SQL y la restauración del esquema anterior.
 
