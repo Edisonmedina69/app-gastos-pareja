@@ -6482,3 +6482,119 @@ begin
       coalesce(p_persona,auth.uid()),p_reemplaza_a,coalesce(p_pedir_reposicion,false)) returning id into v_id;
   return v_id;
 end $$;
+
+-- 20261212120000_bloquear_archivo_deudas_pendientes.sql
+-- Una deuda (préstamo o tarjeta) con cuotas pendientes no se puede archivar.
+-- Antes solo se bloqueaban las tarjetas con saldo; los préstamos se podían archivar con cuotas sin pagar.
+
+create or replace function public.archivar_deuda_org(p_espacio_id_esperado uuid, p_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_d public.org_deudas%rowtype;
+begin
+  perform public.validar_contexto(p_espacio_id_esperado);
+  if not public.tiene_permiso(p_espacio_id_esperado,'gastos','editar') then raise exception 'No tenés permiso para eliminar deudas' using errcode = '42501'; end if;
+  select * into v_d from public.org_deudas where espacio_id = p_espacio_id_esperado and id = p_id and activa for update;
+  if not found then raise exception 'Deuda inexistente o archivada' using errcode = '22023'; end if;
+  if v_d.debito_automatico and v_d.debito_movimiento_id is not null and v_d.estado_reposicion <> 'Recibido'
+     and public.caja_principal_org(p_espacio_id_esperado) is distinct from v_d.caja_debito_id then
+    raise exception 'Cerrá la reposición pendiente antes de eliminar la deuda' using errcode = '22023';
+  end if;
+  if v_d.tipo = 'tarjeta' and exists (select 1 from public.org_deuda_cuotas where deuda_id = v_d.id and estado = 'pendiente' and saldo_inicial + compras - abonado > 0) then
+    raise exception 'Pagá el saldo de la tarjeta antes de eliminarla' using errcode = '22023';
+  end if;
+  if v_d.tipo in ('prestamo_fijo','prestamo_flexible') and exists (select 1 from public.org_deuda_cuotas where deuda_id = v_d.id and estado <> 'pagada' and saldo_inicial + compras - abonado > 0) then
+    raise exception 'Pagá las cuotas pendientes antes de eliminar el préstamo' using errcode = '22023';
+  end if;
+  update public.org_deudas set activa = false where id = v_d.id;
+  insert into public.org_auditoria(espacio_id, actor_id, entidad, entidad_id, accion, cambios)
+    values(p_espacio_id_esperado, auth.uid(), 'deudas', p_id, 'archivar', jsonb_build_object('titulo', v_d.titulo));
+end $$;
+
+
+-- 20261213120000_superadmin_cupo_org.sql
+-- Superadmin cambia el cupo de integrantes de un espacio (hogar u organización).
+-- Antes el panel escribía directo en public.espacios; la política "No editar org directamente"
+-- descartaba la escritura en organizaciones sin error y la pantalla mostraba un éxito falso.
+
+create function public.superadmin_cambiar_limite_org(p_espacio uuid, p_limite integer)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare v_anterior integer; v_activos integer;
+begin
+  if not public.es_superadmin() then raise exception 'Solo superadmin' using errcode = '42501'; end if;
+  if p_limite is null or p_limite not between 1 and 10 then
+    raise exception 'El cupo debe estar entre 1 y 10 integrantes' using errcode = '22023';
+  end if;
+  -- Bloquea el espacio: aceptar invitaciones también lo bloquea, así el conteo no queda desfasado.
+  select limite_usuarios into v_anterior from public.espacios where id = p_espacio for update;
+  if not found then raise exception 'Espacio inexistente' using errcode = '22023'; end if;
+  select count(*)::integer into v_activos from public.espacio_miembros where espacio_id = p_espacio and activo;
+  if p_limite < v_activos then
+    raise exception 'No se puede bajar el cupo a % porque hay % integrantes activos', p_limite, v_activos using errcode = '22023';
+  end if;
+  if v_anterior is distinct from p_limite then
+    update public.espacios set limite_usuarios = p_limite where id = p_espacio;
+    insert into public.org_auditoria(espacio_id, actor_id, entidad, entidad_id, accion, cambios)
+      values(p_espacio, auth.uid(), 'espacios', p_espacio, 'superadmin_cupo',
+        jsonb_build_object('anterior', v_anterior, 'nuevo', p_limite, 'activos', v_activos));
+  end if;
+  return p_limite;
+end $$;
+
+revoke all on function public.superadmin_cambiar_limite_org(uuid,integer) from public, anon, authenticated;
+grant execute on function public.superadmin_cambiar_limite_org(uuid,integer) to authenticated, service_role;
+
+
+-- 20261214120000_validar_adjunto_gasto_evento.sql
+-- Gastos de evento: el comprobante debe ser un archivo propio subido al evento en org-adjuntos.
+-- Antes se guardaba cualquier texto: el archivo de otro integrante, una ruta inexistente o una URL
+-- externa que el visor abría dentro de la app. Las restricciones impiden rutas fuera del formato privado.
+
+create or replace function public.registrar_gasto_evento_org(
+  p_espacio_id_esperado uuid, p_evento_id uuid, p_concepto text, p_monto numeric, p_moneda text default 'PYG',
+  p_tasa numeric default 1, p_caja_id uuid default null, p_medio_codigo text default 'transferencia',
+  p_comprobante_nro text default null, p_comprobante_url text default null
+) returns uuid language plpgsql security definer set search_path = '' as $$
+declare v_id uuid; v_ruta text; v_tasa numeric := case when p_moneda = 'PYG' then 1 else p_tasa end;
+begin
+  perform public.validar_contexto(p_espacio_id_esperado);
+  if not public.tiene_permiso(p_espacio_id_esperado,'gastos','crear') then raise exception 'No tenés permiso para cargar gastos' using errcode = '42501'; end if;
+  if not exists (select 1 from public.org_eventos where espacio_id = p_espacio_id_esperado and id = p_evento_id and eliminado_at is null) then
+    raise exception 'Evento inexistente' using errcode = '22023';
+  end if;
+  perform public.validar_importe_tasa_org(p_moneda, p_monto, v_tasa, 'manual_confirmada');
+  perform public.validar_medio_org(p_medio_codigo);
+  if nullif(trim(p_comprobante_url),'') is not null then
+    v_ruta := trim(p_comprobante_url);
+    -- Solo un archivo propio, subido al evento en org-adjuntos y sin usar en otro registro.
+    if not public.org_adjunto_path_valido(v_ruta)
+       or split_part(v_ruta,'/',1) <> p_espacio_id_esperado::text or split_part(v_ruta,'/',2) <> 'eventos'
+       or split_part(v_ruta,'/',3) <> p_evento_id::text or split_part(v_ruta,'/',4) <> auth.uid()::text
+       or not public.puede_subir_adjunto_org(v_ruta)
+       or not exists (select 1 from storage.objects where bucket_id = 'org-adjuntos' and name = v_ruta) then
+      raise exception 'El documento adjunto no existe o no tenés permiso para usarlo' using errcode = '42501';
+    end if;
+    if exists (select 1 from public.org_evento_gastos where comprobante_url = v_ruta)
+       or exists (select 1 from public.org_operaciones where comprobante_url = v_ruta) then
+      raise exception 'Ese documento ya está adjunto a otro registro' using errcode = '23505';
+    end if;
+  end if;
+  if p_caja_id is not null and not exists (select 1 from public.org_cuentas where espacio_id = p_espacio_id_esperado and id = p_caja_id) then
+    raise exception 'La caja no pertenece a la organización activa' using errcode = '23514';
+  end if;
+  -- El monto queda en PYG (base), la moneda y tasa originales quedan como referencia.
+  insert into public.org_evento_gastos(espacio_id, evento_id, concepto, monto, moneda, tasa, pagador_id, caja_id, medio_codigo, comprobante_nro, comprobante_url)
+    values(p_espacio_id_esperado, p_evento_id, trim(p_concepto), round(p_monto * v_tasa, 0), p_moneda, v_tasa, auth.uid(), p_caja_id,
+      p_medio_codigo, nullif(trim(p_comprobante_nro),''), v_ruta)
+    returning id into v_id;
+  return v_id;
+end $$;
+
+-- Defensa adicional: solo rutas privadas del bucket (al 1/12/2026 no había filas fuera del formato).
+alter table public.org_evento_gastos add constraint org_evento_gastos_comprobante_ruta_check
+  check (comprobante_url is null or public.org_adjunto_path_valido(comprobante_url));
+alter table public.org_operaciones add constraint org_operaciones_comprobante_ruta_check
+  check (comprobante_url is null or public.org_adjunto_path_valido(comprobante_url));
+
+-- Un mismo archivo no puede respaldar dos gastos del evento, ni siquiera con dos envíos simultáneos.
+create unique index org_evento_gastos_comprobante_url_key on public.org_evento_gastos(comprobante_url) where comprobante_url is not null;
+

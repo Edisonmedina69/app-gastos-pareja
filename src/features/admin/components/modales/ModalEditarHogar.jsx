@@ -35,17 +35,17 @@ export default function ModalEditarHogar({ editLimiteUsuarios, editNombreFamilia
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Plan / Límite de Usuarios</label>
+                <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Cupo de integrantes</label>
                 <Select
                   className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-white outline-none text-base"
                   value={editLimiteUsuarios}
                   onChange={(e) => setEditLimiteUsuarios(e.target.value)}
                 >
-                  <option value="1">Plan 1 Usuario</option>
-                  <option value="2">Plan 2 Usuarios</option>
-                  <option value="5">Plan 5 Usuarios</option>
-                  <option value="10">Plan 10 Usuarios</option>
+                  {Array.from({ length: 10 }, (_, i) => i + 1).map(n => (
+                    <option key={n} value={n}>{n === 1 ? 'Cupo de 1 integrante' : `Cupo de ${n} integrantes`}</option>
+                  ))}
                 </Select>
+                <p className="text-xs text-slate-400 mt-1 ml-1">Máximo 10. No puede ser menor que los integrantes activos.</p>
               </div>
               <div className="flex gap-2 pt-4">
                 <button
