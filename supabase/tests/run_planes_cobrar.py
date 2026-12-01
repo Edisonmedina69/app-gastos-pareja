@@ -2,6 +2,8 @@
 import subprocess
 import time
 import uuid
+import difflib
+import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
@@ -33,6 +35,12 @@ def sql(text):
         raise RuntimeError(result.stderr)
     return result
 
+def dump():
+    result = run(['docker', 'exec', container, 'pg_dump', '-U', 'postgres', '--schema-only', '--no-owner', '--no-privileges'])
+    if result.returncode:
+        raise RuntimeError(result.stderr)
+    return re.sub(r'(?m)^\\(un)?restrict .*$', r'\\\1restrict <normalized>', result.stdout)
+
 try:
     started = run(['docker', 'run', '--rm', '-d', '--network', 'none', '--name', container, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', 'postgres:16'])
     if started.returncode:
@@ -53,6 +61,7 @@ try:
     sql(stubs)
     sql(schema.split(migration_base, 1)[0])
     sql(migration_base)
+    esquema_anterior = dump()
     sql(migration_planes)
 
     prueba_base = (root / 'supabase/tests/organizacion_unificada_test.sql').read_text()
@@ -63,5 +72,13 @@ try:
     verificaciones = salida.stderr.count('NOTICE:  OK')
     assert verificaciones >= 67, f'Se esperaban al menos 67 verificaciones, hubo {verificaciones}'
     print(f'OK: {verificaciones} verificaciones de organización y planes de cobro en Postgres aislado')
+
+    rollback_planes = (root / f'supabase/rollback/{version_planes}.down.sql').read_text()
+    sql(rollback_planes)
+    esquema_restaurado = dump()
+    if esquema_restaurado != esquema_anterior:
+        diferencia = ''.join(difflib.unified_diff(esquema_anterior.splitlines(True), esquema_restaurado.splitlines(True), fromfile='antes', tofile='rollback'))
+        raise AssertionError(f'el rollback debe restaurar exactamente el esquema anterior:\n{diferencia}')
+    print('OK: rollback restaura exactamente el esquema previo a los planes de cobro')
 finally:
     run(['docker', 'rm', '-f', container])
