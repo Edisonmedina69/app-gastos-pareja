@@ -6458,6 +6458,7 @@ create policy org_adjuntos_anon_guard on storage.objects as restrictive for all 
 using (bucket_id<>'org-adjuntos') with check (bucket_id<>'org-adjuntos');
 
 revoke all on function public.org_adjunto_path_valido(text), public.puede_subir_adjunto_org(text), public.puede_leer_adjunto_org(text), public.puede_borrar_adjunto_org(text) from public, anon, authenticated;
+grant execute on function public.org_adjunto_path_valido(text), public.puede_subir_adjunto_org(text), public.puede_leer_adjunto_org(text), public.puede_borrar_adjunto_org(text) to service_role;
 grant execute on function public.puede_subir_adjunto_org(text), public.puede_leer_adjunto_org(text), public.puede_borrar_adjunto_org(text) to authenticated;
 
 create or replace function public.asentar_operacion_org(
