@@ -6383,18 +6383,19 @@ grant execute on function public.cancelar_plan_cobro_org(uuid,uuid) to authentic
 
 -- 20261211120000_adjuntos_generales_organizacion.sql
 -- Adjuntos privados para gastos, cobros, reposiciones y gastos de eventos.
-alter table public.org_operaciones add column comprobante_url text
+alter table public.org_operaciones add column if not exists comprobante_url text
   check (comprobante_url is null or length(comprobante_url) <= 2048);
 
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
-values ('org-adjuntos','org-adjuntos',false,10485760,array['application/pdf','image/jpeg','image/png']);
+values ('org-adjuntos','org-adjuntos',false,10485760,array['application/pdf','image/jpeg','image/png'])
+on conflict (id) do nothing;
 
-create function public.org_adjunto_path_valido(p_path text)
+create or replace function public.org_adjunto_path_valido(p_path text)
 returns boolean language sql immutable set search_path = '' as $$
   select p_path ~ ('^[0-9a-f-]{36}/(operaciones/[0-9a-f-]{36}|eventos/[0-9a-f-]{36}/[0-9a-f-]{36})/[0-9a-f-]{36}\.(pdf|jpg|png)$');
 $$;
 
-create function public.puede_subir_adjunto_org(p_path text)
+create or replace function public.puede_subir_adjunto_org(p_path text)
 returns boolean language plpgsql stable security definer set search_path = '' as $$
 declare v_espacio uuid; v_usuario uuid;
 begin
@@ -6406,7 +6407,7 @@ begin
 exception when others then return false;
 end $$;
 
-create function public.puede_leer_adjunto_org(p_path text)
+create or replace function public.puede_leer_adjunto_org(p_path text)
 returns boolean language plpgsql stable security definer set search_path = '' as $$
 declare v_espacio uuid;
 begin
@@ -6420,7 +6421,7 @@ begin
 exception when others then return false;
 end $$;
 
-create function public.puede_borrar_adjunto_org(p_path text)
+create or replace function public.puede_borrar_adjunto_org(p_path text)
 returns boolean language plpgsql stable security definer set search_path = '' as $$
 declare v_espacio uuid; v_usuario uuid;
 begin
@@ -6431,20 +6432,28 @@ begin
 exception when others then return false;
 end $$;
 
+drop policy if exists org_adjuntos_subir on storage.objects;
 create policy org_adjuntos_subir on storage.objects for insert to authenticated
 with check (bucket_id='org-adjuntos' and public.puede_subir_adjunto_org(name));
+drop policy if exists org_adjuntos_leer on storage.objects;
 create policy org_adjuntos_leer on storage.objects for select to authenticated
 using (bucket_id='org-adjuntos' and public.puede_leer_adjunto_org(name));
+drop policy if exists org_adjuntos_borrar on storage.objects;
 create policy org_adjuntos_borrar on storage.objects for delete to authenticated
 using (bucket_id='org-adjuntos' and public.puede_borrar_adjunto_org(name));
+drop policy if exists org_adjuntos_insert_guard on storage.objects;
 create policy org_adjuntos_insert_guard on storage.objects as restrictive for insert to authenticated
 with check (bucket_id<>'org-adjuntos' or public.puede_subir_adjunto_org(name));
+drop policy if exists org_adjuntos_read_guard on storage.objects;
 create policy org_adjuntos_read_guard on storage.objects as restrictive for select to authenticated
 using (bucket_id<>'org-adjuntos' or public.puede_leer_adjunto_org(name));
+drop policy if exists org_adjuntos_update_guard on storage.objects;
 create policy org_adjuntos_update_guard on storage.objects as restrictive for update to authenticated
 using (bucket_id<>'org-adjuntos') with check (bucket_id<>'org-adjuntos');
+drop policy if exists org_adjuntos_delete_guard on storage.objects;
 create policy org_adjuntos_delete_guard on storage.objects as restrictive for delete to authenticated
 using (bucket_id<>'org-adjuntos' or public.puede_borrar_adjunto_org(name));
+drop policy if exists org_adjuntos_anon_guard on storage.objects;
 create policy org_adjuntos_anon_guard on storage.objects as restrictive for all to anon
 using (bucket_id<>'org-adjuntos') with check (bucket_id<>'org-adjuntos');
 

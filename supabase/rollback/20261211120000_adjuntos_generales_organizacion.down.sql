@@ -10,16 +10,16 @@ end $$;
 drop policy if exists org_adjuntos_subir on storage.objects;
 drop policy if exists org_adjuntos_leer on storage.objects;
 drop policy if exists org_adjuntos_borrar on storage.objects;
-drop policy if exists org_adjuntos_insert_guard on storage.objects;
-drop policy if exists org_adjuntos_read_guard on storage.objects;
-drop policy if exists org_adjuntos_update_guard on storage.objects;
-drop policy if exists org_adjuntos_delete_guard on storage.objects;
-drop policy if exists org_adjuntos_anon_guard on storage.objects;
-delete from storage.buckets where id='org-adjuntos';
-drop function if exists public.puede_borrar_adjunto_org(text);
-drop function if exists public.puede_leer_adjunto_org(text);
-drop function if exists public.puede_subir_adjunto_org(text);
-drop function if exists public.org_adjunto_path_valido(text);
+
+-- Supabase protege storage.buckets contra borrado SQL. Conservamos el bucket vacío,
+-- privado y cerrado por las políticas restrictivas; su eliminación física se hace
+-- después por Storage API/Dashboard si se requiere.
+create or replace function public.puede_subir_adjunto_org(p_path text)
+returns boolean language sql stable security definer set search_path = '' as $$ select false $$;
+create or replace function public.puede_leer_adjunto_org(p_path text)
+returns boolean language sql stable security definer set search_path = '' as $$ select false $$;
+create or replace function public.puede_borrar_adjunto_org(p_path text)
+returns boolean language sql stable security definer set search_path = '' as $$ select false $$;
 
 create or replace function public.asentar_operacion_org(
   p_espacio uuid, p_tipo text, p_clave uuid, p_hash text, p_fecha date, p_concepto text,
