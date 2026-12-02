@@ -1,12 +1,19 @@
 export function formatearNumero(num, mon = "PYG") {
-  if (!num) return mon === "BRL" ? `R$ 0` : `0 Gs.`;
-  const formato = Number(num).toLocaleString("es-PY");
-  return mon === "BRL" ? `R$ ${formato}` : `${formato} Gs.`;
+  const numero = Number(num) || 0;
+  if (mon === 'USD') return `USD ${numero.toLocaleString('es-PY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (mon === 'BRL') return `R$ ${numero.toLocaleString('es-PY')}`;
+  return `${numero.toLocaleString('es-PY', { maximumFractionDigits: 0 })} Gs.`;
 }
 
 // Para formatear mientras se escribe (ej: 1.000.000)
-export function formatarInput(valor) {
+export function formatarInput(valor, moneda = 'PYG') {
   if (valor === "" || valor === null || valor === undefined) return "";
+
+  if (moneda !== 'PYG') {
+    // Sin separador de miles: así un punto escrito siempre es decimal y no se confunde al borrar (1.000 → 1.00).
+    const { entero, decimales } = partesDecimales(valor);
+    return decimales === null ? entero : `${entero},${decimales}`;
+  }
   
   // 1. Eliminar todo lo que no sea dígito
   const soloNumeros = valor.toString().replace(/\D/g, "");
@@ -19,8 +26,12 @@ export function formatarInput(valor) {
 }
 
 // Para obtener el número puro para la base de datos
-export function desformatearInput(valor) {
+export function desformatearInput(valor, moneda = 'PYG') {
   if (!valor) return 0;
+  if (moneda !== 'PYG') {
+    const { entero, decimales } = partesDecimales(valor);
+    return Number(`${entero}.${decimales || '0'}`) || 0;
+  }
   // Eliminar todos los puntos y convertir a número
   const stringLimpio = valor.toString().replace(/\./g, "");
   return parseInt(stringLimpio, 10) || 0;
@@ -193,5 +204,18 @@ export function calcularFechaCobroReal(diaRecurrencia, mes = new Date().getMonth
     fechaStr: `${yyyy}-${mm}-${dd}`,
     fechaObj: fecha,
     esAjustado: soloDiasHabiles && (new Date(anio, mes - 1, diaValido).getDay() === 0 || new Date(anio, mes - 1, diaValido).getDay() === 6)
+  };
+}
+
+// Coma o punto decimal (hasta 2 decimales). Un punto seguido de 3 o más dígitos se toma como separador de miles.
+function partesDecimales(valor) {
+  const entrada = valor.toString().replace(/[^\d.,]/g, '');
+  const coma = entrada.lastIndexOf(',');
+  const punto = entrada.lastIndexOf('.');
+  const indice = coma >= 0 ? coma : punto >= 0 && entrada.length - punto - 1 <= 2 ? punto : -1;
+  const enteroCrudo = (indice >= 0 ? entrada.slice(0, indice) : entrada).replace(/\D/g, '');
+  return {
+    entero: enteroCrudo ? String(Number(enteroCrudo)) : (indice >= 0 ? '0' : ''),
+    decimales: indice >= 0 ? entrada.slice(indice + 1).replace(/\D/g, '').slice(0, 2) : null,
   };
 }
