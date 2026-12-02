@@ -56,9 +56,9 @@ export function crearHandler(config: Config, enviar: (correo: Correo) => Promise
           throw new Error('No se pudo generar el acceso');
         }
         const url = enlace.toString();
-        const content = `Te invitaron a una organización en ÑandeFinanza.\nAbrí el enlace para ingresar o elegir tu contraseña y después confirmar que querés unirte:\n${url}\nPermiso: ${rol === 'lectura' ? 'Solo ver' : 'Cargar y ver'}. La invitación permite un solo uso.\nSi no esperabas esta invitación, ignorá este correo.`;
+        const content = `Te invitaron a una organización en ÑandeFinanza.\nAbrí el enlace para ingresar o elegir tu contraseña, completar tu perfil y entrar directamente a la organización que te invitó:\n${url}\nPermiso: ${rol === 'lectura' ? 'Solo ver' : 'Cargar y ver'}. La invitación permite un solo uso.\nSi no esperabas esta invitación, ignorá este correo.`;
         await enviar({ to: correo, subject: 'Te invitaron a una organización · ÑandeFinanza', content,
-          html: `<p>Te invitaron a una organización en <strong>ÑandeFinanza</strong>.</p><p>Ingresá o elegí tu contraseña y después confirmá que querés unirte.</p><p><a href="${escapar(url)}">Ver invitación</a></p><p>Permiso: ${rol === 'lectura' ? 'Solo ver' : 'Cargar y ver'}. La invitación permite un solo uso.</p><p>Si no esperabas esta invitación, ignorá este correo.</p>` });
+          html: `<p>Te invitaron a una organización en <strong>ÑandeFinanza</strong>.</p><p>Ingresá o elegí tu contraseña, completá tu perfil y entrá directamente a la organización que te invitó.</p><p><a href="${escapar(url)}">Ver invitación</a></p><p>Permiso: ${rol === 'lectura' ? 'Solo ver' : 'Cargar y ver'}. La invitación permite un solo uso.</p><p>Si no esperabas esta invitación, ignorá este correo.</p>` });
         return json({ ...invitacion, enviado: true });
       } catch {
         // El código creado sigue siendo válido; no fingir un envío ni perderlo al reintentar.

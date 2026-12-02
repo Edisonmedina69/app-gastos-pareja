@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Building2, Home, ArrowRight, LogOut } from '../../../shared/ui/Iconos';
 import { Button, Field, Input } from '../../../shared/ui';
-import { crearOrganizacion, aceptarInvitacion } from '../../../services/espacios.service';
+import { crearOrganizacion } from '../../../services/espacios.service';
 import { crearEspacioPropio, unirseAEspacio } from '../../../services/hogar.service';
 import { cerrarSesion } from '../../../services/auth.service';
 
@@ -21,22 +21,21 @@ export default function Espacios({ espacios, seleccionar, errorCarga, refrescar,
 
   async function enviar(e) {
     e.preventDefault();
+    if (invitacion) {
+      navigate(`/invitacion#token=${encodeURIComponent(token.trim())}`, { replace: true });
+      return;
+    }
     const valores = new FormData(e.currentTarget);
     setOcupado(true); setError('');
     try {
       let resultado;
       if (crear) resultado = await crearOrganizacion(valores.get('nombre'));
-      else if (invitacion) resultado = await aceptarInvitacion(token);
       else if (hogar) resultado = await crearEspacioPropio(valores.get('nombre'));
       else resultado = await unirseAEspacio(valores.get('codigo'));
       if (resultado.error) throw resultado.error;
       // Las RPC de espacios devuelven {error} con un texto para el usuario: se muestra como validación.
       if (resultado.data?.error) throw Object.assign(new Error(resultado.data.error), { code: '22023' });
       const id = resultado.data?.espacio_id || resultado.data;
-      if (invitacion) {
-        setToken('');
-        window.history.replaceState(null, '', '/invitacion');
-      }
       await seleccionar(id);
       navigate('/');
     } catch (e) { setError(formatearErrorAmigable(e)); }
@@ -55,7 +54,7 @@ export default function Espacios({ espacios, seleccionar, errorCarga, refrescar,
     {formulario ? <form onSubmit={enviar} className="space-y-6">
       {invitacion ? <Field label="Código de invitación" ayuda="Los códigos vencen a los 7 días.">{props => <Input {...props} required value={token} onChange={e => setToken(e.target.value)} autoComplete="off" spellCheck={false} />}</Field> : unir ? <Field label="Código del hogar">{props => <Input {...props} name="codigo" required autoComplete="off" />}</Field> : <Field label={crear ? 'Nombre de la organización' : 'Nombre del hogar'}>{props => <Input {...props} name="nombre" maxLength={100} required autoComplete="organization" />}</Field>}
       {crear && <div className="border-y border-border py-5 flex flex-wrap gap-x-12 gap-y-3 text-sm text-muted-foreground"><p>Moneda base <strong className="text-foreground">Guaraní · PYG</strong></p><p>Capacidad <strong className="text-foreground">10 integrantes</strong></p></div>}
-      <div className="flex flex-wrap gap-3"><Button type="submit" cargando={ocupado}>{crear || hogar ? 'Crear y entrar' : 'Aceptar y entrar'}</Button><Button variante="secondary" onClick={() => { setHogar(false); setUnir(false); navigate('/espacios'); }}>Volver a espacios</Button></div>
+      <div className="flex flex-wrap gap-3"><Button type="submit" cargando={ocupado}>{crear || hogar ? 'Crear y entrar' : invitacion ? 'Continuar con mi perfil' : 'Aceptar y entrar'}</Button><Button variante="secondary" onClick={() => { setHogar(false); setUnir(false); navigate('/espacios'); }}>Volver a espacios</Button></div>
     </form> : <>
       <ul className="grid gap-3">
         {espacios.map(espacio => {
