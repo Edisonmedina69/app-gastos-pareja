@@ -10,7 +10,7 @@ import { Monto } from '../../../shared/ui/Monto';
 import { Cotizacion } from '../../../shared/ui/Cotizacion';
 import { Button, Field, IconButton, Input, Modal, Select } from '../../../shared/ui';
 import { Bell, Plus, Sparkles, Building2, ArrowUpRight, Bot } from '../../../shared/ui/Iconos';
-import { obtenerCotizacion } from '../../../services/cotizaciones.service';
+import { obtenerCotizacion, obtenerCotizacionMaxicambios } from '../../../services/cotizaciones.service';
 import { useMontosOcultos } from '../../../shared/hooks/useMontosOcultos';
 // Los avisos traen montos en el texto ("Gs. 1.250.000"): con valores ocultos se enmascaran como en el resto de la app.
 const enmascararMontos = texto => texto.replace(/(Gs\.|USD|BRL) [\d.,]+/g, '$1 *****');
@@ -74,6 +74,21 @@ const clave = () => crypto.randomUUID();
 const precision = (importe, moneda) => moneda === 'PYG' ? Math.round(importe) : Math.round(importe * 100) / 100;
 
 /** Experiencia unificada de Organización: el prototipo aprobado conectado a Supabase. */
+// Cotización vigente para mostrar en PYG las deudas en otra moneda: USD con la venta de MaxiCambios
+// (la misma fuente del débito) y, si no responde, la referencia general; BRL con la referencia general.
+async function cotizacionesDeudas(deudas = []) {
+  const monedas = [...new Set(deudas.filter(d => d.activa && d.moneda && d.moneda !== 'PYG').map(d => d.moneda))];
+  const pares = await Promise.all(monedas.map(async moneda => {
+    if (moneda === 'USD') {
+      const maxi = await obtenerCotizacionMaxicambios();
+      if (maxi?.venta > 1) return [moneda, { tasa: maxi.venta, fuente: 'MaxiCambios', actualizada: maxi.actualizada }];
+    }
+    const tasa = await obtenerCotizacion(moneda, 'PYG');
+    return [moneda, tasa > 1 ? { tasa, fuente: 'Referencia' } : null];
+  }));
+  return Object.fromEntries(pares.filter(([, c]) => c));
+}
+
 export default function OrganizacionApp({ activo, session, espacios = [], onSeleccionarEspacio, onRefrescarEspacios }) {
   const navigate = useNavigate();
   const usuarioId = session.user.id;
@@ -122,7 +137,9 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
     if (fallo) throw fallo;
     if (!esVigente()) return null;
     const [equipo, cajas, movimientos, cuentasPorCobrar, deudas, eventos, participantes, gastosEventos] = r.map(x => x.data || []);
-    return construirVistaOrganizacion({ equipo, cajas, movimientos, cuentasPorCobrar, deudas, eventos, participantes, gastosEventos, fotoEspacio: r[8].data,
+    const cotizaciones = await cotizacionesDeudas(deudas);
+    if (!esVigente()) return null;
+    return construirVistaOrganizacion({ cotizaciones, equipo, cajas, movimientos, cuentasPorCobrar, deudas, eventos, participantes, gastosEventos, fotoEspacio: r[8].data,
       cuotasDeudas: r[9].data || [], comprasTarjeta: r[10].data || [], pagosDeudas: r[11].data || [], previsiones: r[12].data || [], gastosPrevision: r[13].data || [],
       ingresosProgramados: r[14].data || [], acreditaciones: r[15].data || [], historialSalarios: r[16].data || [],
       avisos: r[17].data || [], lecturasAvisos: r[18].data || [], invitaciones: r[19].data || [], comprobantesOperaciones: r[20].data || [], deudaDebitos: r[21].data || [] }, usuarioId);

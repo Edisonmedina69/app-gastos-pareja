@@ -1,4 +1,5 @@
 import { calcularSaludFinanciera } from '../../dashboard/lib/saludFinanciera.js';
+import { formatearNumero } from '../../../shared/lib/formatters.js';
 
 /**
  * Adaptadores puros entre las filas de Supabase y la forma exacta que consumen
@@ -199,7 +200,7 @@ export function adaptarEventos(eventos = [], participantes = [], gastos = [], cl
 }
 
 /** Reposiciones por débito automático: una tarjeta por deuda con caja distinta de la principal. */
-export function adaptarReposiciones(deudas = [], cajas = [], movimientos = []) {
+export function adaptarReposiciones(deudas = [], cajas = [], movimientos = [], aPYG = (monto) => monto) {
   const principal = cajas.find(c => c.principal)?.id;
   const porId = new Map(movimientos.map(m => [m.id, m]));
   return deudas.filter(d => d.debito_automatico && d.debito_movimiento_id && d.caja_debito_id !== principal).map(d => {
@@ -208,7 +209,7 @@ export function adaptarReposiciones(deudas = [], cajas = [], movimientos = []) {
     return {
       id: d.id,
       titulo: d.titulo,
-      monto: debito?.monto ?? numero(d.monto),
+      monto: debito?.monto ?? aPYG(numero(d.monto), d.moneda) ?? 0,
       cajaId: d.caja_debito_id,
       caja: caja?.nombre || 'Caja',
       titular: caja?.responsable || '',
@@ -223,12 +224,15 @@ export function adaptarReposiciones(deudas = [], cajas = [], movimientos = []) {
 export const totalPorReponer = reposiciones => reposiciones.filter(r => r.estado !== 'Recibido').reduce((s, r) => s + r.monto, 0);
 
 /** Próximos vencimientos (deudas activas) en la forma [dia, MES, nombre, detalle, monto]. */
-export function proximosVencimientos(deudas = [], cajas = [], limite = 2) {
+export function proximosVencimientos(deudas = [], cajas = [], limite = 2, aPYG = (monto) => monto) {
   return deudas.filter(d => d.activa).slice().sort((a, b) => a.fecha_vencimiento.localeCompare(b.fecha_vencimiento)).slice(0, limite).map(d => {
     const fecha = new Date(`${d.fecha_vencimiento}T12:00:00`);
     const mes = fecha.toLocaleDateString('es-PY', { month: 'short' }).replace('.', '').toUpperCase();
     const caja = cajas.find(c => c.id === d.caja_debito_id)?.nombre;
-    return [String(fecha.getDate()).padStart(2, '0'), mes, d.titulo, d.debito_automatico ? `Débito automático · ${caja || 'Caja'}` : 'Pago manual', numero(d.monto)];
+    const moneda = d.moneda || 'PYG';
+    const original = moneda === 'PYG' ? '' : ` · ${formatearNumero(numero(d.monto), moneda)}`;
+    // El importe de la fila siempre va en guaraníes; null = sin cotización (no se muestra el monto extranjero como Gs.).
+    return [String(fecha.getDate()).padStart(2, '0'), mes, d.titulo, `${d.debito_automatico ? `Débito automático · ${caja || 'Caja'}` : 'Pago manual'}${original}`, aPYG(numero(d.monto), moneda)];
   });
 }
 
@@ -240,6 +244,12 @@ const fechaCorta = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
  */
 export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
   const equipo = adaptarEquipo(raw.equipo);
+  // Deudas en otra moneda: se convierten a PYG con la cotización vigente (raw.cotizaciones[moneda].tasa); sin cotización, null.
+  const aPYG = (monto, moneda = 'PYG') => {
+    if (!moneda || moneda === 'PYG') return monto;
+    const tasa = Number(raw.cotizaciones?.[moneda]?.tasa);
+    return tasa > 1 ? Math.round(Number((monto * tasa).toFixed(6))) : null; // toFixed evita 17,49 × 6.350 = 111061,4999…
+  };
   const cajas = adaptarCajas(raw.cajas, equipo.clavePorUsuario);
   const eventos = adaptarEventos(raw.eventos, raw.participantes, raw.gastosEventos, equipo.clavePorUsuario);
   const pagosTarjeta = new Set((raw.pagosDeudas || []).filter(p => raw.deudas.some(d => d.id === p.deuda_id && d.tipo === 'tarjeta')).map(p => p.operacion_id));
@@ -265,7 +275,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
   const prestamos = todosPrestamos.filter(d => !d.finalizado);
   const clientes = adaptarCuentasPorCobrar(raw.cuentasPorCobrar, hoy);
   const actor = equipo.clavePorUsuario[usuarioId] || '';
-  const reposiciones = adaptarReposiciones(raw.deudas, cajas, movimientos).map(r => ({
+  const reposiciones = adaptarReposiciones(raw.deudas, cajas, movimientos, aPYG).map(r => ({
     ...r,
     fechaTexto: fechaCorta(r.fecha),
     detalle: 'Débito automático',
@@ -282,7 +292,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
   const limiteProximas = fechaLocal(enSieteDias);
   // Próximas: gastos fijos y cuotas de préstamo que vencen en 7 días (las atrasadas también se deben).
   const proximas = [
-    ...deudasActivas.filter(d => d.fecha_vencimiento <= limiteProximas).map(d => numero(d.monto)),
+    ...deudasActivas.filter(d => d.fecha_vencimiento <= limiteProximas).map(d => aPYG(numero(d.monto), d.moneda)),
     ...prestamos.flatMap(d => d.cuotas_detalle.filter(c => c.estado === 'pendiente' && c.fecha_vencimiento <= limiteProximas).map(c => c.monto_cuota - c.monto_abonado)),
   ];
   const porReponer = totalPorReponer(reposiciones);
@@ -301,7 +311,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
       const t = tarjetas.find(x => x.id === d.id);
       const saldo = t ? t.linea_credito_total - t.linea_credito_disponible : 0;
       return saldo > 0 ? [{ ...d, monto: saldo }] : [];
-    }), cajas),
+    }), cajas, 2, aPYG),
     tarjetas,
     prestamos,
     avisos: adaptarAvisos(raw.avisos, raw.lecturasAvisos),
@@ -309,16 +319,16 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
     previsiones: adaptarPrevisiones(raw.previsiones, raw.gastosPrevision, movimientos, equipo.clavePorUsuario, mes),
     reposicionDestacada: reposiciones.find(r => r.estado !== 'Recibido') ? { titulo: reposiciones.find(r => r.estado !== 'Recibido').titulo, detalle: `${reposiciones.find(r => r.estado !== 'Recibido').caja} · Débito realizado` } : null,
     kpisDeudas: {
-      proximas: proximas.reduce((s, m) => s + m, 0), detalleProximas: (() => { const atrasadas = prestamos.reduce((n, d) => n + (d.mora?.cuotas || 0), 0); const enSemana = proximas.length - atrasadas; return `${enSemana} ${enSemana === 1 ? 'vence' : 'vencen'} en 7 días${atrasadas ? ` · ${atrasadas} ${atrasadas === 1 ? 'atrasada' : 'atrasadas'}` : ''}`; })(),
+      proximas: proximas.reduce((s, m) => s + (m ?? 0), 0), detalleProximas: (() => { const atrasadas = prestamos.reduce((n, d) => n + (d.mora?.cuotas || 0), 0); const enSemana = proximas.length - atrasadas; const sinTasa = proximas.filter(m => m == null).length; return `${enSemana} ${enSemana === 1 ? 'vence' : 'vencen'} en 7 días${atrasadas ? ` · ${atrasadas} ${atrasadas === 1 ? 'atrasada' : 'atrasadas'}` : ''}${sinTasa ? ` · ${sinTasa} sin cotización` : ''}`; })(),
       porReponer, detallePorReponer: reposiciones.filter(r => r.estado !== 'Recibido').map(r => r.caja).join(' · ') || 'Sin reposiciones',
       pagado: pagadoMes.reduce((s, m) => s + m.monto, 0), detallePagado: `${pagadoMes.length} ${pagadoMes.length === 1 ? 'compromiso' : 'compromisos'} al día`,
     },
     fijos: deudasActivas.map(d => {
       const debito = debitoPorOperacion.get(d.debito_movimiento_id);
-      return { id: d.id, concepto: d.titulo, categoria: d.debito_automatico ? 'Débito automático' : 'Fijo', dia_recurrencia: Number(d.fecha_vencimiento.slice(8, 10)), para_quien: cajas.find(c => c.id === d.caja_debito_id)?.nombre || 'Equipo', ...medioDePago(d), monto: numero(d.monto), moneda: d.moneda || 'PYG', debito_automatico: d.debito_automatico, vencimiento: d.fecha_vencimiento, caja_debito_id: d.caja_debito_id, comprobanteUrl: d.comprobante_url || null, cotizacionDebito: debito && debito.moneda !== 'PYG' ? { importe: numero(debito.importe), moneda: debito.moneda, tasa: numero(debito.tasa_base), fecha: fechaCorta(debito.fecha_tasa), fuente: debito.fuente_tasa, actualizada: debito.cotizacion_actualizada ? new Date(debito.cotizacion_actualizada).toLocaleString('es-PY', { timeZone: 'America/Asuncion', dateStyle: 'short', timeStyle: 'short' }) : null } : null, pagadoEsteMes: Boolean(d.debito_movimiento_id) && d.fecha_vencimiento.slice(0, 7) > mes };
+      return { id: d.id, concepto: d.titulo, categoria: d.debito_automatico ? 'Débito automático' : 'Fijo', dia_recurrencia: Number(d.fecha_vencimiento.slice(8, 10)), para_quien: cajas.find(c => c.id === d.caja_debito_id)?.nombre || 'Equipo', ...medioDePago(d), monto: numero(d.monto), moneda: d.moneda || 'PYG', debito_automatico: d.debito_automatico, vencimiento: d.fecha_vencimiento, caja_debito_id: d.caja_debito_id, comprobanteUrl: d.comprobante_url || null, montoPYG: aPYG(numero(d.monto), d.moneda || 'PYG'), cotizacionReferencia: (d.moneda || 'PYG') !== 'PYG' ? raw.cotizaciones?.[d.moneda] || null : null, cotizacionDebito: debito && debito.moneda !== 'PYG' ? { importe: numero(debito.importe), moneda: debito.moneda, tasa: numero(debito.tasa_base), fecha: fechaCorta(debito.fecha_tasa), fuente: debito.fuente_tasa, actualizada: debito.cotizacion_actualizada ? new Date(debito.cotizacion_actualizada).toLocaleString('es-PY', { timeZone: 'America/Asuncion', dateStyle: 'short', timeStyle: 'short' }) : null } : null, pagadoEsteMes: Boolean(d.debito_movimiento_id) && d.fecha_vencimiento.slice(0, 7) > mes };
     }),
     archivadas: [
-      ...raw.deudas.filter(d => !d.activa).map(d => ({ id: d.id, titulo: d.titulo, monto: numero(d.monto), detalle: `Finalizado · ${fechaCorta(d.fecha_vencimiento)}` })),
+      ...raw.deudas.filter(d => !d.activa).map(d => ({ id: d.id, titulo: d.titulo, monto: numero(d.monto), moneda: d.moneda || 'PYG', detalle: `Finalizado · ${fechaCorta(d.fecha_vencimiento)}` })),
       ...todosPrestamos.filter(d => d.finalizado).map(d => ({ id: d.id, titulo: d.titulo, monto: d.totalPagado, detalle: `${d.cuotas_detalle.length} de ${d.cuotas_detalle.length} cuotas · Finalizado el ${fechaCorta(d.cuotas_detalle.at(-1)?.fecha_vencimiento)}` })),
     ],
     // Sueldos e ingresos programados reales (etapa 1e) con su acreditación del mes.

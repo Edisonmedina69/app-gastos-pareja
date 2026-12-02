@@ -361,3 +361,23 @@ test('pagos de cuotas y KPIs de deudas: Pagado este mes incluye tarjetas/présta
   assert.deepEqual(v.tarjetas[0].cuotas_detalle[0].pagos, [{ operacionId: 'op-t1', fecha: '2026-11-12', caja: 'Caja Principal', persona: 'Fernando', monto: 400000 }]);
   assert.deepEqual(v.prestamos[0].cuotas_detalle[0].pagos, [{ operacionId: 'op-p1', fecha: '2026-11-05', caja: 'Caja Principal', persona: 'Fernando', monto: 1000000 }]);
 });
+
+test('deuda fija en USD: próximas cuotas y vencimientos se muestran en Gs. con la cotización, nunca 17 Gs.', () => {
+  const base = {
+    equipo: equipoFilas, cajas: [{ id: 'c1', nombre: 'Caja Principal', es_principal: true, responsable_usuario_id: 'u1', moneda: 'PYG', tasa_base: 1, saldo: '1000000', activa: true }],
+    movimientos: [], cuentasPorCobrar: [], eventos: [], participantes: [], gastosEventos: [],
+    deudas: [{ id: 'dx', titulo: 'Servidor contabo', monto: '17.49', moneda: 'USD', tipo: 'fijo', debito_automatico: true, caja_debito_id: 'c1', estado_reposicion: 'Pendiente', fecha_vencimiento: '2026-12-01', activa: true }],
+  };
+  const v = construirVistaOrganizacion({ ...base, cotizaciones: { USD: { tasa: 6350, fuente: 'MaxiCambios', actualizada: '2026-12-02 18:00:42' } } }, 'u1', '2026-12-02');
+  assert.equal(v.kpisDeudas.proximas, 111062); // 17,49 × 6.350 = 111.061,5 → 111.062
+  assert.equal(v.vencimientos[0][4], 111062);
+  assert.match(v.vencimientos[0][3], /USD 17,49/);
+  assert.equal(v.fijos[0].montoPYG, 111062);
+  assert.equal(v.fijos[0].cotizacionReferencia.fuente, 'MaxiCambios');
+
+  const sin = construirVistaOrganizacion(base, 'u1', '2026-12-02');
+  assert.equal(sin.kpisDeudas.proximas, 0);
+  assert.match(sin.kpisDeudas.detalleProximas, /1 sin cotización/);
+  assert.equal(sin.vencimientos[0][4], null);
+  assert.equal(sin.fijos[0].montoPYG, null);
+});
