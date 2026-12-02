@@ -18,6 +18,7 @@ export const enviarRecuperacionContrasena = (email, redirectTo) =>
 
 /** Cambia la contraseña de la sesión actual. */
 export const actualizarContrasena = password => supabase.auth.updateUser({ password });
+export const verificarAltaInvitada = token => supabase.auth.verifyOtp({ token_hash: token, type: 'invite' });
 
 /**
  * Comprueba la contraseña actual sin tocar la sesión abierta: inicia sesión en un cliente sin

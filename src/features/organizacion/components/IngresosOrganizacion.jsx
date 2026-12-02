@@ -67,14 +67,14 @@ export default function IngresosOrganizacion({
       }, {
         valor: 'salarios',
         etiqueta: 'Historial salarial'
-      }]} valor={pestana} onChange={setPestana} />{!soloLectura && <div className={styles.acciones}><Button onClick={onRegistrar || api?.registrarNuevo}>+ Registrar ingreso</Button><Button variante="secondary" onClick={onProgramar}><Plus size={16} />Programar ingreso</Button></div>}</div>
+      }]} valor={pestana} onChange={setPestana} />{!soloLectura && !onNuevaCuenta && <Button onClick={onRegistrar || api?.registrarNuevo}><Plus size={16} />Registrar ingreso</Button>}</div>
     {pestana === 'clientes' && <section className={styles.lista}>
-      <div className={styles.encabezado}><h2 className={styles.titulo}>Cuentas por cobrar</h2><span className={styles.secundario}>Noviembre 2026</span></div>
+      <div className={styles.encabezado}><h2 className={styles.titulo}>Cuentas por cobrar</h2><span className={styles.secundario}>{hoy.toLocaleDateString('es-PY', { month: 'long', year: 'numeric' })}</span></div>
       <div className={styles.filtros}>
         <div className={styles.barra}><Select searchable aria-label="Persona o cliente" className={styles.selectorPersona} value={persona} onChange={e => setPersona(e.target.value)}><option value="">Todas las personas/clientes</option>{[...new Set(clientes.map(c => c.nombre))].map(n => <option key={n}>{n}</option>)}</Select>{!soloLectura && <Button variante="secondary" onClick={onNuevaCuenta}><Plus size={16} />Nueva cuenta por cobrar</Button>}</div>
         <p className={styles.totalPersona}>Total pendiente {persona && `de ${persona}`} <strong className={styles.importe}><Monto valor={pendientePersona} /></strong></p>
       </div>
-      <div className={styles.lista}>{cuentas.map(c => <article key={c.id} className={styles.fila}>
+      <div className={styles.lista}>{!cuentas.length && <p className={styles.meta}>{persona ? 'No hay cuentas por cobrar para esta persona.' : 'Todavía no hay cuentas por cobrar.'}</p>}{cuentas.map(c => <article key={c.id} className={styles.fila}>
         <Avatar nombre={c.iniciales || c.nombre} className={styles.avatarGrande} />
         <div className={styles.concepto}><h3 className={styles.nombre}>{c.nombre}</h3><p className={styles.meta}>{c.concepto}</p><p className={`${styles.meta} ${c.estado === 'Vencido' ? styles.advertencia : styles.silenciado}`}>Vence {fecha(c.vencimiento)}{c.totalCuotas ? ` · Cuota ${c.numeroCuota} de ${c.totalCuotas}` : ''}</p>{c.tipoPlan === 'mensual' && <p className={styles.meta}>{c.planActivo ? 'Mensualidad activa' : 'Mensualidad cancelada · pendiente cobrable'}</p>}</div>
         <div className={styles.derecha}><p className={styles.importe}><Monto valor={c.monto} /></p><Estado tono={c.estado === 'Cobrado' ? 'success' : c.estado === 'Vencido' ? 'warning' : 'neutral'}>{c.estado}</Estado></div>
@@ -86,7 +86,7 @@ export default function IngresosOrganizacion({
         </div>}
       </article>)}</div>
     </section>}
-    {pestana === 'automaticos' && <div className={styles.lista}><PanelIngresosFijos programados={fijos} usuarioActual={usuario} datosHogar={permisos} getNombreUsuario={id => fijos.find(p => p.usuario_id === id)?.beneficiario || id} verificarSiFueCobradoEsteMes={api?.verificarSiFueCobradoEsteMes || (p => p.cobradoEsteMes ?? ingresos.some(i => i.concepto === p.descripcion))} abrirEdicion={api?.abrirEdicion || onEditar} eliminarProgramado={api?.eliminarProgramado || onEliminarProgramado || onEditar} confirmarRecepcion={api?.confirmarRecepcion || onCobrarProgramado || onEditar} /></div>}
+    {pestana === 'automaticos' && <div className={styles.lista}><div className={styles.encabezado}><h2 className={styles.titulo}>Ingresos mensuales</h2>{!soloLectura && <Button onClick={onProgramar}><Plus size={16} />Programar ingreso</Button>}</div><PanelIngresosFijos programados={fijos} usuarioActual={usuario} datosHogar={permisos} getNombreUsuario={id => fijos.find(p => p.usuario_id === id)?.beneficiario || id} verificarSiFueCobradoEsteMes={api?.verificarSiFueCobradoEsteMes || (p => p.cobradoEsteMes ?? ingresos.some(i => i.concepto === p.descripcion))} abrirEdicion={api?.abrirEdicion || onEditar} eliminarProgramado={api?.eliminarProgramado || onEliminarProgramado || onEditar} confirmarRecepcion={api?.confirmarRecepcion || onCobrarProgramado || onEditar} /></div>}
     {pestana === 'historial' && <div className={styles.pagina}><PanelHistorialIngresos ingresos={ingresos} datosHogar={permisos} usuarioActual={usuario} getNombreUsuario={id => id} eliminarIngresoMensual={onAnularIngreso || api?.eliminarIngresoMensual || onEditar} /></div>}
     {pestana === 'salarios' && <div className={styles.pagina}><PanelHistorialSalarial historialSalarios={api?.historialSalarios || historialSalarios || []} /></div>}
   </div>;
