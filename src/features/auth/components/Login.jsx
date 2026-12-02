@@ -1,10 +1,11 @@
 import { formatearErrorAmigable } from "../../../shared/lib/erroresAmigables";
 import { opcionesToaster } from "../../../shared/lib/avisos";
 import { useRef, useState } from "react";
-import { iniciarSesion } from "../../../services/auth.service";
+import { enviarRecuperacionContrasena, iniciarSesion } from "../../../services/auth.service";
+import { mensajeErrorAcceso, normalizarUsuario, tieneCorreoReal } from "../lib/contrasena";
 import { toast } from "react-hot-toast";
 import { motion, useReducedMotion } from "framer-motion";
-import { Lock, ArrowRight, Mail, Eye, EyeOff, AlertTriangle } from '../../../shared/ui/Iconos';
+import { Lock, ArrowRight, ArrowLeft, Mail, Eye, EyeOff, AlertTriangle, CheckCircle } from '../../../shared/ui/Iconos';
 import { Button, Input, Label } from "../../../shared/ui";
 import styles from "./Login.module.css";
 
@@ -18,18 +19,36 @@ export default function Login() {
   const [error, setError] = useState("");
   const campoPassword = useRef(null);
   const reducirMovimiento = useReducedMotion();
+  // "?recuperar=1" llega desde un enlace vencido: abre directamente el pedido de un enlace nuevo.
+  const [modo, setModo] = useState(() => new URLSearchParams(window.location.search).has("recuperar") ? "recuperar" : "entrar");
+  const [enviando, setEnviando] = useState(false);
 
-  function normalizarUsuario(input) {
-    const trimValue = input.trim().toLowerCase();
-    if (trimValue.includes("@")) {
-      return trimValue;
+  function cambiarModo(nuevo) {
+    setModo(nuevo);
+    setError("");
+    setPassword("");
+  }
+
+  async function pedirEnlace(e) {
+    e.preventDefault();
+    if (!usuario.trim() || enviando) return;
+    const email = normalizarUsuario(usuario);
+    if (!tieneCorreoReal(email)) {
+      setError("Tu usuario no tiene un correo para recibir el enlace. Pedile al administrador que te restablezca la contraseña.");
+      return;
     }
-    // Casos especiales para el superadmin (Edison)
-    if (trimValue === "edison" || trimValue === "edisonmedina" || trimValue === "edisonmedina415") {
-      return "edisonmedina415@gmail.com";
+    setEnviando(true);
+    setError("");
+    try {
+      const { error: errorAuth } = await enviarRecuperacionContrasena(email, `${window.location.origin}/restablecer-contrasena`);
+      if (errorAuth) throw errorAuth;
+      // Misma respuesta exista o no la cuenta: no se revela quién está registrado.
+      setModo("enviado");
+    } catch (err) {
+      setError(mensajeErrorAcceso(err, "No pudimos enviar el correo. Intentá de nuevo en unos minutos."));
+    } finally {
+      setEnviando(false);
     }
-    // Si es un nombre de usuario simple, creamos un email virtual
-    return `${trimValue}@nandefinanza.com`;
   }
 
   async function handleAuth(e) {
@@ -83,9 +102,31 @@ export default function Login() {
         </header>
 
         <motion.section {...entrada} className={styles.panel} aria-labelledby="login-titulo">
-          <h2 id="login-titulo" className={styles.titulo}>Iniciar Sesión</h2>
+          <h2 id="login-titulo" className={styles.titulo}>{modo === "entrar" ? "Iniciar Sesión" : modo === "recuperar" ? "Recuperar contraseña" : "Revisá tu correo"}</h2>
 
-          <form onSubmit={handleAuth} className={styles.formulario}>
+          {modo === "enviado" && <div className={styles.formulario}>
+            <p role="status" className={styles.aviso}><CheckCircle size={16} aria-hidden="true" />Si hay una cuenta con ese correo, te enviamos un enlace para elegir una contraseña nueva. Vence en una hora; revisá también la carpeta de spam.</p>
+            <button type="button" className={styles.enlace} onClick={() => cambiarModo("entrar")}><ArrowLeft size={14} aria-hidden="true" /> Volver a iniciar sesión</button>
+          </div>}
+
+          {modo === "recuperar" && <form onSubmit={pedirEnlace} className={styles.formulario}>
+            <p className={styles.texto}>Escribí tu correo y te enviamos un enlace para elegir una contraseña nueva.</p>
+            <div className={styles.campo}>
+              <Label htmlFor="recuperar-usuario">Usuario o correo</Label>
+              <div className={styles.entrada}>
+                <Mail aria-hidden="true" className={styles.icono} size={20} />
+                <Input id="recuperar-usuario" name="email" type="text" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                  enterKeyHint="send" placeholder="tu@email.com" value={usuario} onChange={(e) => { setUsuario(e.target.value); setError(""); }}
+                  aria-invalid={error ? true : undefined} aria-describedby={error ? "login-error" : undefined} required autoFocus />
+              </div>
+            </div>
+            <p id="login-error" role="alert" className={styles.error} hidden={!error}>{error && <><AlertTriangle size={16} aria-hidden="true" />{error}</>}</p>
+            <Button type="submit" tamano="lg" cargando={enviando} className={styles.enviar}>Enviarme el enlace <ArrowRight size={18} aria-hidden="true" /></Button>
+            <button type="button" className={styles.enlace} onClick={() => cambiarModo("entrar")}><ArrowLeft size={14} aria-hidden="true" /> Volver a iniciar sesión</button>
+          </form>}
+
+
+          {modo === "entrar" && <form onSubmit={handleAuth} className={styles.formulario}>
             <div className={styles.campo}>
               <Label htmlFor="login-usuario">Usuario o Correo</Label>
               <div className={styles.entrada}>
@@ -129,7 +170,8 @@ export default function Login() {
             <Button type="submit" tamano="lg" cargando={cargando} className={styles.enviar}>
               ENTRAR <ArrowRight size={18} aria-hidden="true" />
             </Button>
-          </form>
+            <button type="button" className={styles.enlace} onClick={() => cambiarModo("recuperar")}>¿Olvidaste tu contraseña?</button>
+          </form>}
         </motion.section>
       </div>
     </main>

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stack Supabase local y efímero para pruebas en celular, con el esquema actual (schema.sql) y datos inventados.
+# Stack Supabase local y efímero para pruebas en celular y de acceso (los correos de Auth quedan en Mailpit, :55624), con el esquema actual (schema.sql) y datos inventados.
 # No usa URLs ni datos de producción. Uso:
 #   bash qa/movil/levantar_stack.sh            # levanta, siembra y deja corriendo; imprime URL y clave anónima
 #   bash qa/movil/levantar_stack.sh --detener  # detiene y borra el stack
@@ -22,6 +22,11 @@ for p in sys.argv[1:]:
     s = open(p).read()
     for a, b in [('54321','55621'),('54322','55622'),('54320','55620'),('54323','55623'),('54324','55624'),('54327','55627'),('54329','55629')]:
         s = s.replace(a, b)
+    # Los enlaces de los correos de Auth (recuperar contraseña) vuelven a la app de pruebas.
+    for sep in (' = ', '": '):
+        clave = (lambda k: f'{k}{sep}') if sep == ' = ' else (lambda k: f'"{k}{sep}')
+        s = s.replace(clave('site_url') + '"http://127.0.0.1:3000"', clave('site_url') + '"http://127.0.0.1:5177"')
+        s = s.replace(clave('additional_redirect_urls') + '["https://127.0.0.1:3000"]', clave('additional_redirect_urls') + '["http://127.0.0.1:5177/**"]')
     open(p, 'w').write(s)
 PY
   mkdir -p "$local_dir/supabase/functions"

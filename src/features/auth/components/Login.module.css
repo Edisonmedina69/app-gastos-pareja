@@ -66,6 +66,24 @@
 .error[hidden] { display: none; }
 .error svg { flex-shrink: 0; margin-top: 2px; }
 .enviar { width: 100%; margin-top: calc(1 * var(--space)); letter-spacing: .06em; }
+.ayuda, .texto { color: var(--text-muted); font-size: .875rem; line-height: 1.6; }
+.texto strong { color: var(--text-main); font-weight: 600; }
+.aviso {
+  display: flex; align-items: flex-start; gap: 8px; padding: calc(3 * var(--space));
+  border: 1px solid oklch(from var(--accent) l c h / .3); border-radius: var(--radius-base);
+  background: oklch(from var(--accent) l c h / .08); color: var(--text-main); font-size: .875rem; line-height: 1.6;
+}
+.aviso svg { flex-shrink: 0; margin-top: 3px; color: var(--accent); }
+/* Enlace de texto con objetivo táctil de 44 px. */
+.enlace {
+  justify-self: center; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 0 calc(3 * var(--space)); border: 0; border-radius: var(--radius-base);
+  background: transparent; color: var(--accent); font-size: .875rem; font-weight: 500; text-underline-offset: 4px; cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.enlace:hover { text-decoration: underline; background: var(--accent-soft); }
+.enlace:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.enlace:active { transform: scale(.98); }
 
 @media (min-width: 1024px) {
   .composicion { max-width: 60rem; grid-template-columns: 1fr 26rem; align-items: center; gap: calc(16 * var(--space)); }

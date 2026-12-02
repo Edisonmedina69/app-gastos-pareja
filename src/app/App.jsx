@@ -5,6 +5,8 @@ import { opcionesToaster } from '../shared/lib/avisos';
 import { ArrowLeftRight } from '../shared/ui/Iconos';
 import { useEspacios } from '../features/espacios/hooks/useEspacios';
 import Login from '../features/auth/components/Login';
+import RestablecerContrasena from '../features/auth/components/RestablecerContrasena';
+import CambiarContrasena from '../features/auth/components/CambiarContrasena';
 import Espacios from '../features/espacios/components/Espacios';
 import AvisoVersion from '../shared/ui/AvisoVersion';
 const HogarApp = lazy(() => import('./HogarApp'));
@@ -24,7 +26,7 @@ export default function App() {
   } : null, [activo]);
   return <div className="min-h-screen bg-background text-foreground">
     <Toaster position="top-center" toastOptions={opcionesToaster} /><AvisoVersion />
-    {cargando ? <div role="status" className="min-h-screen flex items-center justify-center text-muted-foreground">Cargando tus espacios…</div> : !session ? <Login /> : !activo || rutaEspacios ? <Espacios key={pathname} {...contexto} errorCarga={contexto.error} /> : activo.tipo === 'organizacion' ? <Suspense fallback={<p role="status" className="p-8 text-muted-foreground">Cargando espacio…</p>}>
+    {pathname === '/restablecer-contrasena' ? <RestablecerContrasena /> : session && pathname === '/cambiar-contrasena' ? <CambiarContrasena session={session} /> : cargando ? <div role="status" className="min-h-screen flex items-center justify-center text-muted-foreground">Cargando tus espacios…</div> : !session ? <Login /> : !activo || rutaEspacios ? <Espacios key={pathname} {...contexto} errorCarga={contexto.error} /> : activo.tipo === 'organizacion' ? <Suspense fallback={<p role="status" className="p-8 text-muted-foreground">Cargando espacio…</p>}>
       <OrganizacionApp key={activo.id} activo={activo} session={session} espacios={contexto.espacios} onSeleccionarEspacio={contexto.seleccionar} onRefrescarEspacios={contexto.refrescar} />
     </Suspense> : <>
       <div className="sticky top-0 z-[60] flex items-center justify-between gap-3 border-b border-border bg-background px-4 py-2 lg:pl-64">

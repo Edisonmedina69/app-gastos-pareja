@@ -10,7 +10,8 @@ begin
       raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, email_change, email_change_token_new, recovery_token)
     values ('00000000-0000-0000-0000-000000000000', v_uid, 'authenticated', 'authenticated', v_email,
       extensions.crypt('clave-qa-123', extensions.gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}',
-      jsonb_build_object('nombre', v_nombres[i]), now(), now(), '', '', '', '') on conflict (id) do nothing;
+      jsonb_build_object('nombre', v_nombres[i]), now(), now(), '', '', '', '')
+    on conflict (id) do update set encrypted_password = excluded.encrypted_password;  -- cada corrida arranca con la clave conocida
     insert into auth.identities (id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at)
     values (gen_random_uuid(), v_uid, jsonb_build_object('sub', v_uid::text, 'email', v_email), 'email', v_uid::text, now(), now(), now())
     on conflict do nothing;
