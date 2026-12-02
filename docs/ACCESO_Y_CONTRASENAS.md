@@ -23,8 +23,8 @@ En Dashboard → **Authentication**:
    integrantes del equipo del proyecto y con un límite muy bajo por hora, así que sin SMTP propio los usuarios no
    reciben el enlace. Usar el mismo servidor SMTP de ÑandeKuatia (host, puerto 587, usuario y contraseña de
    aplicación). Remitente sugerido: `ÑandeFinanza <no-responder@…>`. Las credenciales se cargan solo en el panel.
-3. **Plantilla "Reset password"** (Emails → Templates): pegar `supabase/templates/recuperar-contrasena.html`,
-   con el asunto "Elegí tu nueva contraseña de ÑandeFinanza".
+3. **Plantilla "Reset password"** (Emails → Templates): pegar `supabase/templates/recuperar-contrasena.html` (fondo claro, enlace visible y aviso de seguridad, para que los filtros de spam la traten mejor),
+   con el asunto "Tu enlace para cambiar la contraseña de ÑandeFinanza".
 4. **Contraseñas** (Sign In / Providers → Email): largo mínimo **8**, igual que la app.
 
 ## Pruebas
