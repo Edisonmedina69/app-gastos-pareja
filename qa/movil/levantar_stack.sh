@@ -30,14 +30,37 @@ for p in sys.argv[1:]:
     open(p, 'w').write(s)
 PY
   mkdir -p "$local_dir/supabase/functions"
-  cp -R supabase/functions/comprobantes "$local_dir/supabase/functions/"
+  cp -R supabase/functions/comprobantes supabase/functions/avisos-correo "$local_dir/supabase/functions/"
+  # Avisos por correo: la función manda a Mailpit (sin TLS) y la llama pg_cron sin JWT (valida su propia clave).
+  python3 - "$local_dir/supabase/config.jsonc" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+s = s.replace('"deno_version": 2,', '"deno_version": 2,\n    "secrets": { "SMTP_HOST": "supabase_inbucket_movil-qa-stack", "SMTP_PORT": "1025", "SMTP_USER": "avisos@example.invalid", "APP_URL": "http://127.0.0.1:5177" },', 1)
+cuerpo = s.rstrip()
+assert cuerpo.endswith('}')
+cuerpo = cuerpo[:-1].rstrip()
+s = cuerpo + ('' if cuerpo.endswith(',') else ',') + '\n  "functions": { "avisos-correo": { "verify_jwt": false } }\n}\n'
+open(p, 'w').write(s)
+PY
   "${cli[@]}" start --workdir "$local_dir" -x studio,imgproxy,logflare,vector,supavisor >"$local_dir/start.log" 2>&1 \
     || { tail -20 "$local_dir/start.log"; exit 1; }
 fi
+# El resolvedor de Deno no usa el DNS interno de Docker: la función de avisos manda a Mailpit por IP.
+ip_mailpit=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' supabase_inbucket_movil-qa-stack)
+if ! grep -q "\"SMTP_HOST\": \"$ip_mailpit\"" "$local_dir/supabase/config.jsonc"; then
+  sed -i -E "s/\"SMTP_HOST\": \"[^\"]*\"/\"SMTP_HOST\": \"$ip_mailpit\"/" "$local_dir/supabase/config.jsonc"
+  "${cli[@]}" stop --workdir "$local_dir" >/dev/null 2>&1
+  "${cli[@]}" start --workdir "$local_dir" -x studio,imgproxy,logflare,vector,supavisor >"$local_dir/start.log" 2>&1 || { tail -20 "$local_dir/start.log"; exit 1; }
+fi
 sql() { docker exec -i "$container" psql -U postgres -v ON_ERROR_STOP=1 "$@"; }
+# Copia el código actual de las funciones y reinicia el runtime para que no quede una versión vieja en memoria.
+cp -R supabase/functions/comprobantes supabase/functions/avisos-correo "$local_dir/supabase/functions/"
+docker restart supabase_edge_runtime_movil-qa-stack >/dev/null
 sql < supabase/tests/comprobantes_reset_schema.sql >"$local_dir/reset.log" 2>&1 || { cat "$local_dir/reset.log"; exit 1; }
 sql < supabase/schema.sql >"$local_dir/schema.log" 2>&1 || { tail -20 "$local_dir/schema.log"; exit 1; }
 sql < qa/movil/semilla.sql >"$local_dir/semilla.log" 2>&1 || { tail -20 "$local_dir/semilla.log"; exit 1; }
+# La tarea de avisos llama a la función por la red interna de Docker.
+sql -c "select vault.create_secret('http://supabase_kong_movil-qa-stack:8000/functions/v1/avisos-correo', 'avisos_correo_url') where not exists (select 1 from vault.secrets where name = 'avisos_correo_url');" >/dev/null
 grep -E 'NOTICE' "$local_dir/semilla.log" | sed 's/^.*NOTICE:  //' || true
 "${cli[@]}" status --workdir "$local_dir" -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY)=' > "$local_dir/env"
 echo "OK: stack listo. Variables en $local_dir/env"
