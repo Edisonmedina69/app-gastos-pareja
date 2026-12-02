@@ -1,3 +1,5 @@
+// Primero: captura el enlace de recuperación antes de que Supabase limpie la URL.
+import './features/auth/lib/enlaceInicial';
 import { aplicarTema } from './shared/lib/tema';
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
