@@ -43,6 +43,8 @@ export default function IngresosOrganizacion({
   const permisos = controlador?.datosHogar || datosHogar || {
     rol: 'miembro'
   };
+  // Solo ver no recibe acciones de carga ni de cobro: el servidor las rechazaría.
+  const soloLectura = permisos.rol === 'lectura';
   const usuario = controlador?.usuarioActual || usuarioActual || {
     id: 'Edison'
   };
@@ -65,19 +67,19 @@ export default function IngresosOrganizacion({
       }, {
         valor: 'salarios',
         etiqueta: 'Historial salarial'
-      }]} valor={pestana} onChange={setPestana} /><div className={styles.acciones}><Button onClick={onRegistrar || api?.registrarNuevo}>+ Registrar ingreso</Button><Button variante="secondary" onClick={onProgramar}><Plus size={16} />Programar ingreso</Button></div></div>
+      }]} valor={pestana} onChange={setPestana} />{!soloLectura && <div className={styles.acciones}><Button onClick={onRegistrar || api?.registrarNuevo}>+ Registrar ingreso</Button><Button variante="secondary" onClick={onProgramar}><Plus size={16} />Programar ingreso</Button></div>}</div>
     {pestana === 'clientes' && <section className={styles.lista}>
       <div className={styles.encabezado}><h2 className={styles.titulo}>Cuentas por cobrar</h2><span className={styles.secundario}>Noviembre 2026</span></div>
       <div className={styles.filtros}>
-        <div className={styles.barra}><Select searchable aria-label="Persona o cliente" className={styles.selectorPersona} value={persona} onChange={e => setPersona(e.target.value)}><option value="">Todas las personas/clientes</option>{[...new Set(clientes.map(c => c.nombre))].map(n => <option key={n}>{n}</option>)}</Select><Button variante="secondary" onClick={onNuevaCuenta}><Plus size={16} />Nueva cuenta por cobrar</Button></div>
+        <div className={styles.barra}><Select searchable aria-label="Persona o cliente" className={styles.selectorPersona} value={persona} onChange={e => setPersona(e.target.value)}><option value="">Todas las personas/clientes</option>{[...new Set(clientes.map(c => c.nombre))].map(n => <option key={n}>{n}</option>)}</Select>{!soloLectura && <Button variante="secondary" onClick={onNuevaCuenta}><Plus size={16} />Nueva cuenta por cobrar</Button>}</div>
         <p className={styles.totalPersona}>Total pendiente {persona && `de ${persona}`} <strong className={styles.importe}><Monto valor={pendientePersona} /></strong></p>
       </div>
       <div className={styles.lista}>{cuentas.map(c => <article key={c.id} className={styles.fila}>
         <Avatar nombre={c.iniciales || c.nombre} className={styles.avatarGrande} />
         <div className={styles.concepto}><h3 className={styles.nombre}>{c.nombre}</h3><p className={styles.meta}>{c.concepto}</p><p className={`${styles.meta} ${c.estado === 'Vencido' ? styles.advertencia : styles.silenciado}`}>Vence {fecha(c.vencimiento)}{c.totalCuotas ? ` · Cuota ${c.numeroCuota} de ${c.totalCuotas}` : ''}</p>{c.tipoPlan === 'mensual' && <p className={styles.meta}>{c.planActivo ? 'Mensualidad activa' : 'Mensualidad cancelada · pendiente cobrable'}</p>}</div>
         <div className={styles.derecha}><p className={styles.importe}><Monto valor={c.monto} /></p><Estado tono={c.estado === 'Cobrado' ? 'success' : c.estado === 'Vencido' ? 'warning' : 'neutral'}>{c.estado}</Estado></div>
-        <Button variante={c.estado === 'Cobrado' ? 'ghost' : 'secondary'} disabled={c.estado === 'Cobrado'} onClick={() => onCobrar(c)}>Cobrar <ArrowRight size={15} /></Button>
-        {c.estado !== 'Cobrado' && <div className={styles.acciones}>
+        {!soloLectura && <Button variante={c.estado === 'Cobrado' ? 'ghost' : 'secondary'} disabled={c.estado === 'Cobrado'} onClick={() => onCobrar(c)}>Cobrar <ArrowRight size={15} /></Button>}
+        {!soloLectura && c.estado !== 'Cobrado' && <div className={styles.acciones}>
           {c.tipoPlan === 'mensual' && c.planActivo && <Button variante="secondary" onClick={() => onCancelarPlan?.(c)}>Cancelar mensualidad</Button>}
           <Button variante="ghost" onClick={() => onEditarCuenta?.(c)}>{c.tipoPlan === 'cuotas' ? 'Editar cuota' : 'Editar'}</Button>
           <Button variante="ghost" onClick={() => onEliminarCuenta?.(c)}>Eliminar</Button>

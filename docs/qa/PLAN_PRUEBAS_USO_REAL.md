@@ -214,3 +214,50 @@ Con `USO_REAL_SALIDA=<archivo>` se guarda la salida completa.
 Interfaz, móvil, cortes de red reales en el navegador y subida real a Storage (aquí `storage.objects` es un stub con las
 mismas políticas). Para eso se necesita el stack local completo de Supabase (PostgREST + Auth + Storage) o el servidor de
 QA con mocks (`qa/README.md`), que no prueba permisos reales.
+
+## 10. Escenario ampliado y pruebas en celular (1/12/2026)
+
+### Base de datos: todas las funciones (`python3 supabase/tests/run_uso_real.py --ampliado`)
+**81 OK · 0 FALLO.** Cubre préstamos de cuota fija y flexibles (orden, monto exacto, abonos parciales, ajuste, anulación,
+edición con pagos, bloqueo de archivo con cuotas pendientes), tarjetas (línea, compras, ajuste y anulación de compras,
+pagos, cierre con interés, deshacer cierre, cierre automático, archivo con saldo), deudas fijas (pago mensual,
+anulación, débito automático con reposición), previsiones, sueldos con descuento, avisos, cuentas en USD con
+transferencia y reversión, invitaciones revocadas, último admin y acciones de superadmin.
+
+Regresión de todas las pruebas por módulo (`supabase/tests/run_*.py`): todas pasan. `org_sueldos_test.sql` fallaba
+**solo el día 1 de cada mes**, porque suponía que el día 1 ya había pasado; se corrigió la prueba, no la app (un sueldo creado en su día de
+cobro se acredita ese mismo día, como corresponde). Las pruebas de etapa 2 y 3 pasan en SQL, Auth, Storage y Edge;
+sus recorridos de navegador (`qa/etapa*-e2e.mjs`) son de la interfaz anterior y quedaron desactualizados.
+
+### Celular (iPhone 13, 390×844, táctil) contra Supabase local completo
+`bash qa/movil/levantar_stack.sh` levanta Auth, Storage, API y base con `schema.sql` y `qa/movil/semilla.sql`
+(4 usuarios inventados). Con la app en `:5177` apuntando a ese stack, `node qa/movil/movil-e2e.mjs <carpeta>`.
+
+**16 OK · 2 FALLO.** Funciona en el celular: las 6 pestañas sin desborde horizontal; gasto rápido; doble toque sin
+duplicar; sin red avisa, no guarda y conserva lo escrito, y al volver la red guarda una sola vez; cobro con
+comprobante adjunto; pago de cuota de préstamo; compra con tarjeta; pago de deuda fija; gasto de viaje con foto
+(pasa la nueva validación de comprobantes); el revisor ve la foto, da OK y transfiere (la caja de Cristian recibe
+630.000 exactos); Solo ver que intenta cargar recibe "sin permiso" y no se guarda nada. Capturas en `docs/qa/movil/`.
+
+Fallos (de interfaz; el servidor ya bloquea estas acciones):
+1. **Solo ver ve botones de acciones que no puede hacer** en las 6 pestañas: gasto rápido, nueva caja, transferir,
+   editar/anular movimientos, cobrar, registrar ingresos, nueva deuda, abonar, cargar compra, pagar, nuevo/eliminar
+   evento, invitar. Al tocarlos recibe "No tenés permiso".
+2. **El viaje sugiere como revisora a quien solo puede ver** ("Revisa Nelson o Bianca"): Bianca no puede dar OK.
+
+Otros hallazgos:
+- Cualquier integrante con permiso de editar puede **borrar del todo** el gasto de viaje de otro mientras no fue
+  transferido (`editar_gasto_evento_org` con eliminar hace `delete`): no queda rastro y el archivo adjunto queda huérfano.
+- En Movimientos, los ingresos (por ejemplo, "Fondo inicial") aparecen con la categoría "Gastos Diarios".
+
+### Correcciones (1/12/2026, rama `Edisonmedina69/pruebas-ampliadas`)
+- **Solo ver:** la interfaz ya no ofrece acciones de carga, cobro, pago, edición, eventos, invitaciones ni cambio de
+  permisos. Sigue viendo todo, incluidos los comprobantes. En Equipo, el selector de permisos queda habilitado solo para el admin.
+- **Revisores del viaje:** ya no se sugiere a quien tiene Solo ver.
+- **Eliminar un gasto de viaje** lo deja anulado y visible con quién lo eliminó (migración `20261215120000`, aplicada).
+- **Datos de otros integrantes:** la organización vuelve a leer al cambiar de sección, al volver a la app y cada minuto
+  (antes había que recargar para ver lo que cargaban los demás). Producción no tiene tablas en la publicación de Realtime.
+- **Aviso de bienvenida duplicado:** había dos `Toaster` y una copia no se cerraba nunca; queda uno solo.
+- **Movimientos:** los cobros se agrupan como "Ingresos", no como "Gastos Diarios".
+
+Resultado final: SQL de uso real **91 OK**, ampliado **81 OK**, celular **21 OK · 0 FALLO**, `npm test` 87/87, lint y build OK.

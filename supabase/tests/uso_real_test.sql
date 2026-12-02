@@ -140,6 +140,17 @@ select pg_temp.como(3);
 select pg_temp.check(pg_temp.rechaza(format($$select public.registrar_gasto_evento_org(%L,%L,'Duplicado',1000,'PYG',1,null,'transferencia',null,%L)$$,:'org',:'ev',:'ruta_ev'),'otro registro'),'2.2 el mismo archivo no respalda dos gastos');
 reset role;
 select pg_temp.check(pg_temp.rechaza(format($$insert into public.org_evento_gastos(espacio_id,evento_id,concepto,monto,moneda,tasa,pagador_id,medio_codigo,comprobante_url) values(%L,%L,'Directo',1,'PYG',1,%L,'transferencia','https://example.invalid/x.png')$$,:'org',:'ev',pg_temp.u(3)),'comprobante_ruta_check'),'2.2 la tabla rechaza URLs externas aunque se inserte directo');
+-- Eliminar un gasto pendiente ajeno deja rastro (no se borra).
+select pg_temp.como(4);
+select public.registrar_gasto_evento_org(:'org',:'ev','Gasto a eliminar',5000) as g_borrar \gset
+select pg_temp.como(3);
+select public.editar_gasto_evento_org(:'org',:'g_borrar','Gasto a eliminar',5000,true);
+reset role;
+select pg_temp.check((select estado='anulado' and auditoria->-1->>'accion'='Eliminado' and auditoria->-1->>'actor'=pg_temp.u(3)::text from public.org_evento_gastos where id=:'g_borrar'),'2.2b eliminar un gasto de otro lo deja anulado con quién lo hizo');
+select pg_temp.como(6);
+select pg_temp.check(public.aprobar_gastos_evento_org(:'org',:'ev',array[:'g_borrar']::uuid[])=0,'2.2b un gasto anulado no se aprueba');
+reset role;
+select pg_temp.check((select estado from public.org_evento_gastos where id=:'g_borrar')='anulado','2.2b sigue anulado');
 select pg_temp.como(5);
 select public.registrar_gasto_evento_org(:'org',:'ev','Hotel (USD)',50,'USD',7300) as g_fer \gset
 select pg_temp.como(1);
@@ -298,7 +309,7 @@ select pg_temp.como(1);
 select public.eliminar_evento_org(:'org',gen_random_uuid(),:'ev','Viaje de prueba QA');
 reset role;
 select pg_temp.check(pg_temp.saldo(:'c_cri')=0 and pg_temp.saldo(:'c_fer')=0 and pg_temp.saldo(:'c_edi')=0,'2.11 eliminar el evento revierte las reposiciones');
-select pg_temp.check((select count(*) from public.org_evento_gastos where evento_id=:'ev' and estado='anulado')=5 and (select eliminado_at is not null from public.org_eventos where id=:'ev'),'2.11 gastos anulados y evento archivado (rastro visible)');
+select pg_temp.check((select count(*) from public.org_evento_gastos where evento_id=:'ev' and estado='anulado')=6 and (select eliminado_at is not null from public.org_eventos where id=:'ev'),'2.11 gastos anulados y evento archivado (rastro visible)');
 select pg_temp.check((select count(*) from public.org_operaciones where espacio_id=:'org' and tipo='reversion' and motivo is not null)>=6,'2.11 las reversas quedan en el libro con su motivo');
 \echo === Saldos finales (datos inventados) ===
 select c.nombre, c.moneda, pg_temp.saldo(c.id) saldo from public.org_cuentas c where c.espacio_id in (:'org',:'hogar') order by c.espacio_id, c.nombre;
