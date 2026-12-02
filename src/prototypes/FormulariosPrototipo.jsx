@@ -52,7 +52,7 @@ export default function FormulariosPrototipo({
   const [presupuesto, setPresupuesto] = useState('');
   const [montoFormateado, setMontoFormateado] = useState(() => (tipo === 'deuda' || tipo === 'programar') && datos?.id ? formatarInput(String(datos.monto)) : '');
   const montoGasto = desformatearInput(montoFormateado) || 0;
-  const [moneda, setMoneda] = useState('PYG');
+  const [moneda, setMoneda] = useState(() => tipo === 'deuda' && datos?.id ? datos.moneda || 'PYG' : 'PYG');
   const [tasaManual, setTasaManual] = useState(null);
   const {
     tasa
@@ -108,13 +108,14 @@ export default function FormulariosPrototipo({
         valores.set('moneda', moneda);
         
       }
+      if (tipo === 'deuda') valores.set('moneda', moneda);
       if (tipo === 'cuentaCobrar') {
         valores.set('tipoPlan', tipoPlanCobro);
         valores.set('cantidadCuotas', cantidadCuotas);
         valores.set('frecuencia', tipoPlanCobro === 'mensual' ? 'mensual' : 'unica');
       }
       valores.set('tasa', String(tasaManual || tasa || ''));
-      if (moneda !== 'PYG' && !(Number(tasaManual || tasa) > 1)) {
+      if (['gasto', 'gastoEvento', 'caja'].includes(tipo) && moneda !== 'PYG' && !(Number(tasaManual || tasa) > 1)) {
         setError('Indicá una cotización válida.');
         return;
       }
@@ -169,7 +170,7 @@ export default function FormulariosPrototipo({
           type: 'date',
           required: true,
           defaultValue: editandoDeuda?.vencimiento || (demo ? '2026-12-05' : fechaLocal())
-        })}<label className={styles.checkbox}><input type="checkbox" name="debito" checked={debito} onChange={e => setDebito(e.target.checked)} /><span className={styles.texto}>¿Tiene débito automático?</span></label>{debito && selectorCaja}</>}
+        })}<Field label="Moneda de la deuda">{props => <Select {...props} value={moneda} onChange={e => { setMoneda(e.target.value); setTasaManual(null); }}><option value="PYG">PYG · Guaraníes</option><option value="USD">USD · Dólares</option><option value="BRL">BRL · Reales</option></Select>}</Field><Cotizacion moneda={moneda} />{moneda !== 'PYG' && tasa > 1 && <p className={styles.ayuda}>La deuda se guarda en {moneda}. Al registrar el débito se aplicará la cotización vigente en ese momento; referencia de hoy: <Monto valor={montoGasto * tasa} moneda="PYG" />.</p>}<label className={styles.checkbox}><input type="checkbox" name="debito" checked={debito} onChange={e => setDebito(e.target.checked)} /><span className={styles.texto}>Se debita desde una caja al registrar el pago</span></label>{debito && selectorCaja}{editandoDeuda?.comprobanteUrl && <p className={styles.ayuda}>Esta deuda ya tiene un comprobante. Se conservará al guardar.</p>}{adjunto}</>}
       {['gastoEvento', 'cobro', 'programar'].includes(tipo) && selectorCaja}
       {tipo === 'reponer' && <div className={styles.cajaOrigen}><span className={styles.secundario}>Caja origen</span><span>{cajas.find(c => c.principal)?.nombre}</span></div>}
       {tipo === 'gasto' && <label className={styles.checkbox}><input type="checkbox" name="reposicion" />Pedir reposición</label>}

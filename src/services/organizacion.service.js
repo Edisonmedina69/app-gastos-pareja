@@ -35,9 +35,10 @@ export const cobrarMesesCuentaPorCobrarOrg = (espacioId, { idempotencia, id, can
   supabase.rpc('cobrar_meses_cuenta_por_cobrar_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_cantidad_meses: cantidadMeses });
 
 // #43 Deudas con débito automático y reposición.
-export const guardarDeudaOrg = (espacioId, { id = null, titulo, monto, vencimiento, debitoAutomatico = false, cajaDebitoId = null, frecuencia = 'mensual', moneda = 'PYG' }) =>
-  supabase.rpc('guardar_deuda_org', { p_espacio_id_esperado: espacioId, p_id: id, p_titulo: titulo, p_monto: monto, p_fecha_vencimiento: vencimiento, p_debito_automatico: debitoAutomatico, p_caja_debito_id: cajaDebitoId, p_frecuencia: frecuencia, p_moneda: moneda });
-export const debitarDeudaOrg = (espacioId, { idempotencia, id, tasaBase = null }) => supabase.rpc('debitar_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_tasa_base: tasaBase });
+export const guardarDeudaOrg = (espacioId, { id = null, titulo, monto, vencimiento, debitoAutomatico = false, cajaDebitoId = null, frecuencia = 'mensual', moneda = 'PYG', comprobanteUrl = null }) =>
+  supabase.rpc('guardar_deuda_con_comprobante_org', { p_espacio_id_esperado: espacioId, p_id: id, p_titulo: titulo, p_monto: monto, p_fecha_vencimiento: vencimiento, p_debito_automatico: debitoAutomatico, p_caja_debito_id: cajaDebitoId, p_frecuencia: frecuencia, p_moneda: moneda, p_comprobante_url: comprobanteUrl });
+export const debitarDeudaOrg = (espacioId, { idempotencia, id, tasaBase = null, fuenteTasa = null, cotizacionActualizada = null }) => supabase.rpc('debitar_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_tasa_base: tasaBase, p_fuente_tasa: fuenteTasa, p_cotizacion_actualizada: cotizacionActualizada });
+export const listarDebitosDeudasOrg = espacioId => supabase.from('org_deuda_debitos').select('deuda_id,operacion_id,importe,moneda,tasa_base,fecha_tasa,fuente_tasa,cotizacion_actualizada').eq('espacio_id', espacioId).order('fecha_tasa', { ascending: false });
 // Sin medio usa el habitual del gasto fijo; sin importe paga el monto estimado (etapa 1c: monto real de la factura).
 export const pagarDeudaOrg = (espacioId, { idempotencia, id, cuentaId = null, medio = null, comprobante = null, tasaBase = null, importe = null }) =>
   supabase.rpc('pagar_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_importe: importe });
