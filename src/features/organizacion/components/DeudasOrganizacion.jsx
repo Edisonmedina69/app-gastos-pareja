@@ -111,7 +111,7 @@ export default function DeudasOrganizacion({
       moneda: 'PYG',
       para_quien: 'Equipo'
     }]} calcularGastoPrevision={() => 420000} obtenerNombreDestinatario={() => 'Equipo'} abrirNuevaPrevision={onNueva} abrirEdicionPrevision={onDetalle} eliminarPrevision={onDetalle} />}
-    {!demo && pestana === 'archivadas' && <Panel titulo="Compromisos cerrados">{(archivadas || []).map(d => <div key={d.id} className={styles.barra}><div><p className={styles.nombre}>{d.titulo}</p><p className={styles.meta}>{d.detalle}</p></div><div className={styles.derecha}><p className={styles.importe}>{<Monto valor={d.monto} />}</p><div className={styles.meta}><Estado tono="success">Pagado</Estado></div></div></div>)}</Panel>}
+    {!demo && pestana === 'archivadas' && <Panel titulo="Compromisos cerrados">{(archivadas || []).map(d => <div key={d.id} className={styles.barra}><div><p className={styles.nombre}>{d.titulo}</p><p className={styles.meta}>{d.detalle}</p></div><div className={styles.derecha}><p className={styles.importe}>{<Monto valor={d.monto} moneda={d.moneda || 'PYG'} />}</p><div className={styles.meta}><Estado tono="success">Pagado</Estado></div></div></div>)}</Panel>}
     {demo && !controlador && pestana === 'archivadas' && <Panel titulo="Compromisos cerrados"><div className={styles.barra}><div><p className={styles.nombre}>Equipamiento inicial</p><p className={styles.meta}>12 de 12 cuotas · Finalizado el 05 nov</p></div><div className={styles.derecha}><p className={styles.importe}>{<Monto valor={3600000} />}</p><div className={styles.meta}><Estado tono="success">Pagado</Estado></div></div></div></Panel>}
   </div>;
 }

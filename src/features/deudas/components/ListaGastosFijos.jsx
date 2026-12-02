@@ -80,6 +80,7 @@ export default function ListaGastosFijos({
               <div className={styles.barra}>
                 <div className={styles.importe}>
                   {f.monto > 0 ? formatearNumero(f.monto, f.moneda) : 'Monto Variable '}
+                  {f.monto > 0 && f.moneda && f.moneda !== 'PYG' && <span className={styles.texto}> ≈ {f.montoPYG != null ? `${formatearNumero(f.montoPYG)}${f.cotizacionReferencia ? ` · ${f.cotizacionReferencia.fuente} 1 ${f.moneda} = ${Number(f.cotizacionReferencia.tasa).toLocaleString('es-PY')} Gs.` : ''}` : 'sin cotización'}</span>}
                 </div>
 
                 {soloLectura ? null : !pagado ? <button type="button" onClick={() => abrirPagoFijo(f)} className={`${styles.accion} ${styles.accionPrimaria}`}>

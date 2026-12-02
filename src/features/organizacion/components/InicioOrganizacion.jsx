@@ -20,7 +20,7 @@ export default function InicioOrganizacion({cajas,movimientos,clientes,deudas,mo
  const salud=saludReal||calcularSaludFinanciera({usuarioActual:{id:actor},deudas,ingresos,gastos:movimientos.filter(m=>m.tipo==='Egreso'&&!m.anulado),gastosProgramados:[]},hoy);
  const indice=Math.round(salud[vistaSalud].indice);
  const base=c=>c.saldo*((c.moneda||'PYG')==='PYG'?1:c.tasa_base||0);
- const importe=valor=>tasa?<Monto valor={valor/tasa} moneda={moneda}/>:<span>Consultando…</span>;
+ const importe=valor=>valor==null?<span>Sin cotización</span>:tasa?<Monto valor={valor/tasa} moneda={moneda}/>:<span>Consultando…</span>;
  return <div className={styles.inicio}>
   <section className={styles.saldo}>
    <div className={styles.cabecera}><h2>Total organización</h2><div className={styles.acciones}><Button variante="secondary" tamano="sm" aria-pressed={oculto} aria-label={oculto?'Mostrar valores':'Ocultar valores'} onClick={()=>alternarMontosOcultos()}>{oculto?<Eye size={16}/>:<EyeOff size={16}/>}{oculto?'Mostrar valores':'Ocultar valores'}</Button>{onTransferir && <Button visual="fantasma" onClick={onTransferir}><ArrowLeftRight size={17}/>Transferir / Cambiar moneda</Button>}{onNuevaCaja && <Button visual="fantasma" onClick={onNuevaCaja}><Plus size={16}/>Nueva caja</Button>}</div></div>
