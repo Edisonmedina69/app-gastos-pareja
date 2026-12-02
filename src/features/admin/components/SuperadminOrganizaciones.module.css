@@ -10,6 +10,10 @@
 .nombre { font-size:.9375rem; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .metricas { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:.75rem; color:var(--text-muted); font-variant-numeric:tabular-nums; }
 .detalle { grid-column:1 / -1; display:flex; flex-direction:column; gap:8px; padding-top:8px; }
+.cajas { display:flex; flex-direction:column; gap:8px; padding-top:14px; border-top:1px solid var(--border-subtle); }
+.tituloCajas { margin:0; font-size:.8125rem; font-weight:600; }
+.caja { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center; padding:10px 12px; border:1px solid var(--border-subtle); border-radius:var(--radius-base); font-size:.8125rem; }
+.caja[data-inactiva="true"] { opacity:.6; }
 .miembro { display:grid; grid-template-columns:minmax(0,1fr) minmax(140px,180px) auto; gap:8px; align-items:center; font-size:.8125rem; }
 .miembro[data-inactivo="true"] { opacity:.55; }
 .persona { display:flex; flex-direction:column; min-width:0; }
@@ -17,4 +21,4 @@
 .acciones { display:flex; gap:8px; justify-content:flex-end; }
 .formulario { display:flex; flex-direction:column; gap:16px; }
 .vacio { padding:24px; text-align:center; color:var(--text-muted); font-size:.875rem; }
-@media (max-width: 640px) { .miembro { grid-template-columns:1fr; } .acciones { justify-content:flex-start; } }
+@media (max-width: 640px) { .miembro,.caja { grid-template-columns:1fr; } .acciones { justify-content:flex-start; } }
