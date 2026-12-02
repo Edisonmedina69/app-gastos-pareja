@@ -244,6 +244,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
   const eventos = adaptarEventos(raw.eventos, raw.participantes, raw.gastosEventos, equipo.clavePorUsuario);
   const pagosTarjeta = new Set((raw.pagosDeudas || []).filter(p => raw.deudas.some(d => d.id === p.deuda_id && d.tipo === 'tarjeta')).map(p => p.operacion_id));
   const deudaPorId = new Map((raw.deudas || []).map(d => [d.id, d]));
+  const debitoPorOperacion = new Map((raw.deudaDebitos || []).map(d => [d.operacion_id, d]));
   const cuotaPorId = new Map((raw.cuotasDeudas || []).map(c => [c.id, c]));
   const etiquetaPorOp = new Map();
   const comprobantePorOp = new Map((raw.comprobantesOperaciones || []).map(o => [o.id, o]));
@@ -312,7 +313,10 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
       porReponer, detallePorReponer: reposiciones.filter(r => r.estado !== 'Recibido').map(r => r.caja).join(' · ') || 'Sin reposiciones',
       pagado: pagadoMes.reduce((s, m) => s + m.monto, 0), detallePagado: `${pagadoMes.length} ${pagadoMes.length === 1 ? 'compromiso' : 'compromisos'} al día`,
     },
-    fijos: deudasActivas.map(d => ({ id: d.id, concepto: d.titulo, categoria: d.debito_automatico ? 'Débito automático' : 'Fijo', dia_recurrencia: Number(d.fecha_vencimiento.slice(8, 10)), para_quien: cajas.find(c => c.id === d.caja_debito_id)?.nombre || 'Equipo', ...medioDePago(d), monto: numero(d.monto), moneda: d.moneda || 'PYG', debito_automatico: d.debito_automatico, vencimiento: d.fecha_vencimiento, caja_debito_id: d.caja_debito_id, pagadoEsteMes: Boolean(d.debito_movimiento_id) && d.fecha_vencimiento.slice(0, 7) > mes })),
+    fijos: deudasActivas.map(d => {
+      const debito = debitoPorOperacion.get(d.debito_movimiento_id);
+      return { id: d.id, concepto: d.titulo, categoria: d.debito_automatico ? 'Débito automático' : 'Fijo', dia_recurrencia: Number(d.fecha_vencimiento.slice(8, 10)), para_quien: cajas.find(c => c.id === d.caja_debito_id)?.nombre || 'Equipo', ...medioDePago(d), monto: numero(d.monto), moneda: d.moneda || 'PYG', debito_automatico: d.debito_automatico, vencimiento: d.fecha_vencimiento, caja_debito_id: d.caja_debito_id, comprobanteUrl: d.comprobante_url || null, cotizacionDebito: debito && debito.moneda !== 'PYG' ? { importe: numero(debito.importe), moneda: debito.moneda, tasa: numero(debito.tasa_base), fecha: fechaCorta(debito.fecha_tasa), fuente: debito.fuente_tasa, actualizada: debito.cotizacion_actualizada ? new Date(debito.cotizacion_actualizada).toLocaleString('es-PY', { timeZone: 'America/Asuncion', dateStyle: 'short', timeStyle: 'short' }) : null } : null, pagadoEsteMes: Boolean(d.debito_movimiento_id) && d.fecha_vencimiento.slice(0, 7) > mes };
+    }),
     archivadas: [
       ...raw.deudas.filter(d => !d.activa).map(d => ({ id: d.id, titulo: d.titulo, monto: numero(d.monto), detalle: `Finalizado · ${fechaCorta(d.fecha_vencimiento)}` })),
       ...todosPrestamos.filter(d => d.finalizado).map(d => ({ id: d.id, titulo: d.titulo, monto: d.totalPagado, detalle: `${d.cuotas_detalle.length} de ${d.cuotas_detalle.length} cuotas · Finalizado el ${fechaCorta(d.cuotas_detalle.at(-1)?.fecha_vencimiento)}` })),

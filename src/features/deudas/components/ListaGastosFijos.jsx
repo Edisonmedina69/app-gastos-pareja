@@ -11,6 +11,7 @@ export default function ListaGastosFijos({
   abrirEdicionFijo,
   abrirEdicionMedioPago,
   abrirPagoFijo,
+  onVerComprobante,
   eliminarGastoFijo,
   soloLectura = false
 }) {
@@ -54,6 +55,8 @@ export default function ListaGastosFijos({
                   <p className={styles.texto}>
                     Categoría: {f.categoria} • Vence el: {f.dia_recurrencia} de cada mes • {f.para_quien === 'Ambos' ? 'Familia' : `Para: ${f.para_quien}`}
                   </p>
+                  {f.cotizacionDebito && <p className={styles.texto}>Último débito: {formatearNumero(f.cotizacionDebito.importe, f.cotizacionDebito.moneda)} · 1 {f.cotizacionDebito.moneda} = {Number(f.cotizacionDebito.tasa).toLocaleString('es-PY')} PYG · {f.cotizacionDebito.fuente || 'Manual'}{f.cotizacionDebito.actualizada ? ` (cotización del ${f.cotizacionDebito.actualizada})` : ''} · {f.cotizacionDebito.fecha}</p>}
+                  {f.comprobanteUrl && onVerComprobante && <button type="button" onClick={() => onVerComprobante(f)} className={styles.fila}>Ver comprobante</button>}
                   {f.medio_pago === 'transferencia' ? <button type="button" onClick={() => abrirEdicionMedioPago(f, 'gasto_fijo')} disabled={soloLectura} className={styles.fila}>
                       {f.tipo_cuenta === 'alias' && f.alias_cuenta && <><Hash size={10} /> Alias: {f.alias_cuenta} <Edit2 size={9} className={styles.icono} /></>}
                       {f.tipo_cuenta === 'nro_cuenta' && f.nro_cuenta && <><Hash size={10} /> Cta: {f.nro_cuenta} {f.nombre_titular ? `• ${f.nombre_titular}` : ''} <Edit2 size={9} className={styles.icono} /></>}

@@ -24,6 +24,7 @@ export default function DeudasOrganizacion({
   fijos,
   archivadas,
   onPagarFijo,
+  onVerComprobanteFijo,
   onMedioPago,
   onEditarFijo,
   onEliminarFijo,
@@ -90,7 +91,7 @@ export default function DeudasOrganizacion({
         id: actor
       }} usuarios={usuarios} deudaExpandida={expandida} setDeudaExpandida={setExpandida} verificarSiFuePagadaEsteMes={() => false} abrirEdicionMedioPago={onDetalle} iniciarEdicionDeuda={onDetalle} eliminarDeuda={onDetalle} cerrarCicloTarjeta={onDetalle} deshacerCierreTarjeta={onDetalle} onCargarCompra={onDetalle} onAbonar={onDetalle} />)}
     </div>}
-    {!demo && (pestana === 'activas' || pestana === 'fijos') && <ListaGastosFijos soloLectura={soloLectura} deudasFijas={fijos || []} verificarSiFuePagadoEsteMes={d => Boolean(d.pagadoEsteMes)} preCargarPlantillas={onNueva} abrirNuevoFijo={onNueva} abrirEdicionFijo={onEditarFijo || onDetalle} abrirEdicionMedioPago={onMedioPago || onEditarFijo || onDetalle} abrirPagoFijo={onPagarFijo || onDetalle} eliminarGastoFijo={onEliminarFijo || onDetalle} />}
+    {!demo && (pestana === 'activas' || pestana === 'fijos') && <ListaGastosFijos soloLectura={soloLectura} deudasFijas={fijos || []} verificarSiFuePagadoEsteMes={d => Boolean(d.pagadoEsteMes)} preCargarPlantillas={onNueva} abrirNuevoFijo={onNueva} abrirEdicionFijo={onEditarFijo || onDetalle} abrirEdicionMedioPago={onMedioPago || onEditarFijo || onDetalle} abrirPagoFijo={onPagarFijo || onDetalle} onVerComprobante={onVerComprobanteFijo} eliminarGastoFijo={onEliminarFijo || onDetalle} />}
     {demo && !controlador && pestana === 'activas' && <ListaGastosFijos deudasFijas={[{
       id: 'internet',
       concepto: 'Internet de oficina',

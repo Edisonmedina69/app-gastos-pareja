@@ -1,5 +1,6 @@
 const cacheCotizaciones = {};
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hora
+const CACHE_MAXICAMBIOS_MS = 2 * 60 * 1000;
 
 export async function obtenerCotizacion(desde, hacia = "PYG") {
   if (!desde || desde === hacia) return 1;
@@ -44,3 +45,29 @@ export async function obtenerCotizacion(desde, hacia = "PYG") {
   }
 }
 
+// Cotización de MaxiCambios publicada por dolar.melizeche.com (un único valor, sin sucursal).
+// `actualizada` es la hora informada por la fuente, en hora de Paraguay ("AAAA-MM-DD HH:MM:SS").
+const URL_DOLARPY = 'https://dolar.melizeche.com/api/1.0/';
+
+export async function obtenerCotizacionMaxicambios() {
+  const clave = 'maxicambios';
+  const ahora = Date.now();
+  if (cacheCotizaciones[clave] && ahora - cacheCotizaciones[clave].timestamp < CACHE_MAXICAMBIOS_MS) {
+    return cacheCotizaciones[clave].dato;
+  }
+  try {
+    const res = await fetch(URL_DOLARPY, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const venta = Number(data?.dolarpy?.maxicambios?.venta);
+    const compra = Number(data?.dolarpy?.maxicambios?.compra);
+    const actualizada = typeof data?.updated === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(data.updated) ? data.updated : null;
+    if (!(venta > 1) || !actualizada) throw new Error('Respuesta incompleta');
+    const dato = { proveedor: 'MaxiCambios', venta, compra: compra > 0 ? compra : null, actualizada };
+    cacheCotizaciones[clave] = { dato, timestamp: ahora };
+    return dato;
+  } catch {
+    // Sin dato fresco no se reutiliza uno viejo: el usuario ingresa la tasa acordada.
+    return null;
+  }
+}
