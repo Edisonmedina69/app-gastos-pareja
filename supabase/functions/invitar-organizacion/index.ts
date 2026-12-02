@@ -5,6 +5,7 @@ Deno.serve(async req => {
   const config = {
     base: Deno.env.get('SUPABASE_URL')!, anon: Deno.env.get('SUPABASE_ANON_KEY')!,
     service: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, app: Deno.env.get('APP_URL') || '',
+    correoDisponible: Boolean(Deno.env.get('SMTP_HOST') && Deno.env.get('SMTP_USER') && Deno.env.get('SMTP_PASSWORD') && Deno.env.get('APP_URL')),
   };
   return crearHandler(config, async correo => {
     const host = Deno.env.get('SMTP_HOST');

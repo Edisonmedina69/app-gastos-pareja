@@ -11,6 +11,14 @@ const pedido = (body = {}, authorization = 'Bearer sesion-prueba') => new Reques
 });
 const respuesta = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
+test('SMTP sin configurar: no crea invitaciones ni cuentas de Auth', async () => {
+  const prohibido = async () => assert.fail('No debe crear datos ni enviar sin configuración');
+  const handler = crearHandler({ ...config, correoDisponible: false }, prohibido, prohibido);
+  const r = await handler(pedido());
+  assert.equal(r.status, 503);
+  assert.match((await r.json()).error, /sin completar el correo/);
+});
+
 test('sin sesión o con entrada inválida no crea cuentas ni envía correos', async () => {
   const prohibido = async () => { assert.fail('No debería consultar la red ni enviar'); };
   const handler = crearHandler(config, prohibido, prohibido);

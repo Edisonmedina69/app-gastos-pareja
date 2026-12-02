@@ -9,7 +9,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 });
 const escapar = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-type Config = { base: string; anon: string; service: string; app: string };
+type Config = { base: string; anon: string; service: string; app: string; correoDisponible?: boolean };
 type Correo = { to: string; subject: string; content: string; html: string };
 
 // Las dependencias permiten probar autorización y fallos de envío sin cuentas ni correos reales.
@@ -19,6 +19,7 @@ export function crearHandler(config: Config, enviar: (correo: Correo) => Promise
     if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
     const authorization = req.headers.get('authorization');
     if (!authorization?.startsWith('Bearer ')) return json({ error: 'Iniciá sesión para invitar.' }, 401);
+    if (config.correoDisponible === false) return json({ error: 'El envío por correo todavía no está disponible. Generá la invitación sin completar el correo y compartí el enlace.' }, 503);
     let entrada;
     try { entrada = await req.json(); } catch { return json({ error: 'Solicitud inválida.' }, 400); }
     const { espacioId, rol, correo } = entrada || {};

@@ -13,7 +13,14 @@ export const listarIntegrantes = id => supabase.rpc('listar_integrantes_org', { 
 export const listarPermisos = id => supabase.from('miembro_permisos').select('*').eq('espacio_id', id);
 export const listarInvitaciones = id => supabase.from('org_invitaciones').select('id,rol,vence_at,max_usos,usos,revocada_at').eq('espacio_id', id).order('created_at', { ascending: false });
 export const crearInvitacion = (id, rol, usos) => supabase.rpc('crear_invitacion_org', { p_espacio_id_esperado: id, p_rol: rol, p_max_usos: usos });
-export const invitarPorCorreo = (espacioId, rol, correo) => supabase.functions.invoke('invitar-organizacion', { body: { espacioId, rol, correo: correo.trim() } });
+export async function invitarPorCorreo(espacioId, rol, correo) {
+  const resultado = await supabase.functions.invoke('invitar-organizacion', { body: { espacioId, rol, correo: correo.trim() } });
+  if (resultado.error?.context?.status === 503) return {
+    data: null,
+    error: { code: '22023', message: 'El envío por correo todavía no está disponible. Generá la invitación sin completar el correo y compartí el enlace.' },
+  };
+  return resultado;
+}
 export const revocarInvitacion = (id, invitacion) => supabase.rpc('revocar_invitacion_org', { p_espacio_id_esperado: id, p_invitacion_id: invitacion });
 export const actualizarMiembro = (id, miembro, { permisos = [], plantilla = null, activo = null }) => supabase.rpc('actualizar_permisos_miembro', {
   p_espacio_id_esperado: id, p_miembro_id: miembro, p_permisos: permisos, p_plantilla: plantilla, p_activo: activo,

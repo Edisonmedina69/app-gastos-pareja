@@ -50,8 +50,10 @@ alteraron membresías de producción para probar el alta.
 
 ## Verificación realizada
 
-- `npm test`: 103 pruebas, incluidas seis de autorización, entrada inválida,
+- `npm test`: 104 pruebas, incluidas siete de autorización, entrada inválida,
   cuentas nuevas/existentes, fallo de envío, CORS y protección de tokens.
+- Sin configuración SMTP completa, la función responde 503 antes de crear una
+  invitación o cuenta. La interfaz indica que se puede compartir el enlace sin correo.
 - `npm run lint`, `npm run build` y
   `npx --yes deno check --no-lock supabase/functions/invitar-organizacion/index.ts`.
 - Con el stack local de `qa/movil/levantar_stack.sh` ya levantado:
