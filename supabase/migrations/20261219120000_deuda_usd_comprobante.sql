@@ -103,7 +103,9 @@ alter table public.org_deuda_debitos enable row level security;
 create policy org_deuda_debitos_leer on public.org_deuda_debitos for select to authenticated
   using (espacio_id=public.mi_espacio_id() and public.tiene_permiso(espacio_id,'finanzas','ver'));
 revoke all on table public.org_deuda_debitos from public,anon,authenticated;
-grant select on table public.org_deuda_debitos to authenticated,service_role;
+grant select on table public.org_deuda_debitos to authenticated;
+-- Explícito: en producción service_role ya lo tenía por los privilegios predeterminados de Supabase.
+grant all on table public.org_deuda_debitos to service_role;
 
 create or replace function public.debitar_deuda_org(p_espacio_id_esperado uuid,p_idempotencia uuid,p_id uuid,p_tasa_base numeric default null)
 returns uuid language plpgsql security definer set search_path = '' as $$
