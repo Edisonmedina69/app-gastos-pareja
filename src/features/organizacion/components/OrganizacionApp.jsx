@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import styles from '../../../prototypes/Prototipos.module.css';
 import FormulariosPrototipo from '../../../prototypes/FormulariosPrototipo';
@@ -73,6 +74,7 @@ const precision = (importe, moneda) => moneda === 'PYG' ? Math.round(importe) : 
 
 /** Experiencia unificada de Organización: el prototipo aprobado conectado a Supabase. */
 export default function OrganizacionApp({ activo, session, espacios = [], onSeleccionarEspacio, onRefrescarEspacios }) {
+  const navigate = useNavigate();
   const usuarioId = session.user.id;
   const espacioId = activo.id;
   const [vista, cambiarVista] = useEstadoOptimista(null);
@@ -355,7 +357,10 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
   const transferir = (eventoId, ids) => operar(v => ({ ...v, eventos: v.eventos.map(e => e.id === eventoId ? { ...e, gastos: e.gastos.map(g => ids.includes(g.id) ? { ...g, estado: 'Transferido' } : g) } : e) }),
     () => transferirGastosEventoOrg(espacioId, { idempotencia: clave(), eventoId, ids }), 'Transferencia registrada');
 
-  const selectorEspacio = <Select aria-label="Organización activa" value={espacioId} onChange={e => e.target.value !== espacioId && onSeleccionarEspacio?.(e.target.value)}>{(espacios.length ? espacios : [{ id: espacioId, nombre: activo.nombre }]).map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}</Select>;
+  const selectorEspacio = <Select aria-label="Organización activa" value={espacioId} onChange={e => {
+    if (e.target.value === '__crear-organizacion__') { navigate('/crear-organizacion'); return; }
+    if (e.target.value !== espacioId) onSeleccionarEspacio?.(e.target.value);
+  }}>{(espacios.length ? espacios : [{ id: espacioId, nombre: activo.nombre }]).map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}<option value="__crear-organizacion__">Crear organización</option></Select>;
   const pendientesRevision = eventos.flatMap(e => e.involucrados.includes(actor) ? [] : e.gastos.filter(g => g.estado === 'Pendiente de OK').map(g => ({ ...g, evento: e.nombre })));
   const reposicionesAbiertas = vista.reposiciones.filter(r => r.estado !== 'Recibido');
   const avisosSinLeer = vista.avisos.filter(a => !a.leido).length;
