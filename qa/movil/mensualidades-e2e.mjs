@@ -91,7 +91,7 @@ try {
 
   etapa = 'cancelación de la recurrencia sin perder pendientes';
   click('Cancelar mensualidad'); click('Confirmar cancelación'); esperar('Mensualidad cancelada');
-  assert.equal(Number(evaluar(`document.querySelectorAll('section[aria-label="Mensualidades de clientes"] article').length`)), 0);
+  assert.equal(Number(evaluar(`document.querySelectorAll('section[aria-label="Mensualidades de clientes"]').length`)), 0);
   activar('Por cobrar', 'tab');
   esperar('Mensualidad cancelada · pendiente cobrable');
   assert.equal(sql(`select count(*) from public.cuentas_por_cobrar where espacio_id='${espacioId}' and estado='pendiente';`), '1');

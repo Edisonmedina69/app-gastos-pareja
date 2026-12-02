@@ -80,11 +80,10 @@ export default function IngresosOrganizacion({
       <div className={styles.lista}>{!cuentas.length && <p className={styles.meta}>{persona ? 'No hay cuentas por cobrar para esta persona.' : 'Todavía no hay cuentas por cobrar.'}</p>}{cuentas.map(c => <CuentaPorCobrar key={c.id} cuenta={c} soloLectura={soloLectura} {...accionesCuenta} />)}</div>
     </section>}
     {pestana === 'automaticos' && <div className={styles.pagina}>
-      <section className={styles.lista} aria-label="Mensualidades de clientes">
+      {mensualidades.length > 0 && <section className={styles.lista} aria-label="Mensualidades de clientes">
         <div className={styles.encabezado}><div><h2 className={styles.titulo}>Mensualidades de clientes</h2><p className={styles.meta}>Al confirmar el cobro se registra el ingreso y se genera el próximo vencimiento mensual.</p></div></div>
-        {!mensualidades.length && <p className={styles.meta}>No hay mensualidades activas por cobrar. Al crear una cuenta, elegí «Mensualidad hasta cancelar» para verla acá.</p>}
         {mensualidades.map(c => <CuentaPorCobrar key={c.id} cuenta={c} soloLectura={soloLectura} {...accionesCuenta} />)}
-      </section>
+      </section>}
       <section className={styles.lista} aria-label="Sueldos e ingresos programados"><div className={styles.encabezado}><h2 className={styles.titulo}>Sueldos e ingresos programados</h2>{!soloLectura && <Button onClick={onProgramar}><Plus size={16} />Programar ingreso</Button>}</div><PanelIngresosFijos programados={fijos} usuarioActual={usuario} datosHogar={permisos} getNombreUsuario={id => fijos.find(p => p.usuario_id === id)?.beneficiario || id} verificarSiFueCobradoEsteMes={api?.verificarSiFueCobradoEsteMes || (p => p.cobradoEsteMes ?? ingresos.some(i => i.concepto === p.descripcion))} abrirEdicion={api?.abrirEdicion || onEditar} eliminarProgramado={api?.eliminarProgramado || onEliminarProgramado || onEditar} confirmarRecepcion={api?.confirmarRecepcion || onCobrarProgramado || onEditar} /></section></div>}
     {pestana === 'historial' && <div className={styles.pagina}><PanelHistorialIngresos ingresos={ingresos} datosHogar={permisos} usuarioActual={usuario} getNombreUsuario={id => id} eliminarIngresoMensual={onAnularIngreso || api?.eliminarIngresoMensual || onEditar} /></div>}
     {pestana === 'salarios' && <div className={styles.pagina}><PanelHistorialSalarial historialSalarios={api?.historialSalarios || historialSalarios || []} /></div>}
