@@ -31,6 +31,8 @@ export const cancelarPlanCobroOrg = (espacioId, planId) =>
 export const eliminarCuentaPorCobrarOrg = (espacioId, id) => supabase.rpc('eliminar_cuenta_por_cobrar_org', { p_espacio_id_esperado: espacioId, p_id: id });
 export const cobrarCuentaPorCobrarOrg = (espacioId, { idempotencia, id, cuentaId = null, medio = 'transferencia', comprobante = null, tasaBase = null }) =>
   supabase.rpc('cobrar_cuenta_por_cobrar_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase });
+export const cobrarMesesCuentaPorCobrarOrg = (espacioId, { idempotencia, id, cantidadMeses, cuentaId = null, medio = 'transferencia', comprobante = null, tasaBase = null }) =>
+  supabase.rpc('cobrar_meses_cuenta_por_cobrar_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_cantidad_meses: cantidadMeses });
 
 // #43 Deudas con débito automático y reposición.
 export const guardarDeudaOrg = (espacioId, { id = null, titulo, monto, vencimiento, debitoAutomatico = false, cajaDebitoId = null, frecuencia = 'mensual', moneda = 'PYG' }) =>

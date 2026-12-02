@@ -10,6 +10,7 @@ root = Path(__file__).resolve().parents[2]
 container = 'planes-cobrar-' + uuid.uuid4().hex[:10]
 version_base = '20261130120000_organizacion_unificada'
 version_planes = '20261210120000_planes_cuentas_cobrar'
+version_cobro_meses = '20261217120000_cobro_meses_cuenta_cobrar'
 stubs = """
 create role anon; create role authenticated; create role service_role bypassrls;
 create schema auth; create schema extensions; create schema storage;
@@ -55,14 +56,19 @@ try:
     schema = (root / 'supabase/schema.sql').read_text()
     migration_base = (root / f'supabase/migrations/{version_base}.sql').read_text()
     migration_planes = (root / f'supabase/migrations/{version_planes}.sql').read_text()
+    migration_cobro_meses = (root / f'supabase/migrations/{version_cobro_meses}.sql').read_text()
     assert migration_base in schema, 'schema.sql debe documentar la migración base'
     body_planes = migration_planes.split('\n', 1)[1].rsplit('\ncommit;', 1)[0].strip()
     assert body_planes in schema, 'schema.sql debe documentar los planes de cobro'
+    body_cobro_meses = migration_cobro_meses.split('\n', 1)[1].rsplit('\ncommit;', 1)[0].strip()
+    assert body_cobro_meses in schema, 'schema.sql debe documentar el cobro de varios meses'
     sql(stubs)
     sql(schema.split(migration_base, 1)[0])
     sql(migration_base)
     esquema_anterior = dump()
     sql(migration_planes)
+    esquema_planes = dump()
+    sql(migration_cobro_meses)
 
     prueba_base = (root / 'supabase/tests/organizacion_unificada_test.sql').read_text()
     prueba_planes = (root / 'supabase/tests/planes_cobrar_test.sql').read_text()
@@ -70,8 +76,16 @@ try:
     combinado = prueba_base.rstrip()[:-len('rollback;')] + '\n' + prueba_planes + '\nrollback;\n'
     salida = sql(combinado)
     verificaciones = salida.stderr.count('NOTICE:  OK')
-    assert verificaciones >= 67, f'Se esperaban al menos 67 verificaciones, hubo {verificaciones}'
-    print(f'OK: {verificaciones} verificaciones de organización y planes de cobro en Postgres aislado')
+    assert verificaciones >= 77, f'Se esperaban al menos 77 verificaciones, hubo {verificaciones}'
+    print(f'OK: {verificaciones} verificaciones de organización, planes y cobros agrupados en Postgres aislado')
+
+    rollback_cobro_meses = (root / f'supabase/rollback/{version_cobro_meses}.down.sql').read_text()
+    sql(rollback_cobro_meses)
+    esquema_sin_cobro_meses = dump()
+    if esquema_sin_cobro_meses != esquema_planes:
+        diferencia = ''.join(difflib.unified_diff(esquema_planes.splitlines(True), esquema_sin_cobro_meses.splitlines(True), fromfile='planes', tofile='rollback-cobro-meses'))
+        raise AssertionError(f'el rollback debe restaurar exactamente el esquema previo al cobro agrupado:\n{diferencia}')
+    print('OK: rollback del cobro agrupado restaura exactamente el esquema de planes')
 
     rollback_planes = (root / f'supabase/rollback/{version_planes}.down.sql').read_text()
     sql(rollback_planes)

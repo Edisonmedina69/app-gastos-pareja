@@ -61,7 +61,19 @@ export default function FormulariosPrototipo({
   const [persona, setPersona] = useState('');
   const [tipoPlanCobro, setTipoPlanCobro] = useState('unica');
   const [cantidadCuotas, setCantidadCuotas] = useState('3');
+  const [cantidadMesesCobrar, setCantidadMesesCobrar] = useState(1);
   const [fechaInicioCobro, setFechaInicioCobro] = useState(fechaLocal());
+  const esMensualidadActiva = tipo === 'cobro'
+    && (datos?.tipoPlan === 'mensual' || (!datos?.tipoPlan && datos?.frecuencia === 'mensual'))
+    && Boolean(datos?.planId)
+    && datos?.planActivo !== false;
+  const montosPeriodos = esMensualidadActiva
+    ? clientes.filter(c => c.planId === datos.planId && c.vencimiento >= datos.vencimiento && c.estado !== 'Cobrado' && c.planActivo !== false)
+      .sort((a, b) => a.vencimiento.localeCompare(b.vencimiento)).map(c => Number(c.monto))
+    : [];
+  const totalCobro = tipo === 'cobro'
+    ? Array.from({ length: cantidadMesesCobrar }, (_, i) => montosPeriodos[i] ?? montosPeriodos.at(-1) ?? Number(datos?.monto || 0)).reduce((total, monto) => total + monto, 0)
+    : Number(reposicion?.monto || 0);
   const prevision = previsiones.find(p => p.id === presupuesto);
   // Con datos reales la previsión trae su consumo del mes; el prototipo lo calcula por el prefijo del concepto.
   const consumido = prevision ? prevision.consumido ?? gastos.filter(g => g.concepto.startsWith(`[B: ${prevision.concepto.replace('[PRESUPUESTO] ', '')}]`)).reduce((s, g) => s + Number(g.monto), 0) : 0;
@@ -121,7 +133,8 @@ export default function FormulariosPrototipo({
         setGuardando(false);
       }
     }}>
-      {(tipo === 'cobro' || tipo === 'reponer') && <div className={styles.resumenCobro}><div className={styles.persona}><Avatar nombre={tipo === 'cobro' ? datos.nombre : reposicion.titular} /><div className={styles.archivoInfo}><p className={styles.nombre}>{tipo === 'cobro' ? datos.nombre : reposicion.titulo}</p><p className={styles.meta}>{tipo === 'cobro' ? datos.concepto : `${cajas.find(c => c.principal)?.nombre || 'Caja Principal'} → ${reposicion.caja}`}</p></div></div><div className={styles.total}><span className={styles.secundario}>Total {tipo === 'cobro' ? 'a cobrar' : 'a reponer'}</span><strong className={styles.importe}>{<Monto valor={tipo === 'cobro' ? datos.monto : reposicion.monto} />}</strong></div></div>}
+      {(tipo === 'cobro' || tipo === 'reponer') && <div className={styles.resumenCobro}><div className={styles.persona}><Avatar nombre={tipo === 'cobro' ? datos.nombre : reposicion.titular} /><div className={styles.archivoInfo}><p className={styles.nombre}>{tipo === 'cobro' ? datos.nombre : reposicion.titulo}</p><p className={styles.meta}>{tipo === 'cobro' ? datos.concepto : `${cajas.find(c => c.principal)?.nombre || 'Caja Principal'} → ${reposicion.caja}`}</p></div></div><div className={styles.total}><span className={styles.secundario}>Total {tipo === 'cobro' ? 'a cobrar' : 'a reponer'}</span><strong className={styles.importe}><Monto valor={tipo === 'cobro' ? totalCobro : reposicion.monto} moneda={tipo === 'cobro' ? datos.moneda : undefined} /></strong></div></div>}
+      {esMensualidadActiva && <><Field label="Meses a cobrar">{props => <Input {...props} name="meses" type="number" min="1" max="12" step="1" inputMode="numeric" required value={cantidadMesesCobrar} onChange={e => setCantidadMesesCobrar(Number(e.target.value))} />}</Field><p className={styles.ayuda}><CalendarClock size={15} />Incluye esta mensualidad y las siguientes. Se registra un solo ingreso por el total y queda creado el próximo vencimiento.</p></>}
       {['gasto', 'gastoEvento', 'programar', 'deuda', 'cuentaCobrar'].includes(tipo) && <div className={styles.filaConcepto}><div className={styles.concepto}>{campo('Concepto', 'concepto', {
             placeholder: 'Ej. Compra de insumos',
             required: true,
@@ -189,7 +202,7 @@ export default function FormulariosPrototipo({
             if (e.target.value) setParticipantes(ps => [...ps, e.target.value]);
           }}><option value="" disabled>+ Agregar participante</option>{personas.filter(p => !participantes.includes(p)).map(p => <option key={p}>{p}</option>)}</Select></fieldset>{error && <p role="alert" className={styles.error}>{error}</p>}</>}
       {tipo === 'invitacion' && <><p className={styles.texto}>Invitá por correo o compartí un enlace para sumar a tu equipo.</p>{!demo && campo('Correo (opcional)', 'correo', { type: 'email', maxLength: 254, autoComplete: 'email', placeholder: 'persona@ejemplo.com' })}<Field label="Permiso inicial">{props => <Select {...props} name="rol"><option>Cargar y ver</option><option>Solo ver</option></Select>}</Field><div className={styles.ayuda}><ShieldCheck size={18} />El permiso se puede cambiar después.</div></>}
-      <div className={styles.acciones}><Button variante="ghost" onClick={onClose}>Cancelar</Button><Button type="submit" cargando={guardando}>{tipo === 'cobro' ? 'Confirmar cobro' : tipo === 'reponer' ? 'Confirmar reposición' : tipo === 'invitacion' ? 'Generar invitación' : 'Guardar'}<ArrowRight size={16} /></Button></div>
+      <div className={styles.acciones}><Button variante="ghost" onClick={onClose}>Cancelar</Button><Button type="submit" cargando={guardando}>{tipo === 'cobro' ? cantidadMesesCobrar > 1 && esMensualidadActiva ? `Confirmar cobro de ${cantidadMesesCobrar} meses` : 'Confirmar cobro' : tipo === 'reponer' ? 'Confirmar reposición' : tipo === 'invitacion' ? 'Generar invitación' : 'Guardar'}<ArrowRight size={16} /></Button></div>
       {error && tipo !== 'evento' && <p role="alert" className={styles.error}>{error}</p>}
       {demo && (tipo === 'cobro' || tipo === 'reponer') && <div className={styles.centro}><Estado>Operación de ejemplo</Estado></div>}
     </form>}

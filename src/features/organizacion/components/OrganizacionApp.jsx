@@ -49,7 +49,7 @@ import { actualizarMiembro, crearInvitacion, invitarPorCorreo, vigenciaContexto,
 import {
   listarCajasOrg, listarMovimientosCajaOrg, listarEquipoOrg, obtenerFotoEspacioOrg, listarCuentasPorCobrarOrg, listarDeudasOrg,
   listarEventosOrg, listarParticipantesEventosOrg, listarGastosEventosOrg, actualizarPerfilOrg, crearCajaOrg, registrarMovimientoCajaOrg,
-  guardarCuentaPorCobrarOrg, crearPlanCobroOrg, cancelarPlanCobroOrg, eliminarCuentaPorCobrarOrg, cobrarCuentaPorCobrarOrg, guardarDeudaOrg, debitarDeudaOrg, pagarDeudaOrg, archivarDeudaOrg, reponerDeudaOrg,
+  guardarCuentaPorCobrarOrg, crearPlanCobroOrg, cancelarPlanCobroOrg, eliminarCuentaPorCobrarOrg, cobrarCuentaPorCobrarOrg, cobrarMesesCuentaPorCobrarOrg, guardarDeudaOrg, debitarDeudaOrg, pagarDeudaOrg, archivarDeudaOrg, reponerDeudaOrg,
   confirmarRecepcionDeudaOrg, crearEventoOrg, registrarGastoEventoOrg, editarGastoEventoOrg, aprobarGastosEventoOrg,
   transferirGastosEventoOrg, eliminarEventoOrg, ajustarMovimientoCajaOrg,
   listarCuotasDeudasOrg, listarComprasTarjetaOrg, listarPagosDeudasOrg, guardarTarjetaOrg, registrarCompraTarjetaOrg,
@@ -287,10 +287,17 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
     } else if (tipo === 'cobro') {
       const cliente = modal.datos;
       if (cliente.estado === 'Cobrado') return;
-      const importe = precision(cliente.monto / (caja?.moneda === 'PYG' ? 1 : caja?.tasa_base || 1), caja?.moneda || 'PYG');
-      hecho = await operar(v => ({ ...v, clientes: v.clientes.map(c => c.id === cliente.id ? { ...c, estado: 'Cobrado' } : c), cajas: sumarCaja(v.cajas, cajaId, importe), movimientos: [nuevoMovimiento({ concepto: cliente.concepto, monto: cliente.monto, caja: cajaId, tipo: 'Ingreso' }), ...v.movimientos] }),
-        () => cobrarCuentaPorCobrarOrg(espacioId, { idempotencia: clave(), id: cliente.id, cuentaId: cajaId, medio: valores.get('medio'), comprobante: comprobanteGuardado, tasaBase: cliente.moneda === 'PYG' ? null : Number(valores.get('tasa')) }),
-        'Cobro registrado');
+      const cantidadMeses = Number(valores.get('meses')) || 1;
+      const montoTotal = cliente.monto * cantidadMeses;
+      const tasaCliente = cliente.moneda === 'PYG' ? 1 : Number(valores.get('tasa'));
+      const importe = precision(montoTotal * tasaCliente / (caja?.moneda === 'PYG' ? 1 : caja?.tasa_base || 1), caja?.moneda || 'PYG');
+      const conceptoCobro = cantidadMeses > 1 ? `${cliente.concepto} · ${cantidadMeses} meses` : cliente.concepto;
+      const ejecutarCobro = () => cantidadMeses > 1
+        ? cobrarMesesCuentaPorCobrarOrg(espacioId, { idempotencia: clave(), id: cliente.id, cantidadMeses, cuentaId: cajaId, medio: valores.get('medio'), comprobante: comprobanteGuardado, tasaBase: cliente.moneda === 'PYG' ? null : tasaCliente })
+        : cobrarCuentaPorCobrarOrg(espacioId, { idempotencia: clave(), id: cliente.id, cuentaId: cajaId, medio: valores.get('medio'), comprobante: comprobanteGuardado, tasaBase: cliente.moneda === 'PYG' ? null : tasaCliente });
+      hecho = await operar(v => ({ ...v, clientes: v.clientes.map(c => c.id === cliente.id ? { ...c, estado: 'Cobrado' } : c), cajas: sumarCaja(v.cajas, cajaId, importe), movimientos: [nuevoMovimiento({ concepto: conceptoCobro, monto: montoTotal, moneda: cliente.moneda || 'PYG', categoria: 'Ingresos', evento: 'Ingresos', caja: cajaId, tipo: 'Ingreso' }), ...v.movimientos] }),
+        ejecutarCobro,
+        cantidadMeses > 1 ? `${cantidadMeses} mensualidades cobradas en un movimiento` : 'Cobro registrado');
     } else if (tipo === 'reponer') {
       const r = modal.datos;
       hecho = await operar(v => ({ ...v, reposiciones: v.reposiciones.map(x => x.id === r.id ? { ...x, estado: 'Enviado' } : x) }),
