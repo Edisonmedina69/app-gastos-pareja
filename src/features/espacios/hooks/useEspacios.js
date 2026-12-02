@@ -17,7 +17,7 @@ export function useEspacios() {
     try {
       if (!session) {
         if (numero === secuencia.current) setEstado({ session: null, espacios: [], activo: null, cargando: false, error: '' });
-        return;
+        return false;
       }
       if (eleccion) {
         const { error } = await seleccionarEspacio(eleccion);
@@ -39,11 +39,13 @@ export function useEspacios() {
           perfil: identidad.data || { id: session.user.id, nombre: 'Integrante', rol: 'miembro' },
         };
       }
-      if (numero !== secuencia.current) return;
+      if (numero !== secuencia.current) return false;
       fijarContextoEspacio(activo?.id || null);
       setEstado({ session, espacios, activo, cargando: false, error: '' });
+      return true;
     } catch (e) {
       if (numero === secuencia.current) setEstado(s => ({ ...s, activo: null, cargando: false, error: formatearErrorAmigable(e) }));
+      return false;
     }
   }, []);
 
@@ -84,8 +86,9 @@ export function useEspacios() {
 
   const seleccionar = useCallback(async id => {
     canal.current?.postMessage({ tipo: 'cambiando', usuario: sesionActual.current?.user.id });
-    await cargar(sesionActual.current, id);
+    const resultado = await cargar(sesionActual.current, id);
     canal.current?.postMessage({ tipo: 'actualizar', usuario: sesionActual.current?.user.id });
+    return resultado;
   }, [cargar]);
   const refrescar = useCallback(() => cargar(sesionActual.current), [cargar]);
   return { ...estado, seleccionar, refrescar };

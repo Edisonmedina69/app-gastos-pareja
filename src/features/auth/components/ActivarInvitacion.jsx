@@ -45,13 +45,14 @@ export default function ActivarInvitacion() {
   return <PantallaAcceso titulo={verificada ? 'Elegí tu contraseña' : 'Te invitaron a ÑandeFinanza'}>
     <form className={styles.formulario} onSubmit={continuar}>
       {!valido ? <MensajeError error="El enlace está incompleto. Abrí el enlace del correo o pedí una invitación nueva." /> : <>
-        <p className={styles.texto}>{verificada ? 'Guardá una contraseña para entrar la próxima vez. Después podrás confirmar que querés unirte a la organización.' : 'Verificá tu correo para crear tu acceso. Si tenías otra cuenta abierta, se cambiará a la cuenta invitada.'}</p>
+        <p className={styles.texto}>{verificada ? 'Guardá una contraseña para entrar la próxima vez. Después elegí tu nombre, apodo y foto para entrar directamente a la organización que te invitó.' : 'Verificá tu correo para crear tu acceso. Si tenías otra cuenta abierta, se cambiará a la cuenta invitada.'}</p>
         {verificada && <>
           <CampoContrasena id="clave-invitado" etiqueta="Contraseña nueva" nueva valor={nueva} onCambio={setNueva} autoFocus />
           <CampoContrasena id="confirmacion-invitado" etiqueta="Repetí la contraseña" nueva valor={confirmacion} onCambio={setConfirmacion} />
         </>}
         <MensajeError error={error} />
-        <Button type="submit" cargando={ocupado}>{verificada ? 'Guardar y ver invitación' : 'Verificar mi correo'}</Button>
+        <Button type="submit" cargando={ocupado}>{verificada ? 'Guardar y completar perfil' : 'Verificar mi correo'}</Button>
+        {!verificada && <Button variante="ghost" disabled={ocupado} onClick={() => navigate(`/invitacion#token=${enlace.get('token')}`, { replace: true })}>Ya elegí mi contraseña</Button>}
       </>}
     </form>
   </PantallaAcceso>;
