@@ -1,28 +1,103 @@
-<!-- Plantilla "Reset Password" de Supabase Auth (Dashboard → Authentication → Emails → Reset password).
-     Asunto sugerido: Elegí tu nueva contraseña de ÑandeFinanza -->
+<!-- Plantilla "Reset password" de Supabase Auth (Dashboard → Authentication → Emails → Templates).
+     Asunto: Tu enlace para cambiar la contraseña de ÑandeFinanza
+     Fondo claro, texto suficiente, enlace visible y sin imágenes externas: se ve igual en Gmail, Outlook y el
+     celular, y los filtros de spam lo tratan mejor que una pieza oscura con solo un botón. -->
 <!doctype html>
 <html lang="es">
-  <body style="margin:0;padding:0;background:#0d1411;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#e8efe9;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0d1411;padding:32px 16px;">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Cambiá tu contraseña de ÑandeFinanza</title>
+  </head>
+  <body style="margin:0;padding:0;background:#f3f5f2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1d2a23;">
+    <!-- Vista previa en la bandeja de entrada -->
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Pediste cambiar tu contraseña. El enlace sirve una sola vez y vence en una hora.</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f5f2;padding:32px 12px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#121c17;border:1px solid #23312a;border-radius:16px;padding:32px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+            <!-- Marca -->
             <tr>
-              <td>
-                <p style="margin:0 0 4px;font-size:28px;color:#4cc38a;font-family:Georgia,serif;">Ñ</p>
-                <p style="margin:0 0 24px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#4cc38a;">ÑandeFinanza</p>
-                <h1 style="margin:0 0 16px;font-size:22px;font-weight:600;color:#ffffff;">¡Hola! Elegí tu nueva contraseña</h1>
-                <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#c3d0c8;">
-                  Recibimos un pedido para cambiar la contraseña de tu cuenta <strong style="color:#ffffff;">{{ .Email }}</strong>.
-                  Tocá el botón y elegí una nueva. El enlace sirve una sola vez y vence en una hora.
-                </p>
-                <p style="margin:0 0 28px;">
-                  <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 24px;border-radius:12px;background:#4cc38a;color:#0d1411;font-weight:700;font-size:15px;text-decoration:none;">Elegir contraseña nueva</a>
-                </p>
-                <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#8ea398;">
-                  Si no pediste este cambio, ignorá este correo: tu contraseña sigue igual.
-                </p>
-                <p style="margin:0;font-size:13px;line-height:1.6;color:#8ea398;">Hecho en Paraguay, con mucho tereré.</p>
+              <td style="padding:0 4px 20px;">
+                <table role="presentation" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td style="width:44px;height:44px;border-radius:12px;background:#16653f;color:#ffffff;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:44px;text-align:center;">Ñ</td>
+                    <td style="padding-left:12px;">
+                      <div style="font-family:Georgia,'Times New Roman',serif;font-size:20px;color:#16653f;line-height:1.2;">ÑandeFinanza</div>
+                      <div style="font-size:12px;color:#5f6f66;letter-spacing:.04em;">Las finanzas de tu familia y tu equipo</div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <!-- Tarjeta -->
+            <tr>
+              <td style="background:#ffffff;border:1px solid #e1e7e2;border-radius:16px;overflow:hidden;">
+                <!-- Franja con los colores de Paraguay -->
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td style="height:4px;background:#d52b1e;font-size:0;line-height:0;">&nbsp;</td>
+                    <td style="height:4px;background:#ffffff;font-size:0;line-height:0;">&nbsp;</td>
+                    <td style="height:4px;background:#0038a8;font-size:0;line-height:0;">&nbsp;</td>
+                  </tr>
+                </table>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td style="padding:32px 32px 8px;">
+                      <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;font-weight:700;color:#14231b;">¡Hola! Elegí tu nueva contraseña</h1>
+                      <p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3d4c44;">
+                        Recibimos un pedido para cambiar la contraseña de la cuenta
+                        <strong style="color:#14231b;">{{ .Email }}</strong> en ÑandeFinanza.
+                        Para elegir una nueva, tocá el botón:
+                      </p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td align="center" style="padding:8px 32px 24px;">
+                      <table role="presentation" cellpadding="0" cellspacing="0">
+                        <tr>
+                          <td style="border-radius:12px;background:#16653f;">
+                            <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:15px 28px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px;">Elegir contraseña nueva</a>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:0 32px 8px;">
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f8f6;border-radius:12px;">
+                        <tr>
+                          <td style="padding:14px 16px;font-size:13px;line-height:1.6;color:#4b5a52;">
+                            ⏱ El enlace vence en <strong>1 hora</strong> y sirve <strong>una sola vez</strong>.<br>
+                            🔒 Al guardar la nueva contraseña cerramos tu sesión en los demás dispositivos.
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:20px 32px 8px;">
+                      <p style="margin:0 0 6px;font-size:13px;line-height:1.6;color:#5f6f66;">¿El botón no funciona? Copiá y pegá este enlace en el navegador:</p>
+                      <p style="margin:0;font-size:12px;line-height:1.5;word-break:break-all;"><a href="{{ .ConfirmationURL }}" style="color:#16653f;">{{ .ConfirmationURL }}</a></p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:20px 32px 32px;">
+                      <p style="margin:0;padding-top:16px;border-top:1px solid #e9eeea;font-size:13px;line-height:1.6;color:#5f6f66;">
+                        <strong style="color:#3d4c44;">¿No fuiste vos?</strong> Ignorá este correo: tu contraseña no cambia
+                        y nadie puede entrar sin este enlace.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <!-- Pie -->
+            <tr>
+              <td align="center" style="padding:20px 8px 0;font-size:12px;line-height:1.6;color:#7a8a81;">
+                ÑandeFinanza · Sistema 100% paraguayo 🇵🇾<br>
+                Este es un correo automático: no hace falta responderlo.
               </td>
             </tr>
           </table>
