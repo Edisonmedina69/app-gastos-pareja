@@ -45,7 +45,7 @@ import { Estado, Avatar } from './FinanzasUI';
 import { calcularAjusteMovimiento } from '../lib/auditoria';
 import { construirVistaOrganizacion, fechaLocal, plantillaDeRol, primerVencimientoPrestamo, rolInterfaz } from '../lib/adaptadores';
 import { listarComprobantesOperacionesOrg, transferirOrg, subirAdjuntoOperacionOrg } from '../../../services/tesoreria.service';
-import { actualizarMiembro, crearInvitacion, vigenciaContexto, listarInvitaciones, revocarInvitacion, salirDeEspacio } from '../../../services/espacios.service';
+import { actualizarMiembro, crearInvitacion, invitarPorCorreo, vigenciaContexto, listarInvitaciones, revocarInvitacion, salirDeEspacio } from '../../../services/espacios.service';
 import {
   listarCajasOrg, listarMovimientosCajaOrg, listarEquipoOrg, obtenerFotoEspacioOrg, listarCuentasPorCobrarOrg, listarDeudasOrg,
   listarEventosOrg, listarParticipantesEventosOrg, listarGastosEventosOrg, actualizarPerfilOrg, crearCajaOrg, registrarMovimientoCajaOrg,
@@ -301,10 +301,14 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
         () => crearEventoOrg(espacioId, { nombre: valores.get('nombre'), tipo: valores.get('tipo'), fecha: valores.get('fecha'), participantes: involucrados.map(k => usuarioPorClave[k]) }), 'Guardado con éxito');
     } else if (tipo === 'invitacion') {
       const rol = valores.get('rol');
-      const r = await crearInvitacion(espacioId, plantillaDeRol(rol), 1);
+      const esVigente = vigenciaContexto();
+      const correo = valores.get('correo')?.trim();
+      const r = correo ? await invitarPorCorreo(espacioId, plantillaDeRol(rol), correo) : await crearInvitacion(espacioId, plantillaDeRol(rol), 1);
+      if (!esVigente()) return;
       if (r.error) { avisarError(r.error); return; }
-      const token = r.data?.[0];
-      setInvitacion({ codigo: token.token, rol, enlace: `${window.location.origin}/invitacion#token=${token.token}`, vence: new Date(token.vence_at).toLocaleDateString('es-PY') });
+      const token = correo ? r.data : r.data?.[0];
+      if (!token?.token) { avisarError(new Error('No se pudo crear la invitación.')); return; }
+      setInvitacion({ correo, enviado: token.enviado, codigo: token.token, rol, enlace: `${window.location.origin}/invitacion#token=${token.token}`, vence: new Date(token.vence_at).toLocaleDateString('es-PY') });
       return;
     } else if (tipo === 'deuda') {
       const debito = valores.has('debito');
