@@ -30,6 +30,10 @@ Ver [auditoría, pruebas y plan de aplicación de etapa 1](../../docs/ETAPA1_MEM
 
 `20261210120000_planes_cuentas_cobrar.sql` agrega proyectos en hasta 120 cuotas mensuales y planes de mensualidad cancelables. La cancelación conserva todas las facturas ya generadas y evita que el próximo cobro cree otra. Convierte las cadenas mensuales existentes a planes para hacerlas cancelables. Se aplicó y registró en producción el 1/12/2026 con autorización. Su rollback está en `../rollback/20261210120000_planes_cuentas_cobrar.down.sql`; conserva las cuentas y cobros como facturas individuales. `python3 supabase/tests/run_planes_cobrar.py` prueba la migración, las 67 verificaciones SQL y la restauración del esquema anterior.
 
+## Cobro de varios meses en una operación
+
+`20261217120000_cobro_meses_cuenta_cobrar.sql` agrega el RPC `cobrar_meses_cuenta_por_cobrar_org`: cobra de 2 a 12 períodos de un plan mensual activo en una sola transacción y movimiento de caja, enlaza todas las facturas pagadas al mismo movimiento y deja creado el próximo vencimiento. La clave de idempotencia evita repetir el ingreso; los planes cancelados, proyectos en cuotas y períodos duplicados se rechazan. El rollback elimina solo este RPC. Verificación local: `python3 supabase/tests/run_planes_cobrar.py` valida monto, períodos, idempotencia, rechazo de entradas inválidas y restauración exacta del esquema. **Aplicada y registrada individualmente en producción el 2/12/2026, antes de publicar el formulario.** `md5(pg_get_functiondef)` en producción y local coincide: `b33624a7ec2b30fb7673ac6e38f9e612`.
+
 
 ## Adjuntos generales de organización
 

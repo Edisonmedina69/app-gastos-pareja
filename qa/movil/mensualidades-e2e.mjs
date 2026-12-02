@@ -41,7 +41,7 @@ const activar = (nombre, rol) => {
   orca(['focus', '--page', page, '--element', ref(nombre, rol)]);
   return orca(['keypress', '--page', page, '--key', 'Enter']);
 };
-const llenar = (nombre, valor) => orca(['fill', '--page', page, '--element', ref(nombre, 'textbox'), '--value-stdin'], valor);
+const llenar = (nombre, valor, rol = 'textbox') => orca(['fill', '--page', page, '--element', ref(nombre, rol), '--value-stdin'], valor);
 const esperar = texto => orca(['wait', '--page', page, '--text', texto]);
 const evaluar = expression => orca(['eval', '--page', page, '--expression', expression]).result;
 async function login(email) {
@@ -67,8 +67,11 @@ try {
   click('Nueva cuenta por cobrar');
   etapa = 'completar mensualidad hasta cancelar';
   llenar('Concepto', 'Mantenimiento mensual'); llenar('Monto', '500000'); llenar('Nombre de persona o cliente', cliente);
-  orca(['click', '--page', page, '--element', ref('Tipo de cobro', 'combobox')]);
-  orca(['click', '--page', page, '--element', ref('Mensualidad hasta cancelar', 'option')]);
+  orca(['focus', '--page', page, '--element', ref('Tipo de cobro', 'combobox')]);
+  orca(['keypress', '--page', page, '--key', 'ArrowDown']);
+  orca(['keypress', '--page', page, '--key', 'ArrowDown']);
+  orca(['keypress', '--page', page, '--key', 'ArrowDown']);
+  orca(['keypress', '--page', page, '--key', 'Enter']);
   click('Guardar');
   esperar('Mensualidad creada');
   activar('Ingresos mensuales', 'tab');
@@ -77,17 +80,26 @@ try {
   assert.equal(sql(`select count(*) from public.org_operaciones where espacio_id='${espacioId}';`), '0');
   console.log('OK la mensualidad creada aparece en Ingresos mensuales sin acreditar dinero');
 
-  etapa = 'cobro de la mensualidad desde Ingresos mensuales';
-  click('Cobrar'); esperar('Confirmar cobro'); click('Confirmar cobro'); esperar('Cobro registrado');
-  const estado = JSON.parse(sql(`select json_build_object('cobrados',count(*) filter(where estado='cobrado'),'pendientes',count(*) filter(where estado='pendiente')) from public.cuentas_por_cobrar where espacio_id='${espacioId}';`));
-  assert.deepEqual(estado, { cobrados: 1, pendientes: 1 });
+  etapa = 'cobro de dos meses con una sola transferencia';
+  click('Cobrar');
+  llenar('Meses a cobrar', '2', 'spinbutton');
+  esperar('Confirmar cobro de 2 meses');
+  click('Confirmar cobro de 2 meses'); esperar('2 mensualidades cobradas en un movimiento');
+  const estado = JSON.parse(sql(`select json_build_object('cobrados',count(*) filter(where estado='cobrado'),'pendientes',count(*) filter(where estado='pendiente'),'movimientos',count(distinct movimiento_id) filter(where estado='cobrado')) from public.cuentas_por_cobrar where espacio_id='${espacioId}';`));
+  console.log('Resumen mensualidades cobradas:', JSON.stringify(estado));
+  assert.deepEqual(estado, { cobrados: 2, pendientes: 1, movimientos: 1 });
   const sumatoria = Number(sql(`select sum(importe_firmado) from public.org_apuntes where espacio_id='${espacioId}';`));
-  assert.equal(sumatoria, 500000);
+  console.log('Total registrado en caja:', sumatoria);
+  assert.equal(sumatoria, 1000000);
   const acreditaciones = sql(`select count(*) from public.org_ingreso_acreditaciones where espacio_id='${espacioId}';`);
   assert.equal(acreditaciones, '0');
   const filasMensuales = Number(evaluar(`document.querySelectorAll('section[aria-label="Mensualidades de clientes"] article').length`));
   assert.equal(filasMensuales, 1);
-  console.log('OK cobra una sola cuenta, suma a caja y muestra el siguiente vencimiento; no usa la acreditación salarial');
+  const vencimientoSiguiente = sql(`select fecha_vencimiento::text from public.cuentas_por_cobrar where espacio_id='${espacioId}' and estado='pendiente';`);
+  const vencimientoEsperado = sql(`select ((date_trunc('month',min(c.fecha_vencimiento))::date + interval '2 months')::date + least(p.dia_vencimiento,extract(day from (date_trunc('month',min(c.fecha_vencimiento))::date + interval '3 months - 1 day'))::integer)-1)::text from public.cuentas_por_cobrar c join public.cuentas_por_cobrar_planes p on p.espacio_id=c.espacio_id and p.id=c.plan_id where c.espacio_id='${espacioId}' group by p.dia_vencimiento;`);
+  console.log('Próximo vencimiento:', vencimientoSiguiente, 'esperado:', vencimientoEsperado);
+  assert.equal(vencimientoSiguiente, vencimientoEsperado);
+  console.log('OK cobra dos meses con un único asiento, crea el vencimiento siguiente y no usa la acreditación salarial');
 
   etapa = 'cancelación de la recurrencia sin perder pendientes';
   click('Cancelar mensualidad'); click('Confirmar cancelación'); esperar('Mensualidad cancelada');
@@ -114,6 +126,7 @@ try {
   console.log('OK solo lectura ve la mensualidad y no recibe botones de cobro, edición o cancelación');
 } catch (err) {
   console.error(`FALLO: ${etapa}`);
+    if (err.message) console.error(err.message.replace(/https?:\/\/[^\s"]+/g, '[url]').replace(/[a-f\d]{48,}/gi, '[token]'));
   try {
     const error = JSON.parse(err.stdout || '{}').error;
     console.error('Código:', error?.code || err.name);
