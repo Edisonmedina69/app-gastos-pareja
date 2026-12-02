@@ -58,3 +58,7 @@ Ver [auditoría, pruebas y plan de aplicación de etapa 1](../../docs/ETAPA1_MEM
 ## Avisos por correo
 
 `20261216120000_avisos_correo.sql` envía por correo, apenas se generan, los avisos de cada organización a sus integrantes: vence mañana y vencido (préstamos, tarjetas, gastos fijos y cuentas por cobrar), ingresos y previsiones excedidas. Usa la fecha de Paraguay (`hoy_py()`). Activa `pg_cron` y `pg_net`, crea el registro `org_aviso_correos`, la clave en Vault y la tarea cada 5 minutos que llama a la Edge Function `avisos-correo`. `generar_avisos_org` conserva su firma y ahora delega en `generar_avisos_espacio_org`. Antes de esta migración, producción tenía `generar_avisos_org` con `md5 6abf405bc440d7ac021c089128102887`, igual al repositorio. **No aplicada en producción.** Rollback: `../rollback/20261216120000_avisos_correo.down.sql` (conserva los avisos y las extensiones). Detalle y puesta en marcha en [`docs/AVISOS_CORREO.md`](../../docs/AVISOS_CORREO.md).
+
+## Desactivar cajas vacías desde Superadmin
+
+`20261218120000_superadmin_desactivar_caja_vacia.sql` agrega el listado de cajas por organización y permite a Superadmin desactivar únicamente cajas secundarias sin apuntes, deudas, gastos de evento ni ingresos programados. Exige motivo y registra auditoría. La caja y su rastro quedan conservados; las cajas con historial o referencias se bloquean en el servidor. La pantalla no muestra saldos ni movimientos individuales. Rollback: `../rollback/20261218120000_superadmin_desactivar_caja_vacia.down.sql`.

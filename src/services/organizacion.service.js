@@ -118,6 +118,8 @@ export const listarMiembrosSuperadmin = espacioId => supabase.rpc('superadmin_mi
 export const cambiarPlantillaSuperadmin = (espacioId, miembroId, plantilla) => supabase.rpc('superadmin_cambiar_plantilla_org', { p_espacio: espacioId, p_miembro_id: miembroId, p_plantilla: plantilla });
 export const desactivarMiembroSuperadmin = (espacioId, miembroId, motivo) => supabase.rpc('superadmin_desactivar_miembro_org', { p_espacio: espacioId, p_miembro_id: miembroId, p_motivo: motivo });
 export const renombrarOrganizacionSuperadmin = (espacioId, nombre) => supabase.rpc('superadmin_renombrar_org', { p_espacio: espacioId, p_nombre: nombre });
+export const listarCajasSuperadmin = espacioId => supabase.rpc('superadmin_listar_cajas_org', { p_espacio: espacioId });
+export const desactivarCajaVaciaSuperadmin = (espacioId, cuentaId, motivo) => supabase.rpc('superadmin_desactivar_caja_vacia_org', { p_espacio: espacioId, p_cuenta_id: cuentaId, p_motivo: motivo });
 export const cambiarLimiteSuperadmin = (espacioId, limite) => supabase.rpc('superadmin_cambiar_limite_org', { p_espacio: espacioId, p_limite: limite });
 
 // Etapa 1j: el admin renombra la organización (la salida usa salir_de_espacio, que protege al último admin).
