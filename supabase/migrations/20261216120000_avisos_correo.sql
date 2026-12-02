@@ -247,6 +247,11 @@ grant execute on function public.generar_avisos_todas_org(), public.avisos_corre
   public.registrar_aviso_correo(uuid, uuid, text), public.avisos_correo_clave_valida(text) to service_role;
 grant execute on function public.hoy_py() to authenticated, service_role;
 
+-- Permisos explícitos: equivalencia también en un esquema reconstruido sin
+-- los privilegios predeterminados del stack original de Supabase.
+grant all on public.org_aviso_correos to service_role;
+grant execute on function public.generar_avisos_espacio_org(uuid), public.disparar_avisos_correo() to service_role;
+
 -- Los avisos que ya existían no se mandan por correo: solo los nuevos desde ahora.
 insert into public.org_aviso_correos(aviso_id, espacio_id, usuario_id, enviado_at, intentos, ultimo_error)
   select a.id, a.espacio_id, m.usuario_id, now(), 0, 'anterior a los avisos por correo'

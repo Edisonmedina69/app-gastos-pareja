@@ -6880,8 +6880,7 @@ grant execute on function public.generar_avisos_todas_org(), public.avisos_corre
   public.registrar_aviso_correo(uuid, uuid, text), public.avisos_correo_clave_valida(text) to service_role;
 grant execute on function public.hoy_py() to authenticated, service_role;
 
--- La migración hereda estos permisos predeterminados de Supabase. Declararlos
--- permite reconstruir el mismo catálogo después del reset aislado de las pruebas.
+-- Mismos permisos explícitos de la migración, incluso después de un reset local.
 grant all on public.org_aviso_correos to service_role;
 grant execute on function public.generar_avisos_espacio_org(uuid), public.disparar_avisos_correo() to service_role;
 
