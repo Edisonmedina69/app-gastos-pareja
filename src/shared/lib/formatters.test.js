@@ -109,3 +109,32 @@ test("calcularFechaCobroReal con ajuste 'siguiente' pasa al lunes y recorta fin 
   assert.strictEqual(calcularFechaCobroReal(15, 11, 2026, true, "siguiente").fechaStr, "2026-11-16");
   assert.strictEqual(calcularFechaCobroReal(31, 2, 2026, false).fechaStr, "2026-02-28");
 });
+
+test("formatearNumero muestra USD con dos decimales", () => {
+  assert.strictEqual(formatearNumero(17.49, "USD"), "USD 17,49");
+  assert.strictEqual(formatearNumero(1500, "USD"), "USD 1.500,00");
+  assert.strictEqual(formatearNumero(null, "USD"), "USD 0,00");
+});
+
+test("formatarInput/desformatearInput admiten decimales en USD con coma o punto", () => {
+  assert.strictEqual(formatarInput("17,49", "USD"), "17,49");
+  assert.strictEqual(formatarInput("17.49", "USD"), "17,49");
+  assert.strictEqual(formatarInput("17,499", "USD"), "17,49");
+  assert.strictEqual(formatarInput("17,", "USD"), "17,");
+  assert.strictEqual(desformatearInput("17,49", "USD"), 17.49);
+  assert.strictEqual(desformatearInput("17.49", "USD"), 17.49);
+  assert.strictEqual(desformatearInput("0,5", "USD"), 0.5);
+});
+
+test("USD sin separador de miles: borrar un dígito no cambia la escala", () => {
+  assert.strictEqual(formatarInput("1000", "USD"), "1000");
+  assert.strictEqual(formatarInput("1.000", "USD"), "1000");
+  assert.strictEqual(desformatearInput("1.000", "USD"), 1000);
+  assert.strictEqual(formatarInput("100", "USD"), "100");
+});
+
+test("PYG conserva el formato entero de siempre", () => {
+  assert.strictEqual(formatarInput("150000"), "150.000");
+  assert.strictEqual(desformatearInput("1.00"), 100);
+  assert.strictEqual(desformatearInput("150.000"), 150000);
+});

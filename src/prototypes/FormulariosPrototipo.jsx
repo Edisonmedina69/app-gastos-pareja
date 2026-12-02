@@ -50,9 +50,11 @@ export default function FormulariosPrototipo({
   const [preview, setPreview] = useState('');
   const [debito, setDebito] = useState(() => tipo === 'deuda' && datos?.id ? Boolean(datos.debito_automatico) : true);
   const [presupuesto, setPresupuesto] = useState('');
-  const [montoFormateado, setMontoFormateado] = useState(() => (tipo === 'deuda' || tipo === 'programar') && datos?.id ? formatarInput(String(datos.monto)) : '');
-  const montoGasto = desformatearInput(montoFormateado) || 0;
   const [moneda, setMoneda] = useState(() => tipo === 'deuda' && datos?.id ? datos.moneda || 'PYG' : 'PYG');
+  // Deudas: USD/BRL admiten 2 decimales. En PYG, una coma (p. ej. al pasar de USD a PYG) se lee como decimal para avisar en vez de redondear.
+  const formatoMonto = tipo === 'deuda' && moneda !== 'PYG' ? moneda : 'PYG';
+  const [montoFormateado, setMontoFormateado] = useState(() => (tipo === 'deuda' || tipo === 'programar') && datos?.id ? formatarInput(String(datos.monto), tipo === 'deuda' ? datos.moneda || 'PYG' : 'PYG') : '');
+  const montoGasto = desformatearInput(montoFormateado, tipo === 'deuda' && (moneda !== 'PYG' || montoFormateado.includes(',')) ? 'USD' : 'PYG') || 0;
   const [tasaManual, setTasaManual] = useState(null);
   const {
     tasa
@@ -104,6 +106,10 @@ export default function FormulariosPrototipo({
       if (bloqueo.current) return;
       const valores = new FormData(e.currentTarget);
       if (valores.has('monto')) valores.set('monto', String(montoGasto));
+      if (tipo === 'deuda' && moneda === 'PYG' && !Number.isInteger(montoGasto)) {
+        setError('Los importes en guaraníes no llevan centavos. Elegí USD/BRL o quitá los decimales.');
+        return;
+      }
       if (tipo === 'gasto' || tipo === 'gastoEvento') {
         valores.set('moneda', moneda);
         
@@ -143,10 +149,10 @@ export default function FormulariosPrototipo({
             maxLength: 100
         })}</div>{campo(tipo === 'cuentaCobrar' && tipoPlanCobro === 'cuotas' ? 'Total del proyecto' : tipoPlanCobro === 'mensual' && tipo === 'cuentaCobrar' ? 'Importe mensual' : 'Monto', 'monto', {
           value: montoFormateado,
-          onChange: e => setMontoFormateado(formatarInput(e.target.value)),
+          onChange: e => setMontoFormateado(formatarInput(e.target.value, formatoMonto)),
           required: true,
-          placeholder: '0',
-          inputMode: 'numeric',
+          placeholder: tipo === 'deuda' && moneda !== 'PYG' ? 'Ej. 17,49' : '0',
+          inputMode: tipo === 'deuda' && moneda !== 'PYG' ? 'decimal' : 'numeric',
           className: styles.montoInput
         })}</div>}
       {tipo === 'gasto' && <><div className={styles.grilla}>{selectorCaja}<Field label="Medio de pago">{props => <SelectorCatalogo {...props} grupo="medio_pago" name="medio" />}</Field><Field label="Moneda">{props => <Select {...props} value={moneda} onChange={e => {
@@ -170,7 +176,7 @@ export default function FormulariosPrototipo({
           type: 'date',
           required: true,
           defaultValue: editandoDeuda?.vencimiento || (demo ? '2026-12-05' : fechaLocal())
-        })}<Field label="Moneda de la deuda">{props => <Select {...props} value={moneda} onChange={e => { setMoneda(e.target.value); setTasaManual(null); }}><option value="PYG">PYG · Guaraníes</option><option value="USD">USD · Dólares</option><option value="BRL">BRL · Reales</option></Select>}</Field><Cotizacion moneda={moneda} />{moneda !== 'PYG' && tasa > 1 && <p className={styles.ayuda}>La deuda se guarda en {moneda}. Al registrar el débito se aplicará la cotización vigente en ese momento; referencia de hoy: <Monto valor={montoGasto * tasa} moneda="PYG" />.</p>}<label className={styles.checkbox}><input type="checkbox" name="debito" checked={debito} onChange={e => setDebito(e.target.checked)} /><span className={styles.texto}>Se debita desde una caja al registrar el pago</span></label>{debito && selectorCaja}{editandoDeuda?.comprobanteUrl && <p className={styles.ayuda}>Esta deuda ya tiene un comprobante. Se conservará al guardar.</p>}{adjunto}</>}
+        })}<Field label="Moneda de la deuda">{props => <Select {...props} value={moneda} onChange={e => { const nueva = e.target.value; setMoneda(nueva); setTasaManual(null); if (montoFormateado && (nueva !== 'PYG' || Number.isInteger(montoGasto))) setMontoFormateado(formatarInput(nueva === 'PYG' ? String(montoGasto) : String(montoGasto).replace('.', ','), nueva)); }}><option value="PYG">PYG · Guaraníes</option><option value="USD">USD · Dólares</option><option value="BRL">BRL · Reales</option></Select>}</Field><Cotizacion moneda={moneda} />{moneda !== 'PYG' && tasa > 1 && <p className={styles.ayuda}>La deuda se guarda en {moneda}. Al registrar el débito se aplicará la cotización vigente en ese momento; referencia de hoy: <Monto valor={montoGasto * tasa} moneda="PYG" />.</p>}<label className={styles.checkbox}><input type="checkbox" name="debito" checked={debito} onChange={e => setDebito(e.target.checked)} /><span className={styles.texto}>Se debita desde una caja al registrar el pago</span></label>{debito && selectorCaja}{editandoDeuda?.comprobanteUrl && <p className={styles.ayuda}>Esta deuda ya tiene un comprobante. Se conservará al guardar.</p>}{adjunto}</>}
       {['gastoEvento', 'cobro', 'programar'].includes(tipo) && selectorCaja}
       {tipo === 'reponer' && <div className={styles.cajaOrigen}><span className={styles.secundario}>Caja origen</span><span>{cajas.find(c => c.principal)?.nombre}</span></div>}
       {tipo === 'gasto' && <label className={styles.checkbox}><input type="checkbox" name="reposicion" />Pedir reposición</label>}
