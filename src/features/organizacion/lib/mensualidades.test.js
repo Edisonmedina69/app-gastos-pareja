@@ -25,6 +25,22 @@ test('incluye mensualidades vencidas y legadas, sin mezclar cuotas de proyectos 
   ]), [vencida, legado]);
 });
 
+test('el próximo vencimiento pasa de Pendiente a Vencido al avanzar el día y sigue cobrable', () => {
+  const filas = [{
+    id: 'proximo-mes', plan_id: 'plan-1', tipo_plan: 'mensual', plan_activo: true,
+    frecuencia: 'mensual', cliente_nombre: 'Cliente Alfa', concepto: 'Mantenimiento',
+    monto: '120', moneda: 'USD', fecha_vencimiento: '2027-01-05', estado: 'pendiente',
+  }];
+
+  const elDiaDelVencimiento = adaptarCuentasPorCobrar(filas, '2027-01-05');
+  assert.equal(elDiaDelVencimiento[0].estado, 'Pendiente');
+  assert.deepEqual(mensualidadesPorCobrar(elDiaDelVencimiento).map(c => c.id), ['proximo-mes']);
+
+  const alDiaSiguiente = adaptarCuentasPorCobrar(filas, '2027-01-06');
+  assert.equal(alDiaSiguiente[0].estado, 'Vencido');
+  assert.deepEqual(mensualidadesPorCobrar(alDiaSiguiente).map(c => c.id), ['proximo-mes']);
+});
+
 test('cancelar retira la recurrencia de Ingresos mensuales y conserva la deuda en Por cobrar', () => {
   const cancelada = { id: 'cancelada', tipoPlan: 'mensual', planActivo: false, estado: 'Vencido' };
   const cuentas = [cancelada, { id: 'pagada', tipoPlan: 'mensual', planActivo: true, estado: 'Cobrado' }];
