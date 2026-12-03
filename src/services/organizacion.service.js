@@ -1,8 +1,14 @@
+import { leerHistorialCompleto } from '../features/organizacion/lib/historicos';
 import { supabase } from './supabaseClient';
 
 // Lecturas de la organización activa (RLS: finanzas.ver y cuentas.ver según la vista).
 export const listarCajasOrg = espacioId => supabase.from('org_saldos_cuentas').select('*').eq('espacio_id', espacioId).eq('activa', true).order('created_at', { ascending: true });
-export const listarMovimientosCajaOrg = (espacioId, limite = 500) => supabase.from('org_movimientos_caja').select('*').eq('espacio_id', espacioId).order('fecha_efectiva', { ascending: false }).order('created_at', { ascending: false }).limit(limite);
+export const listarMovimientosCajaOrg = espacioId => leerHistorialCompleto(cursor => {
+  let consulta = supabase.from('org_movimientos_caja').select('*').eq('espacio_id', espacioId)
+    .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(500);
+  if (cursor) consulta = consulta.or(`created_at.lt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.lt.${cursor.id})`);
+  return consulta;
+});
 export const listarEquipoOrg = espacioId => supabase.rpc('listar_equipo_org', { p_espacio_id: espacioId });
 export const obtenerFotoEspacioOrg = espacioId => supabase.rpc('obtener_foto_espacio_org', { p_espacio_id: espacioId });
 export const listarCuentasPorCobrarOrg = espacioId => supabase.from('cuentas_por_cobrar').select('*').eq('espacio_id', espacioId).order('fecha_vencimiento', { ascending: true });
@@ -29,19 +35,19 @@ export const crearPlanCobroOrg = (espacioId, { cliente, concepto, monto, vencimi
 export const cancelarPlanCobroOrg = (espacioId, planId) =>
   supabase.rpc('cancelar_plan_cobro_org', { p_espacio_id_esperado: espacioId, p_plan_id: planId });
 export const eliminarCuentaPorCobrarOrg = (espacioId, id) => supabase.rpc('eliminar_cuenta_por_cobrar_org', { p_espacio_id_esperado: espacioId, p_id: id });
-export const cobrarCuentaPorCobrarOrg = (espacioId, { idempotencia, id, cuentaId = null, medio = 'transferencia', comprobante = null, tasaBase = null }) =>
-  supabase.rpc('cobrar_cuenta_por_cobrar_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase });
-export const cobrarMesesCuentaPorCobrarOrg = (espacioId, { idempotencia, id, cantidadMeses, cuentaId = null, medio = 'transferencia', comprobante = null, tasaBase = null }) =>
-  supabase.rpc('cobrar_meses_cuenta_por_cobrar_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_cantidad_meses: cantidadMeses });
+export const cobrarCuentaPorCobrarOrg = (espacioId, { idempotencia, id, cuentaId = null, medio = 'transferencia', comprobante = null, tasaBase = null, fecha = null }) =>
+  supabase.rpc('cobrar_cuenta_por_cobrar_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_fecha_efectiva: fecha });
+export const cobrarMesesCuentaPorCobrarOrg = (espacioId, { idempotencia, id, cantidadMeses, cuentaId = null, medio = 'transferencia', comprobante = null, tasaBase = null, fecha = null }) =>
+  supabase.rpc('cobrar_meses_cuenta_por_cobrar_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_cantidad_meses: cantidadMeses, p_fecha_efectiva: fecha });
 
 // #43 Deudas con débito automático y reposición.
 export const guardarDeudaOrg = (espacioId, { id = null, titulo, monto, vencimiento, debitoAutomatico = false, cajaDebitoId = null, frecuencia = 'mensual', moneda = 'PYG', comprobanteUrl = null }) =>
   supabase.rpc('guardar_deuda_con_comprobante_org', { p_espacio_id_esperado: espacioId, p_id: id, p_titulo: titulo, p_monto: monto, p_fecha_vencimiento: vencimiento, p_debito_automatico: debitoAutomatico, p_caja_debito_id: cajaDebitoId, p_frecuencia: frecuencia, p_moneda: moneda, p_comprobante_url: comprobanteUrl });
-export const debitarDeudaOrg = (espacioId, { idempotencia, id, tasaBase = null, fuenteTasa = null, cotizacionActualizada = null }) => supabase.rpc('debitar_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_tasa_base: tasaBase, p_fuente_tasa: fuenteTasa, p_cotizacion_actualizada: cotizacionActualizada });
+export const debitarDeudaOrg = (espacioId, { idempotencia, id, tasaBase = null, fuenteTasa = null, cotizacionActualizada = null, fecha = null }) => supabase.rpc('debitar_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_tasa_base: tasaBase, p_fuente_tasa: fuenteTasa, p_cotizacion_actualizada: cotizacionActualizada, p_fecha_efectiva: fecha });
 export const listarDebitosDeudasOrg = espacioId => supabase.from('org_deuda_debitos').select('deuda_id,operacion_id,importe,moneda,tasa_base,fecha_tasa,fuente_tasa,cotizacion_actualizada').eq('espacio_id', espacioId).order('fecha_tasa', { ascending: false });
 // Sin medio usa el habitual del gasto fijo; sin importe paga el monto estimado (etapa 1c: monto real de la factura).
-export const pagarDeudaOrg = (espacioId, { idempotencia, id, cuentaId = null, medio = null, comprobante = null, tasaBase = null, importe = null }) =>
-  supabase.rpc('pagar_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_importe: importe });
+export const pagarDeudaOrg = (espacioId, { idempotencia, id, cuentaId = null, medio = null, comprobante = null, tasaBase = null, importe = null, fecha = null }) =>
+  supabase.rpc('pagar_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_importe: importe, p_fecha_efectiva: fecha });
 export const archivarDeudaOrg = (espacioId, id) => supabase.rpc('archivar_deuda_org', { p_espacio_id_esperado: espacioId, p_id: id });
 export const reponerDeudaOrg = (espacioId, { idempotencia, id, medio = 'transferencia', comprobante = null }) =>
   supabase.rpc('reponer_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_medio_codigo: medio, p_comprobante_nro: comprobante || null });
@@ -74,8 +80,8 @@ export const registrarCompraTarjetaOrg = (espacioId, { deudaId, concepto, monto,
   supabase.rpc('registrar_compra_tarjeta_org', { p_espacio_id_esperado: espacioId, p_deuda_id: deudaId, p_concepto: concepto, p_monto: monto, p_fecha: fecha });
 export const ajustarCompraTarjetaOrg = (espacioId, { compraId, motivo, nuevoMonto = null }) =>
   supabase.rpc('ajustar_compra_tarjeta_org', { p_espacio_id_esperado: espacioId, p_compra_id: compraId, p_motivo: motivo, p_nuevo_monto: nuevoMonto });
-export const pagarCuotaDeudaOrg = (espacioId, { idempotencia, cuotaId, importe, cuentaId = null, medio = 'transferencia', comprobante = null, tasaBase = null }) =>
-  supabase.rpc('pagar_cuota_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_cuota_id: cuotaId, p_importe: importe, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase });
+export const pagarCuotaDeudaOrg = (espacioId, { idempotencia, cuotaId, importe, cuentaId = null, medio = 'transferencia', comprobante = null, tasaBase = null, fecha = null }) =>
+  supabase.rpc('pagar_cuota_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_cuota_id: cuotaId, p_importe: importe, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_fecha_efectiva: fecha });
 export const cerrarCicloTarjetaOrg = (espacioId, deudaId) => supabase.rpc('cerrar_ciclo_tarjeta_org', { p_espacio_id_esperado: espacioId, p_deuda_id: deudaId });
 export const cerrarCiclosVencidosOrg = espacioId => supabase.rpc('cerrar_ciclos_vencidos_org', { p_espacio_id_esperado: espacioId });
 export const deshacerCierreTarjetaOrg = (espacioId, deudaId) => supabase.rpc('deshacer_cierre_tarjeta_org', { p_espacio_id_esperado: espacioId, p_deuda_id: deudaId });
@@ -94,8 +100,8 @@ export const listarGastosPrevisionOrg = espacioId => supabase.from('org_previsio
 export const guardarPrevisionOrg = (espacioId, { id = null, nombre, monto, responsableUsuarioId = null }) =>
   supabase.rpc('guardar_prevision_org', { p_espacio_id_esperado: espacioId, p_id: id, p_nombre: nombre, p_monto: monto, p_responsable_usuario_id: responsableUsuarioId });
 export const archivarPrevisionOrg = (espacioId, id) => supabase.rpc('archivar_prevision_org', { p_espacio_id_esperado: espacioId, p_id: id });
-export const registrarGastoPrevisionOrg = (espacioId, { idempotencia, previsionId, cuentaId, importe, concepto, medio = 'transferencia', comprobante = null, tasaBase = null, pedirReposicion = false }) =>
-  supabase.rpc('registrar_gasto_prevision_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_prevision_id: previsionId, p_cuenta_id: cuentaId, p_importe: importe, p_concepto: concepto, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_pedir_reposicion: pedirReposicion });
+export const registrarGastoPrevisionOrg = (espacioId, { idempotencia, previsionId, cuentaId, importe, concepto, medio = 'transferencia', comprobante = null, tasaBase = null, pedirReposicion = false, fecha = null }) =>
+  supabase.rpc('registrar_gasto_prevision_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_prevision_id: previsionId, p_cuenta_id: cuentaId, p_importe: importe, p_concepto: concepto, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_pedir_reposicion: pedirReposicion, p_fecha_efectiva: fecha });
 
 // Etapa 1e: sueldos e ingresos programados (acreditación por día hábil) e historial salarial.
 export const listarIngresosProgramadosOrg = espacioId => supabase.from('org_ingresos_programados').select('*').eq('espacio_id', espacioId).eq('activo', true).order('dia_recurrencia');

@@ -43,3 +43,4 @@ jobs:
           bash supabase/tests/run_etapa1.sh
           SKIP_PLAYWRIGHT_E2E=1 bash supabase/tests/run_etapa2.sh
           SKIP_PLAYWRIGHT_E2E=1 bash supabase/tests/run_etapa3.sh
+          python3 supabase/tests/run_historicos.py

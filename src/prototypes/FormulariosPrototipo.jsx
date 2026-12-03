@@ -1,3 +1,4 @@
+import { FechaReal } from '../shared/ui/FechaReal';
 import styles from "./FormulariosPrototipo.module.css";
 import { Monto } from "../shared/ui/Monto";
 import { obtenerCajaUsuario } from '../shared/lib/cajas';
@@ -49,6 +50,8 @@ export default function FormulariosPrototipo({
   const [archivo, setArchivo] = useState(null);
   const [preview, setPreview] = useState('');
   const [debito, setDebito] = useState(() => tipo === 'deuda' && datos?.id ? Boolean(datos.debito_automatico) : true);
+  const [fechaReal, setFechaReal] = useState(fechaLocal);
+  const [eventoGasto, setEventoGasto] = useState(datos?.id || '');
   const [presupuesto, setPresupuesto] = useState('');
   const [moneda, setMoneda] = useState(() => tipo === 'deuda' && datos?.id ? datos.moneda || 'PYG' : 'PYG');
   // Deudas: USD/BRL admiten 2 decimales. En PYG, una coma (p. ej. al pasar de USD a PYG) se lee como decimal para avisar en vez de redondear.
@@ -78,7 +81,7 @@ export default function FormulariosPrototipo({
     : Number(reposicion?.monto || 0);
   const prevision = previsiones.find(p => p.id === presupuesto);
   // Con datos reales la previsión trae su consumo del mes; el prototipo lo calcula por el prefijo del concepto.
-  const consumido = prevision ? prevision.consumido ?? gastos.filter(g => g.concepto.startsWith(`[B: ${prevision.concepto.replace('[PRESUPUESTO] ', '')}]`)).reduce((s, g) => s + Number(g.monto), 0) : 0;
+  const consumido = prevision ? prevision.consumidoPorMes ? prevision.consumidoPorMes[fechaReal.slice(0, 7)] || 0 : prevision.consumido ?? gastos.filter(g => g.fecha?.startsWith(fechaReal.slice(0, 7)) && g.concepto.startsWith(`[B: ${prevision.concepto.replace('[PRESUPUESTO] ', '')}]`)).reduce((s, g) => s + Number(g.monto), 0) : 0;
   const exceso = prevision ? consumido + montoGasto * (moneda === 'PYG' ? 1 : Number(tasaManual ?? tasa) || 1) - prevision.monto : 0;
   const [error, setError] = useState('');
   useEffect(() => () => {
@@ -141,6 +144,8 @@ export default function FormulariosPrototipo({
       }
     }}>
       {(tipo === 'cobro' || tipo === 'reponer') && <div className={styles.resumenCobro}><div className={styles.persona}><Avatar nombre={tipo === 'cobro' ? datos.nombre : reposicion.titular} /><div className={styles.archivoInfo}><p className={styles.nombre}>{tipo === 'cobro' ? datos.nombre : reposicion.titulo}</p><p className={styles.meta}>{tipo === 'cobro' ? datos.concepto : `${cajas.find(c => c.principal)?.nombre || 'Caja Principal'} → ${reposicion.caja}`}</p></div></div><div className={styles.total}><span className={styles.secundario}>Total {tipo === 'cobro' ? 'a cobrar' : 'a reponer'}</span><strong className={styles.importe}><Monto valor={tipo === 'cobro' ? totalCobro : reposicion.monto} moneda={tipo === 'cobro' ? datos.moneda : undefined} /></strong></div></div>}
+      {(tipo === 'cobro' || (tipo === 'gasto' && !eventoGasto)) && <FechaReal cobro={tipo === 'cobro'} value={fechaReal} onChange={e => setFechaReal(e.target.value)} />}
+      {tipo === 'cobro' && <p className={styles.ayuda}>Vencimiento de la cuenta: {datos.vencimiento}. Si recibiste pagos en días distintos, registrá cada cobro por separado.</p>}
       {esMensualidadActiva && <><Field label="Meses a cobrar">{props => <Input {...props} name="meses" type="number" min="1" max="12" step="1" inputMode="numeric" required value={cantidadMesesCobrar} onChange={e => setCantidadMesesCobrar(Number(e.target.value))} />}</Field><p className={styles.ayuda}><CalendarClock size={15} />Incluye esta mensualidad y las siguientes. Se registra un solo ingreso por el total y queda creado el próximo vencimiento.</p></>}
       {['gasto', 'gastoEvento', 'programar', 'deuda', 'cuentaCobrar'].includes(tipo) && <div className={styles.filaConcepto}><div className={styles.concepto}>{campo('Concepto', 'concepto', {
             placeholder: 'Ej. Compra de insumos',
@@ -158,7 +163,7 @@ export default function FormulariosPrototipo({
       {tipo === 'gasto' && <><div className={styles.grilla}>{selectorCaja}<Field label="Medio de pago">{props => <SelectorCatalogo {...props} grupo="medio_pago" name="medio" />}</Field><Field label="Moneda">{props => <Select {...props} value={moneda} onChange={e => {
               setMoneda(e.target.value);
               setTasaManual(null);
-            }}><option>PYG</option><option>USD</option><option>BRL</option></Select>}</Field><Cotizacion moneda={moneda} value={tasaManual ?? tasa ?? ''} onChange={setTasaManual} /><Field label="Previsión (opcional)">{props => <Select {...props} name="presupuesto" value={presupuesto} onChange={e => setPresupuesto(e.target.value)}><option value="">Sin previsión</option>{previsiones.map(p => <option key={p.id} value={p.id}>{p.concepto}</option>)}</Select>}</Field><Field label="Evento (opcional)">{props => <Select {...props} searchable name="evento" defaultValue={datos?.id || ''}><option value="">Sin evento / Gasto diario</option>{eventos.map(ev => <option key={ev.id} value={ev.id}>{ev.nombre}</option>)}</Select>}</Field></div>{exceso > 0 && <p role="alert" className={styles.alerta}>¡Alerta! Este gasto superará el límite de la previsión por {<Monto valor={exceso} />}.</p>}{campo('Nro. de comprobante (opcional)', 'comprobante')}{adjunto}</>}
+            }}><option>PYG</option><option>USD</option><option>BRL</option></Select>}</Field><Cotizacion moneda={moneda} value={tasaManual ?? tasa ?? ''} onChange={setTasaManual} /><Field label="Previsión (opcional)">{props => <Select {...props} name="presupuesto" value={presupuesto} onChange={e => setPresupuesto(e.target.value)}><option value="">Sin previsión</option>{previsiones.map(p => <option key={p.id} value={p.id}>{p.concepto}</option>)}</Select>}</Field><Field label="Evento (opcional)">{props => <Select {...props} searchable name="evento" value={eventoGasto} onChange={e => setEventoGasto(e.target.value)}><option value="">Sin evento / Gasto diario</option>{eventos.map(ev => <option key={ev.id} value={ev.id}>{ev.nombre}</option>)}</Select>}</Field></div>{exceso > 0 && <p role="alert" className={styles.alerta}>¡Alerta! Este gasto superará el límite de la previsión por {<Monto valor={exceso} />}.</p>}{campo('Nro. de comprobante (opcional)', 'comprobante')}{adjunto}</>}
       {tipo === 'cuentaCobrar' && <><Field label="Persona o cliente">{props => <Select {...props} searchable value={persona} onChange={e => setPersona(e.target.value)} name="persona"><option value="">Crear persona o cliente</option>{[...new Set(clientes.map(c => c.nombre))].map(n => <option key={n}>{n}</option>)}</Select>}</Field>{!persona && campo('Nombre de persona o cliente', 'nombrePersona', {
           required: true,
           placeholder: 'Ej. Juan Pérez'

@@ -1,0 +1,341 @@
+{
+  "project": "uyiyhmxezgekntyquksi",
+  "version": "20261221120000",
+  "name": "fechas_reales_historicos",
+  "source_sha256": "f38f907414ca97223cf386f4dba15817204558ffd2bd0ad70c73a5d8b34acca5",
+  "payload_sha256": "752266dca4fc35748cd0cb90259dbd021d2dd79922c63164ec453b99c2a74a31",
+  "backup_schema_sha256": "12efb5770ba2a9171cc5f780439d2ad1aa482c699d4560b523537bde94fdc519",
+  "backup_data_sha256": "87c7f1d916c99a6e0bc49f7f6a5147bf4e4882241d99f221ed6576f2629c96e1",
+  "before": {
+    "functions": [
+      {
+        "name": "cobrar_cuenta_por_cobrar_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_cuenta_id uuid, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric",
+        "md5": "4f4dbc0c9caca30dfc9b6662dc430283"
+      },
+      {
+        "name": "cobrar_meses_cuenta_por_cobrar_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_cuenta_id uuid, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_cantidad_meses integer",
+        "md5": "b33624a7ec2b30fb7673ac6e38f9e612"
+      },
+      {
+        "name": "debitar_deuda_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_tasa_base numeric",
+        "md5": "e91184fd3af4b2e2aab83806fbd777ae"
+      },
+      {
+        "name": "debitar_deuda_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_tasa_base numeric, p_fuente_tasa text, p_cotizacion_actualizada timestamp without time zone",
+        "md5": "ed0cf4a9a2af94ceeaf1bf26dc095d90"
+      },
+      {
+        "name": "pagar_cuota_deuda_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_cuota_id uuid, p_importe numeric, p_cuenta_id uuid, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric",
+        "md5": "e4deef0a063182157e4bf4d3341225c2"
+      },
+      {
+        "name": "pagar_deuda_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_cuenta_id uuid, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_importe numeric",
+        "md5": "7f760831f3923f350949e986a2945f5a"
+      },
+      {
+        "name": "registrar_gasto_prevision_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_prevision_id uuid, p_cuenta_id uuid, p_importe numeric, p_concepto text, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_pedir_reposicion boolean",
+        "md5": "29247949bb2ccfec97fca3c578448066"
+      },
+      {
+        "name": "registrar_movimiento_caja_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_tipo text, p_cuenta_id uuid, p_importe numeric, p_concepto text, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_fecha_efectiva date, p_pedir_reposicion boolean",
+        "md5": "a6294faa5e07f04dbbe76ce9fd16a5cb"
+      }
+    ],
+    "book": {
+      "hash": "278d6ce9aa8e0cb68c3970c7b16531c2",
+      "operations": 34
+    },
+    "entries": {
+      "entries": 34,
+      "hash": "df316fc1355aaf233561b508829967af"
+    }
+  },
+  "verified_at": "2026-12-03T10:04:00.924924+00:00",
+  "after": {
+    "functions": [
+      {
+        "name": "cobrar_cuenta_por_cobrar_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_cuenta_id uuid, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_fecha_efectiva date",
+        "md5": "0daa93865cfbcc25f06d9e795de81b8f"
+      },
+      {
+        "name": "cobrar_meses_cuenta_por_cobrar_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_cuenta_id uuid, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_cantidad_meses integer, p_fecha_efectiva date",
+        "md5": "b3f1ad4fb50fe4e72382537d036d9fdd"
+      },
+      {
+        "name": "debitar_deuda_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_tasa_base numeric",
+        "md5": "e91184fd3af4b2e2aab83806fbd777ae"
+      },
+      {
+        "name": "debitar_deuda_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_tasa_base numeric, p_fuente_tasa text, p_cotizacion_actualizada timestamp without time zone, p_fecha_efectiva date",
+        "md5": "5e82a54c18a2a92473c3feddb9f3b26c"
+      },
+      {
+        "name": "pagar_cuota_deuda_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_cuota_id uuid, p_importe numeric, p_cuenta_id uuid, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_fecha_efectiva date",
+        "md5": "32f4529a32f044a30a173f2dd9fcd2d8"
+      },
+      {
+        "name": "pagar_deuda_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_cuenta_id uuid, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_importe numeric, p_fecha_efectiva date",
+        "md5": "1e7e94f7f36f135b6481ece3b20bb33f"
+      },
+      {
+        "name": "registrar_gasto_prevision_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_prevision_id uuid, p_cuenta_id uuid, p_importe numeric, p_concepto text, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_pedir_reposicion boolean, p_fecha_efectiva date",
+        "md5": "9de1ba974b144203c0ce302161cbb6a8"
+      },
+      {
+        "name": "registrar_movimiento_caja_org",
+        "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_tipo text, p_cuenta_id uuid, p_importe numeric, p_concepto text, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_fecha_efectiva date, p_pedir_reposicion boolean",
+        "md5": "726f2eab7ca9ea9db0474f75c253e165"
+      },
+      {
+        "name": "validar_fecha_real_org",
+        "args": "p_fecha date",
+        "md5": "2d6494431d3bc92a2fb10645106d99cf"
+      },
+      {
+        "name": "validar_periodo_historico_org",
+        "args": "p_espacio uuid, p_ultimo uuid, p_vencimiento date, p_fecha date",
+        "md5": "56d63a5b570eb76961b23f0645fa631d"
+      }
+    ],
+    "book": {
+      "hash": "278d6ce9aa8e0cb68c3970c7b16531c2",
+      "operations": 34
+    },
+    "entries": {
+      "entries": 34,
+      "hash": "df316fc1355aaf233561b508829967af"
+    }
+  },
+  "security": {
+    "constraints": [
+      "FOREIGN KEY (deuda_id) REFERENCES org_deudas(id)",
+      "FOREIGN KEY (espacio_id) REFERENCES espacios(id)",
+      "FOREIGN KEY (operacion_id) REFERENCES org_operaciones(id)",
+      "PRIMARY KEY (operacion_id)"
+    ],
+    "index": "CREATE INDEX org_operaciones_cursor_idx ON public.org_operaciones USING btree (espacio_id, created_at DESC, id DESC)",
+    "period_rows": 0,
+    "permissions": [
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "cobrar_cuenta_por_cobrar_org",
+        "nargs": 8,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "cobrar_meses_cuenta_por_cobrar_org",
+        "nargs": 9,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "debitar_deuda_org",
+        "nargs": 4,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "debitar_deuda_org",
+        "nargs": 7,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "pagar_cuota_deuda_org",
+        "nargs": 9,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "pagar_deuda_org",
+        "nargs": 9,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "registrar_gasto_prevision_org",
+        "nargs": 11,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "registrar_movimiento_caja_org",
+        "nargs": 11,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": false,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": false,
+        "name": "validar_fecha_real_org",
+        "nargs": 1,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": false,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "validar_periodo_historico_org",
+        "nargs": 4,
+        "service_role": true
+      }
+    ],
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "permissive": "PERMISSIVE",
+        "policyname": "org_deuda_periodos_leer",
+        "qual": "((espacio_id = mi_espacio_id()) AND tiene_permiso(espacio_id, 'finanzas'::text, 'ver'::text))",
+        "roles": [
+          "authenticated"
+        ],
+        "schemaname": "public",
+        "tablename": "org_deuda_periodos_pagados",
+        "with_check": null
+      }
+    ],
+    "rls": true,
+    "stored_source_sha256": "f38f907414ca97223cf386f4dba15817204558ffd2bd0ad70c73a5d8b34acca5",
+    "table_grants": [
+      {
+        "delete": false,
+        "insert": false,
+        "role": "anon",
+        "select": false,
+        "truncate": false,
+        "update": false
+      },
+      {
+        "delete": false,
+        "insert": false,
+        "role": "authenticated",
+        "select": true,
+        "truncate": false,
+        "update": false
+      },
+      {
+        "delete": true,
+        "insert": true,
+        "role": "service_role",
+        "select": true,
+        "truncate": true,
+        "update": true
+      }
+    ],
+    "triggers": [
+      "CREATE TRIGGER tr_inmutable_org_deuda_periodos BEFORE DELETE OR UPDATE ON public.org_deuda_periodos_pagados FOR EACH ROW EXECUTE FUNCTION proteger_inmutabilidad_libro_org()"
+    ]
+  },
+  "rest_anonymous": [
+    {
+      "rpc": "cobrar_cuenta_por_cobrar_org",
+      "http_status": 401,
+      "code": "42501",
+      "message": "permission denied for function cobrar_cuenta_por_cobrar_org"
+    },
+    {
+      "rpc": "cobrar_meses_cuenta_por_cobrar_org",
+      "http_status": 401,
+      "code": "42501",
+      "message": "permission denied for function cobrar_meses_cuenta_por_cobrar_org"
+    },
+    {
+      "rpc": "pagar_deuda_org",
+      "http_status": 401,
+      "code": "42501",
+      "message": "permission denied for function pagar_deuda_org"
+    },
+    {
+      "rpc": "pagar_cuota_deuda_org",
+      "http_status": 401,
+      "code": "42501",
+      "message": "permission denied for function pagar_cuota_deuda_org"
+    },
+    {
+      "rpc": "registrar_gasto_prevision_org",
+      "http_status": 401,
+      "code": "42501",
+      "message": "permission denied for function registrar_gasto_prevision_org"
+    },
+    {
+      "rpc": "debitar_deuda_org",
+      "http_status": 401,
+      "code": "42501",
+      "message": "permission denied for function debitar_deuda_org"
+    },
+    {
+      "rpc": "registrar_movimiento_caja_org",
+      "http_status": 401,
+      "code": "42501",
+      "message": "permission denied for function registrar_movimiento_caja_org"
+    }
+  ],
+  "equivalence": "8 previous and 10 resulting definitions match byte-for-byte against isolated PostgreSQL 17; legacy 4-argument debit unchanged",
+  "limits": [
+    "No authenticated production financial writes or fixtures",
+    "No production restore rehearsal",
+    "Functional/visual scenarios isolated; remote CI validates published head"
+  ]
+}

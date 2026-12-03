@@ -1,7 +1,9 @@
 import { obtenerCotizacion } from '../../../../services/cotizaciones.service';
 import { Monto } from "../../../../shared/ui/Monto";
 import styles from "../../../../shared/ui/Registros.module.css";
-import { Button } from '../../../../shared/ui';
+import { Button, Field, Input } from '../../../../shared/ui';
+import { FechaReal } from '../../../../shared/ui/FechaReal';
+import { fechaLocal } from '../../../organizacion/lib/adaptadores';
 import { avisarError } from "../../../../shared/lib/avisos";
 import { useState, useRef } from 'react';
 import { toast } from 'react-hot-toast';
@@ -24,6 +26,7 @@ export default function ModalAbono({
 }) {
   const bloqueo = useRef(false);
   const [guardando, setGuardando] = useState(false);
+  const [fecha, setFecha] = useState(fechaLocal);
   async function procesarAbono(montoAbono, monedaAbono, tasaManual) {
     if (!pagoSeleccionado || bloqueo.current) return;
     bloqueo.current = true;
@@ -40,7 +43,7 @@ export default function ModalAbono({
           if (!tasaManual) throw new Error("Debes ingresar la cotización manual");
           montoDeuda = montoAbono * parseFloat(tasaManual);
         }
-        await alGuardar({ cuota, maestra, monto: montoDeuda });
+        await alGuardar({ fecha, cuota, maestra, monto: montoDeuda });
         toast.success("Pago registrado!", { id: toastId });
         onGuardado();
         return;
@@ -135,8 +138,9 @@ export default function ModalAbono({
         Cuota {pagoSeleccionado.cuota.numero_cuota} • Vence: {formatearFechaCorta(pagoSeleccionado.cuota.fecha_vencimiento)}
       </p>
       <div className={styles.grupo}>
+        {alGuardar && <FechaReal value={fecha} onChange={e => setFecha(e.target.value)} />}
         <div>
-          <input type="text" value={mFormateado} onChange={e => setMFormateado(formatarInput(e.target.value))} placeholder="0" className={styles.control} />
+          <Field label="Monto a pagar">{props => <Input {...props} type="text" value={mFormateado} onChange={e => setMFormateado(formatarInput(e.target.value))} placeholder="0" />}</Field>
           {esFija && <p className={styles.texto}>
               Las deudas con cuota fija requieren el pago del monto exacto de la cuota.
             </p>}
@@ -216,10 +220,10 @@ export default function ModalAbono({
             <p className={styles.texto}>Pago en efectivo — no requiere datos de cuenta</p>
           </div>}
 
-        {reqT && <input type="number" step="0.0001" value={t} onChange={e => setT(e.target.value)} placeholder="Cotización aplicada" className={styles.control} />}
+        {reqT && <Field label="Cotización aplicada">{props => <Input {...props} type="number" step="0.0001" value={t} onChange={e => setT(e.target.value)} />}</Field>}
         <div className={`form-actions ${styles.acciones}`}>
           <button onClick={() => onClose()} className={styles.fila}>CANCELAR</button>
-          <Button cargando={guardando} onClick={() => procesarAbono(desformatearInput(mFormateado), mon, t)} disabled={!mFormateado || reqT && !t} className={styles.fila}>PAGAR</Button>
+          <Button cargando={guardando} onClick={() => procesarAbono(desformatearInput(mFormateado), mon, t)} disabled={!mFormateado || reqT && !t || (alGuardar && (!fecha || fecha > fechaLocal()))} className={styles.fila}>PAGAR</Button>
         </div>
       </div>
     </FormPage>;

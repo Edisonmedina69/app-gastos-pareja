@@ -1,0 +1,450 @@
+{
+  "base": "http://127.0.0.1:5177",
+  "aislado": true,
+  "results": [
+    {
+      "width": 390,
+      "tipo": "cobro",
+      "layout": {
+        "overflow": false,
+        "etiquetas": [
+          {
+            "texto": "Fecha real de cobro",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Meses a cobrar",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Caja destino",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Medio de pago",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Nro. de comprobante (opcional)",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Adjuntar comprobanteOpcional · Imagen o PDF",
+            "size": 16,
+            "conectado": true
+          }
+        ],
+        "ayuda": "_r_4_-ayuda"
+      },
+      "payload": {
+        "tipo": "cobro",
+        "fechaReal": "2026-10-20",
+        "meses": "2",
+        "caja": "caja",
+        "medio": "transferencia",
+        "comprobante": "",
+        "tasa": "1"
+      }
+    },
+    {
+      "width": 390,
+      "tipo": "gasto",
+      "layout": {
+        "overflow": false,
+        "etiquetas": [
+          {
+            "texto": "Fecha real de pago",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Concepto",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Monto",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Caja",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Medio de pago",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Moneda",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Previsión (opcional)",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Evento (opcional)",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Nro. de comprobante (opcional)",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Adjuntar comprobanteOpcional · Imagen o PDF",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Pedir reposición",
+            "size": 16,
+            "conectado": true
+          }
+        ],
+        "ayuda": "_r_4_-ayuda"
+      },
+      "payload": {
+        "tipo": "gasto",
+        "fechaReal": "2026-10-20",
+        "concepto": "Gasto anterior de octubre",
+        "monto": "20000",
+        "caja": "caja",
+        "medio": "transferencia",
+        "presupuesto": "prev",
+        "evento": "",
+        "comprobante": "",
+        "moneda": "PYG",
+        "tasa": "1"
+      }
+    },
+    {
+      "width": 390,
+      "tipo": "fijo",
+      "layout": {
+        "overflow": false,
+        "etiquetas": [
+          {
+            "texto": "Fecha real de pago",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Monto real de la factura",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Caja de pago",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Medio de pago",
+            "size": 16,
+            "conectado": true
+          }
+        ],
+        "ayuda": "_r_0_-ayuda"
+      },
+      "payload": {
+        "fecha": "2026-10-20",
+        "monto": 120000,
+        "medio": "efectivo",
+        "cajaId": "caja"
+      }
+    },
+    {
+      "width": 390,
+      "tipo": "cuota",
+      "layout": {
+        "overflow": false,
+        "etiquetas": [
+          {
+            "texto": "Fecha real de pago",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Monto a pagar",
+            "size": 16,
+            "conectado": true
+          }
+        ],
+        "ayuda": "_r_0_-ayuda"
+      },
+      "payload": {
+        "fecha": "2026-10-20",
+        "cuota": {
+          "id": "cuota",
+          "numero_cuota": 1,
+          "monto_cuota": 120000,
+          "monto_abonado": 0,
+          "fecha_vencimiento": "2026-09-05"
+        },
+        "maestra": {
+          "id": "prestamo",
+          "titulo": "Equipo de trabajo",
+          "tipo": "fija",
+          "moneda": "PYG",
+          "medio_pago": "efectivo"
+        },
+        "monto": 120000
+      }
+    },
+    {
+      "width": 390,
+      "tipo": "debito",
+      "layout": {
+        "overflow": false,
+        "etiquetas": [
+          {
+            "texto": "Fecha real de pago",
+            "size": 16,
+            "conectado": true
+          }
+        ],
+        "ayuda": "_r_4_-ayuda"
+      },
+      "payload": {
+        "fecha": "2026-10-20",
+        "tasaBase": null,
+        "fuenteTasa": "Manual",
+        "cotizacionActualizada": null
+      }
+    },
+    {
+      "width": 1440,
+      "tipo": "cobro",
+      "layout": {
+        "overflow": false,
+        "etiquetas": [
+          {
+            "texto": "Fecha real de cobro",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Meses a cobrar",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Caja destino",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Medio de pago",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Nro. de comprobante (opcional)",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Adjuntar comprobanteOpcional · Imagen o PDF",
+            "size": 16,
+            "conectado": true
+          }
+        ],
+        "ayuda": "_r_1_-ayuda"
+      },
+      "payload": {
+        "tipo": "cobro",
+        "fechaReal": "2026-10-20",
+        "meses": "2",
+        "caja": "caja",
+        "medio": "transferencia",
+        "comprobante": "",
+        "tasa": "1"
+      }
+    },
+    {
+      "width": 1440,
+      "tipo": "gasto",
+      "layout": {
+        "overflow": false,
+        "etiquetas": [
+          {
+            "texto": "Fecha real de pago",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Concepto",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Monto",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Caja",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Medio de pago",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Moneda",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Previsión (opcional)",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Evento (opcional)",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Nro. de comprobante (opcional)",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Adjuntar comprobanteOpcional · Imagen o PDF",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Pedir reposición",
+            "size": 16,
+            "conectado": true
+          }
+        ],
+        "ayuda": "_r_1_-ayuda"
+      },
+      "payload": {
+        "tipo": "gasto",
+        "fechaReal": "2026-10-20",
+        "concepto": "Gasto anterior de octubre",
+        "monto": "20000",
+        "caja": "caja",
+        "medio": "transferencia",
+        "presupuesto": "prev",
+        "evento": "",
+        "comprobante": "",
+        "moneda": "PYG",
+        "tasa": "1"
+      }
+    },
+    {
+      "width": 1440,
+      "tipo": "fijo",
+      "layout": {
+        "overflow": false,
+        "etiquetas": [
+          {
+            "texto": "Fecha real de pago",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Monto real de la factura",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Caja de pago",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Medio de pago",
+            "size": 16,
+            "conectado": true
+          }
+        ],
+        "ayuda": "_r_0_-ayuda"
+      },
+      "payload": {
+        "fecha": "2026-10-20",
+        "monto": 120000,
+        "medio": "efectivo",
+        "cajaId": "caja"
+      }
+    },
+    {
+      "width": 1440,
+      "tipo": "cuota",
+      "layout": {
+        "overflow": false,
+        "etiquetas": [
+          {
+            "texto": "Fecha real de pago",
+            "size": 16,
+            "conectado": true
+          },
+          {
+            "texto": "Monto a pagar",
+            "size": 16,
+            "conectado": true
+          }
+        ],
+        "ayuda": "_r_0_-ayuda"
+      },
+      "payload": {
+        "fecha": "2026-10-20",
+        "cuota": {
+          "id": "cuota",
+          "numero_cuota": 1,
+          "monto_cuota": 120000,
+          "monto_abonado": 0,
+          "fecha_vencimiento": "2026-09-05"
+        },
+        "maestra": {
+          "id": "prestamo",
+          "titulo": "Equipo de trabajo",
+          "tipo": "fija",
+          "moneda": "PYG",
+          "medio_pago": "efectivo"
+        },
+        "monto": 120000
+      }
+    },
+    {
+      "width": 1440,
+      "tipo": "debito",
+      "layout": {
+        "overflow": false,
+        "etiquetas": [
+          {
+            "texto": "Fecha real de pago",
+            "size": 16,
+            "conectado": true
+          }
+        ],
+        "ayuda": "_r_1_-ayuda"
+      },
+      "payload": {
+        "fecha": "2026-10-20",
+        "tasaBase": null,
+        "fuenteTasa": "Manual",
+        "cotizacionActualizada": null
+      }
+    }
+  ]
+}

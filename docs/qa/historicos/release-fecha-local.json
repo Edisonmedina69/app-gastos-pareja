@@ -1,0 +1,240 @@
+{
+  "project": "uyiyhmxezgekntyquksi",
+  "version": "20261221120100",
+  "name": "movimiento_fecha_local",
+  "source_sha256": "68666b73a891cc924ac9e2709da540e5fdf53933e4c0b8c1ee504ad9fdbbae45",
+  "payload_sha256": "330b49050b20018f395d2aa5c1e52504f4bbf800f2aeab1ca6b17b63cd6c5b65",
+  "reason": "Date omitted or explicitly null must resolve to Paraguay civil day independently of SQL session timezone; explicit future days remain forbidden",
+  "before_function_md5": "726f2eab7ca9ea9db0474f75c253e165",
+  "verified_at": "2026-12-03T10:08:07.145311+00:00",
+  "sql_verifications": 240,
+  "equivalence": "All 10 final definitions byte-for-byte identical to isolated PostgreSQL 17; main release rollback restores exact prior schema",
+  "functions": [
+    {
+      "name": "cobrar_cuenta_por_cobrar_org",
+      "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_cuenta_id uuid, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_fecha_efectiva date",
+      "md5": "0daa93865cfbcc25f06d9e795de81b8f"
+    },
+    {
+      "name": "cobrar_meses_cuenta_por_cobrar_org",
+      "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_cuenta_id uuid, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_cantidad_meses integer, p_fecha_efectiva date",
+      "md5": "b3f1ad4fb50fe4e72382537d036d9fdd"
+    },
+    {
+      "name": "debitar_deuda_org",
+      "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_tasa_base numeric",
+      "md5": "e91184fd3af4b2e2aab83806fbd777ae"
+    },
+    {
+      "name": "debitar_deuda_org",
+      "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_tasa_base numeric, p_fuente_tasa text, p_cotizacion_actualizada timestamp without time zone, p_fecha_efectiva date",
+      "md5": "5e82a54c18a2a92473c3feddb9f3b26c"
+    },
+    {
+      "name": "pagar_cuota_deuda_org",
+      "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_cuota_id uuid, p_importe numeric, p_cuenta_id uuid, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_fecha_efectiva date",
+      "md5": "32f4529a32f044a30a173f2dd9fcd2d8"
+    },
+    {
+      "name": "pagar_deuda_org",
+      "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_id uuid, p_cuenta_id uuid, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_importe numeric, p_fecha_efectiva date",
+      "md5": "1e7e94f7f36f135b6481ece3b20bb33f"
+    },
+    {
+      "name": "registrar_gasto_prevision_org",
+      "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_prevision_id uuid, p_cuenta_id uuid, p_importe numeric, p_concepto text, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_pedir_reposicion boolean, p_fecha_efectiva date",
+      "md5": "9de1ba974b144203c0ce302161cbb6a8"
+    },
+    {
+      "name": "registrar_movimiento_caja_org",
+      "args": "p_espacio_id_esperado uuid, p_idempotencia uuid, p_tipo text, p_cuenta_id uuid, p_importe numeric, p_concepto text, p_medio_codigo text, p_comprobante_nro text, p_tasa_base numeric, p_fecha_efectiva date, p_pedir_reposicion boolean",
+      "md5": "4397b2cff5698adf24e41b9b86bd9400"
+    },
+    {
+      "name": "validar_fecha_real_org",
+      "args": "p_fecha date",
+      "md5": "2d6494431d3bc92a2fb10645106d99cf"
+    },
+    {
+      "name": "validar_periodo_historico_org",
+      "args": "p_espacio uuid, p_ultimo uuid, p_vencimiento date, p_fecha date",
+      "md5": "56d63a5b570eb76961b23f0645fa631d"
+    }
+  ],
+  "book": {
+    "hash": "278d6ce9aa8e0cb68c3970c7b16531c2",
+    "operations": 34
+  },
+  "entries": {
+    "entries": 34,
+    "hash": "df316fc1355aaf233561b508829967af"
+  },
+  "security": {
+    "constraints": [
+      "FOREIGN KEY (deuda_id) REFERENCES org_deudas(id)",
+      "FOREIGN KEY (espacio_id) REFERENCES espacios(id)",
+      "FOREIGN KEY (operacion_id) REFERENCES org_operaciones(id)",
+      "PRIMARY KEY (operacion_id)"
+    ],
+    "correction_source_sha256": "68666b73a891cc924ac9e2709da540e5fdf53933e4c0b8c1ee504ad9fdbbae45",
+    "index": "CREATE INDEX org_operaciones_cursor_idx ON public.org_operaciones USING btree (espacio_id, created_at DESC, id DESC)",
+    "period_rows": 0,
+    "permissions": [
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "cobrar_cuenta_por_cobrar_org",
+        "nargs": 8,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "cobrar_meses_cuenta_por_cobrar_org",
+        "nargs": 9,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "debitar_deuda_org",
+        "nargs": 4,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "debitar_deuda_org",
+        "nargs": 7,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "pagar_cuota_deuda_org",
+        "nargs": 9,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "pagar_deuda_org",
+        "nargs": 9,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "registrar_gasto_prevision_org",
+        "nargs": 11,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": true,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "registrar_movimiento_caja_org",
+        "nargs": 11,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": false,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": false,
+        "name": "validar_fecha_real_org",
+        "nargs": 1,
+        "service_role": true
+      },
+      {
+        "anon": false,
+        "authenticated": false,
+        "config": [
+          "search_path=\"\""
+        ],
+        "definer": true,
+        "name": "validar_periodo_historico_org",
+        "nargs": 4,
+        "service_role": true
+      }
+    ],
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "permissive": "PERMISSIVE",
+        "policyname": "org_deuda_periodos_leer",
+        "qual": "((espacio_id = mi_espacio_id()) AND tiene_permiso(espacio_id, 'finanzas'::text, 'ver'::text))",
+        "roles": [
+          "authenticated"
+        ],
+        "schemaname": "public",
+        "tablename": "org_deuda_periodos_pagados",
+        "with_check": null
+      }
+    ],
+    "rls": true,
+    "stored_source_sha256": "f38f907414ca97223cf386f4dba15817204558ffd2bd0ad70c73a5d8b34acca5",
+    "table_grants": [
+      {
+        "delete": false,
+        "insert": false,
+        "role": "anon",
+        "select": false,
+        "truncate": false,
+        "update": false
+      },
+      {
+        "delete": false,
+        "insert": false,
+        "role": "authenticated",
+        "select": true,
+        "truncate": false,
+        "update": false
+      },
+      {
+        "delete": true,
+        "insert": true,
+        "role": "service_role",
+        "select": true,
+        "truncate": true,
+        "update": true
+      }
+    ],
+    "triggers": [
+      "CREATE TRIGGER tr_inmutable_org_deuda_periodos BEFORE DELETE OR UPDATE ON public.org_deuda_periodos_pagados FOR EACH ROW EXECUTE FUNCTION proteger_inmutabilidad_libro_org()"
+    ]
+  }
+}

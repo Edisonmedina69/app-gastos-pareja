@@ -131,6 +131,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
   const [movimientoResaltadoId, setMovimientoResaltadoId] = useState(null);
   const [perfilForm, setPerfilForm] = useState({ nombre: '', apodo: '', foto: '', fotoOrg: '' });
   const enCurso = useRef(false);
+  const adjuntoEnCurso = useRef(null);
   useEffect(() => { document.documentElement.classList.toggle('dark', temaOscuro); }, [temaOscuro]);
 
   const leer = useCallback(async () => {
@@ -239,7 +240,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
   const usuarioActual = { id: usuarioId, nombre: perfilActual.nombre, apodo: perfilActual.apodo, foto: perfilActual.foto };
   const personas = Object.keys(roles);
   const cajaDe = id => cajas.find(c => c.id === id);
-  const abrir = (tipo, datos) => setModal({ tipo, datos });
+  const abrir = (tipo, datos) => setModal({ tipo, datos, idempotencia: clave() });
   const cerrar = () => setModal(null);
   function navegar(id) {
     setPantalla(id);
@@ -268,6 +269,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
   }
 
   async function guardar(tipo, valores, archivo = null) {
+    const fecha = valores.get('fechaReal') || fechaLocal();
     const monto = Number(valores.get('monto'));
     const cajaId = valores.get('caja') || obtenerCajaUsuario(cajas, usuarioActual);
     const caja = cajaDe(cajaId);
@@ -279,7 +281,13 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
         return;
       }
       const eventoAdjunto = tipo === 'gastoEvento' ? modal.datos.id : valores.get('evento') || null;
-      rutaAdjunto = await subirAdjuntoOperacionOrg(espacioId, archivo, eventoAdjunto);
+      const previo = adjuntoEnCurso.current;
+      if (previo?.clave === modal.idempotencia && previo.archivo === archivo && previo.evento === eventoAdjunto) {
+        rutaAdjunto = previo.ruta;
+      } else {
+        rutaAdjunto = await subirAdjuntoOperacionOrg(espacioId, archivo, eventoAdjunto);
+        adjuntoEnCurso.current = { clave: modal.idempotencia, archivo, evento: eventoAdjunto, ruta: rutaAdjunto };
+      }
     }
     const comprobanteGuardado = rutaAdjunto ? `@archivo:${rutaAdjunto}|${valores.get('comprobante') || ''}` : valores.get('comprobante');
     if (tipo === 'gasto' || tipo === 'gastoEvento') {
@@ -293,15 +301,17 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
           () => registrarGastoEventoOrg(espacioId, { eventoId, concepto, monto, moneda: monedaGasto, tasa: monedaGasto === 'PYG' ? 1 : tasa, cajaId, medio: valores.get('medio'), comprobante: valores.get('comprobante'), comprobanteUrl: rutaAdjunto }),
           'Gasto enviado a revisión');
       } else {
-        const m = normalizarMovimientoCaja(nuevoMovimiento({ concepto, monto, moneda: monedaGasto, tasa, caja: cajaId, medio: valores.get('medio'), tipo: 'Egreso', comprobante: valores.get('comprobante'), comprobanteUrl: rutaAdjunto, normalizado: false }), cajas);
+        const m = normalizarMovimientoCaja(nuevoMovimiento({ fecha, concepto, monto, moneda: monedaGasto, tasa, caja: cajaId, medio: valores.get('medio'), tipo: 'Egreso', comprobante: valores.get('comprobante'), comprobanteUrl: rutaAdjunto, normalizado: false }), cajas);
         const importe = precision(m.importeCuenta, caja?.moneda || 'PYG');
         // Con previsión elegida, el gasto y su vínculo se registran juntos; superar el límite solo avisa (igual que familiar).
         const prevision = vista.previsiones.find(p => p.id === valores.get('presupuesto'));
-        const datosGasto = { idempotencia: clave(), cuentaId: cajaId, importe, concepto, medio: valores.get('medio'), comprobante: comprobanteGuardado, tasaBase: caja?.moneda === 'PYG' ? null : caja?.tasa_base, pedirReposicion: valores.has('reposicion') };
-        hecho = await operar(v => ({ ...v, movimientos: [m, ...v.movimientos], cajas: sumarCaja(v.cajas, cajaId, -importe), previsiones: v.previsiones.map(p => p.id === prevision?.id ? { ...p, consumido: p.consumido + m.monto } : p) }),
+        const mesPago = fecha.slice(0, 7);
+        const consumoMes = prevision?.consumidoPorMes?.[mesPago] || 0;
+        const datosGasto = { fecha, idempotencia: modal.idempotencia, cuentaId: cajaId, importe, concepto, medio: valores.get('medio'), comprobante: comprobanteGuardado, tasaBase: caja?.moneda === 'PYG' ? null : caja?.tasa_base, pedirReposicion: valores.has('reposicion') };
+        hecho = await operar(v => ({ ...v, movimientos: [m, ...v.movimientos], cajas: sumarCaja(v.cajas, cajaId, -importe), previsiones: v.previsiones.map(p => p.id === prevision?.id ? { ...p, consumido: p.consumido + (mesPago === fechaLocal().slice(0, 7) ? m.monto : 0), consumidoPorMes: { ...p.consumidoPorMes, [mesPago]: consumoMes + m.monto } } : p) }),
           () => prevision ? registrarGastoPrevisionOrg(espacioId, { ...datosGasto, previsionId: prevision.id }) : registrarMovimientoCajaOrg(espacioId, { ...datosGasto, tipo: 'pago' }),
           valores.has('reposicion') ? 'Gasto guardado · Reposición solicitada' : 'Guardado con éxito');
-        if (hecho && prevision && prevision.consumido + m.monto > prevision.monto) toast(`¡Límite superado en la previsión "${prevision.nombre}"!`, { icon: '⚠️', duration: 5000 });
+        if (hecho && prevision && consumoMes + m.monto > prevision.monto) toast(`¡Límite superado en la previsión "${prevision.nombre}" para ${mesPago}!`, { icon: '⚠️', duration: 5000 });
       }
     } else if (tipo === 'cuentaCobrar') {
       const cliente = valores.get('persona') || valores.get('nombrePersona');
@@ -332,9 +342,9 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
       const importe = precision(montoTotal * tasaCliente / (caja?.moneda === 'PYG' ? 1 : caja?.tasa_base || 1), caja?.moneda || 'PYG');
       const conceptoCobro = cantidadMeses > 1 ? `${cliente.concepto} · ${cantidadMeses} meses` : cliente.concepto;
       const ejecutarCobro = () => cantidadMeses > 1
-        ? cobrarMesesCuentaPorCobrarOrg(espacioId, { idempotencia: clave(), id: cliente.id, cantidadMeses, cuentaId: cajaId, medio: valores.get('medio'), comprobante: comprobanteGuardado, tasaBase: cliente.moneda === 'PYG' ? null : tasaCliente })
-        : cobrarCuentaPorCobrarOrg(espacioId, { idempotencia: clave(), id: cliente.id, cuentaId: cajaId, medio: valores.get('medio'), comprobante: comprobanteGuardado, tasaBase: cliente.moneda === 'PYG' ? null : tasaCliente });
-      hecho = await operar(v => ({ ...v, clientes: v.clientes.map(c => c.id === cliente.id ? { ...c, estado: 'Cobrado' } : c), cajas: sumarCaja(v.cajas, cajaId, importe), movimientos: [nuevoMovimiento({ concepto: conceptoCobro, monto: montoTotal, moneda: cliente.moneda || 'PYG', categoria: 'Ingresos', evento: 'Ingresos', caja: cajaId, tipo: 'Ingreso' }), ...v.movimientos] }),
+        ? cobrarMesesCuentaPorCobrarOrg(espacioId, { fecha, idempotencia: modal.idempotencia, id: cliente.id, cantidadMeses, cuentaId: cajaId, medio: valores.get('medio'), comprobante: comprobanteGuardado, tasaBase: cliente.moneda === 'PYG' ? null : tasaCliente })
+        : cobrarCuentaPorCobrarOrg(espacioId, { fecha, idempotencia: modal.idempotencia, id: cliente.id, cuentaId: cajaId, medio: valores.get('medio'), comprobante: comprobanteGuardado, tasaBase: cliente.moneda === 'PYG' ? null : tasaCliente });
+      hecho = await operar(v => ({ ...v, clientes: v.clientes.map(c => c.id === cliente.id ? { ...c, estado: 'Cobrado' } : c), cajas: sumarCaja(v.cajas, cajaId, importe), movimientos: [nuevoMovimiento({ fecha, concepto: conceptoCobro, monto: montoTotal, moneda: cliente.moneda || 'PYG', categoria: 'Ingresos', evento: 'Ingresos', caja: cajaId, tipo: 'Ingreso' }), ...v.movimientos] }),
         ejecutarCobro,
         cantidadMeses > 1 ? `${cantidadMeses} mensualidades cobradas en un movimiento` : 'Cobro registrado');
     } else if (tipo === 'reponer') {
@@ -416,7 +426,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
       destinatarios={[{ valor: '', etiqueta: 'Todo el equipo (Compartido)' }, ...personas.map(clave => ({ valor: usuarioPorClave[clave], etiqueta: clave }))]}
       alGuardar={v => exigir(guardarPrevisionOrg(espacioId, { id: modal.datos?.id || null, nombre: v.nombre, monto: v.monto, responsableUsuarioId: v.destinatario || null }))} />
     : modal?.tipo === 'pagoFijo' ? <ModalPagarFijo gastoFijoAPagar={modal.datos} usuarioActual={usuarioActual} datosHogar={datosHogar} cajas={cajas} onClose={cerrar} onGuardado={() => { cerrar(); refrescar(); }} onEditarMedioPago={item => abrir('medioPago', item)}
-      alGuardar={v => exigir(pagarDeudaOrg(espacioId, { idempotencia: clave(), id: modal.datos.id, cuentaId: v.cajaId, medio: v.medio, importe: precision(v.monto, modal.datos.moneda) }))} />
+      alGuardar={v => exigir(pagarDeudaOrg(espacioId, { fecha: v.fecha, idempotencia: modal.idempotencia, id: modal.datos.id, cuentaId: v.cajaId, medio: v.medio, importe: precision(v.monto, modal.datos.moneda) }))} />
     : modal?.tipo === 'medioPago' ? <ModalMedioPago item={modal.datos} tipo="deuda" onClose={cerrar} onGuardado={() => { cerrar(); refrescar(); }}
       alGuardar={v => exigir(actualizarMedioPagoDeudaOrg(espacioId, { id: modal.datos.id, ...v }))} />
     : modal?.tipo === 'deudaFinanciera' ? <ModalDeuda deudaEditando={modal.datos} tiposPermitidos={!modal.datos ? ['fija', 'flexible', 'tarjeta_credito'] : modal.datos.tipo === 'tarjeta_credito' ? ['tarjeta_credito'] : ['fija', 'flexible']} usuarioActual={usuarioActual} datosHogar={datosHogar} monedaGlobal={moneda} saludFinanciera={{ ingresos: 0, carga: 0, indice: 0 }} cajas={cajas} onClose={cerrar} onGuardado={() => { cerrar(); refrescar(); }}
@@ -424,7 +434,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
         ? guardarTarjetaOrg(espacioId, { id: v.id, titulo: v.titulo, linea: v.linea, diaCierre: v.diaCierre, diaVencimiento: v.diaVencimiento, tasaInteres: v.tasaInteres, nroTarjeta: v.nroTarjeta.replace(/\D/g, '').slice(-4) || null, saldoInicial: v.montoTotal, moneda: v.moneda })
         : guardarPrestamoOrg(espacioId, { id: v.id, titulo: v.titulo, flexible: v.tipo === 'flexible', montoCuota: precision(v.montoCuota, v.moneda), cantidadCuotas: v.cantidadCuotas, primerVencimiento: primerVencimientoPrestamo(v), cuotasPagadas: v.cuotasPagadas, tasaInteres: v.tasaInteres, cargos: precision(v.cargos || 0, v.moneda), moneda: v.moneda }))} /> : modal?.tipo === 'compraTarjeta' ? <ModalCompra compraSeleccionada={modal.datos} usuarioActual={usuarioActual} datosHogar={datosHogar} onClose={cerrar} onGuardado={() => { cerrar(); refrescar(); }}
       alGuardar={v => exigir(registrarCompraTarjetaOrg(espacioId, { deudaId: modal.datos.id, concepto: v.concepto, monto: v.monto }))} /> : modal?.tipo === 'pagoCuota' ? <ModalAbono pagoSeleccionado={modal.datos} onEditarMedioPago={item => abrir('medioPago', item)} usuarioActual={usuarioActual} datosHogar={datosHogar} monedaGlobal={modal.datos.maestra.moneda} onClose={cerrar} onGuardado={() => { cerrar(); refrescar(); }}
-      alGuardar={v => exigir(pagarCuotaDeudaOrg(espacioId, { idempotencia: clave(), cuotaId: v.cuota.id, importe: precision(v.monto, v.maestra.moneda) }))} /> : null;
+      alGuardar={v => exigir(pagarCuotaDeudaOrg(espacioId, { fecha: v.fecha, idempotencia: modal.idempotencia, cuotaId: v.cuota.id, importe: precision(v.monto, v.maestra.moneda) }))} /> : null;
   return <div className={`prototipo ${styles.aplicacion}`}>
     <Sidebar datosHogar={datosHogar} usuarioActual={usuarioActual} activeTab={pantalla} setActiveTab={navegar} secciones={SECCIONES_ORGANIZACION} selectorEspacio={selectorEspacio} onEditarPerfil={abrirModalPerfil} />
     <div className={styles.contenedor}>
@@ -534,7 +544,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
           () => actualizarPerfilOrg(espacioId, { nombre, apodo: perfilForm.apodo.trim(), fotoUrl: perfilForm.foto, fotoEspacioUrl: perfilForm.fotoOrg, cambiarFotoEspacio }), 'Perfil y organización actualizados');
         if (hecho) cerrar();
       }}><div className={styles.contexto}><Avatar nombre={perfilForm.nombre || actor} foto={perfilForm.foto} /><div className={styles.concepto}><p className={styles.nombre}>{perfilForm.nombre || actor} {perfilForm.apodo && <Estado tono="primary">{perfilForm.apodo}</Estado>}</p><p className={styles.secundario}>Integrante activo en {activo.nombre}</p></div></div><Field label="Nombre del usuario">{props => <Input {...props} value={perfilForm.nombre} onChange={e => setPerfilForm(f => ({ ...f, nombre: e.target.value }))} required maxLength={80} />}</Field><Field label="Apodo (aparece como etiqueta al lado del nombre)">{props => <Input {...props} value={perfilForm.apodo} onChange={e => setPerfilForm(f => ({ ...f, apodo: e.target.value }))} placeholder="Ej: @edi o Edi" maxLength={40} />}</Field><div className={styles.contexto}><label className={styles.actor}><Button type="button" variante="secondary" tamano="sm" onClick={() => document.getElementById('input-foto-usuario')?.click()}>Cambiar foto del usuario</Button><input id="input-foto-usuario" aria-label="Foto del usuario" type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) reducirImagen(f).then(foto => setPerfilForm(v => ({ ...v, foto }))).catch(avisarError); }} /></label>{rolActual === 'Admin' && <label className={styles.actor}><Button type="button" variante="secondary" tamano="sm" onClick={() => document.getElementById('input-foto-org')?.click()}>{`Cambiar foto de ${activo.nombre}`}</Button><input id="input-foto-org" aria-label={`Foto de la organización (${activo.nombre})`} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) reducirImagen(f).then(fotoOrg => setPerfilForm(v => ({ ...v, fotoOrg }))).catch(avisarError); }} /></label>}</div><div className={styles.acciones}><Button variante="secondary" onClick={cerrar}>Cancelar</Button><Button type="submit">Guardar perfil</Button></div></form></Modal>}
-    {modal?.tipo === 'debitarFijo' && <ModalDebitoFijo deuda={modal.datos} cajas={cajas} onClose={cerrar} onConfirmar={cotizacion => operar(v => v, () => debitarDeudaOrg(espacioId, { idempotencia: clave(), id: modal.datos.id, ...(cotizacion || {}) }), 'Débito registrado')} />}
+    {modal?.tipo === 'debitarFijo' && <ModalDebitoFijo deuda={modal.datos} cajas={cajas} onClose={cerrar} onConfirmar={cotizacion => operar(v => v, () => debitarDeudaOrg(espacioId, { idempotencia: modal.idempotencia, id: modal.datos.id, ...(cotizacion || {}) }), 'Débito registrado')} />}
     {modal && !['transferencia', 'reversion', 'editarMovimiento', 'editarPendiente', 'eliminarPendiente', 'cancelarPlanCobro', 'eliminarEvento', 'eliminarMiembro', 'archivarDeuda', 'perfil', 'deudaFinanciera', 'compraTarjeta', 'pagoCuota', 'pagoFijo', 'debitarFijo', 'medioPago', 'prevision', 'archivarPrevision', 'archivarProgramado', 'revocarInvitacion', 'renombrarOrganizacion', 'salirOrganizacion', 'cerrarCiclo', 'deshacerCierre'].includes(modal.tipo) && (modal.tipo === 'comprobante' ? <Modal titulo="Comprobante" onClose={cerrar} ancho="lg">{modal.datos.comprobanteId ? <VerComprobanteOrg espacioId={espacioId} adjuntoId={modal.datos.comprobanteId} previsualizar /> : modal.datos.comprobanteUrl || modal.datos.url ? <VerAdjuntoOperacionOrg documento={modal.datos} /> : <VistaPreviaComprobante documento={modal.datos} />}</Modal> : <FormulariosPrototipo demo={false} actor={usuarioActual} personas={personas} reposicion={reposicionModal} eventos={eventos} clientes={clientes} previsiones={vista.previsiones} gastos={movimientos.filter(m => m.tipo === 'Egreso')} tipo={modal.tipo} datos={modal.datos} cajas={cajas} invitacion={invitacion} onGuardar={guardar} onClose={cerrar} />)}
     {panelSuperadmin && <Modal titulo="Superadmin · Organizaciones" onClose={() => setPanelSuperadmin(false)} ancho="lg"><Suspense fallback={<p role="status">Cargando…</p>}><SuperadminOrganizaciones /></Suspense></Modal>}
     {asistente && <Modal titulo="Asistente IA" onClose={() => setAsistente(false)} ancho="lg"><Suspense fallback={<p role="status">Cargando…</p>}>

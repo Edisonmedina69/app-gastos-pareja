@@ -1,5 +1,9 @@
 # Migraciones
 
+## Fechas históricas (item74)
+
+`20261221120000_fechas_reales_historicos.sql` agrega fecha real a cobros, previsiones, fijos, débitos y cuotas; valida fechas, mantiene auditoría/permisos/comprobantes e incluye la fecha explícita en idempotencia. Conserva el vencimiento pagado del fijo en una tabla de auditoría independiente y agrega un índice para leer todo el historial con cursor. No modifica movimientos existentes. **Aplicada en producción el 03/12/2026**, según el registro de aplicación de abajo. Procedimiento y límites: [`docs/RELEASE_HISTORICOS_ITEM74.md`](../../docs/RELEASE_HISTORICOS_ITEM74.md); pruebas: `python3 supabase/tests/run_historicos.py`. El rollback bloquea si ya hay períodos auditados.
+
 Las migraciones hasta `20260804000024` son el **historial** de cambios que se aplicaron a mano en el SQL Editor de Supabase. Antes vivían sueltos en `supabase/*.sql` y en `docs/SQL_FASE_*.md`.
 
 La P0 `20261126120000_p0_aislamiento_espacios.sql` fue la primera migración nueva y ya está aplicada en producción. La etapa 1 `20261127120000_etapa1_membresias_compatibles.sql` agrega membresías compatibles; su aplicación requiere aprobación separada. Ambas tienen rollback en `../rollback/` y pruebas en `../tests/`.
@@ -7,6 +11,12 @@ La P0 `20261126120000_p0_aislamiento_espacios.sql` fue la primera migración nue
 - **Nombre:** `AAAAMMDDHHMMSS_descripcion.sql`. El timestamp (UTC) es la fecha del commit que agregó el script; así quedan en el orden en que se aplicaron. Cuando varios scripts entraron en el mismo commit, se separan por un segundo, en orden de dependencia.
 - **Nada se ejecutó** al moverlos. El contenido es el original, con una cabecera que indica el archivo de origen y el commit.
 - **Esquema vigente:** está en [`../schema.sql`](../schema.sql). El baseline se contrastó con el catálogo vivo en solo lectura el 27/11/2026; el archivo documenta el resultado de etapa 1, todavía no aplicada en producción. Las migraciones no se pueden reproducir desde cero: la primera menciona tablas anteriores al proyecto (`usuarios_espacios`, `metas_ahorro`).
+
+## Aplicación de carga histórica (item74)
+
+`20261221120000_fechas_reales_historicos.sql` se aplicó individualmente a ControlGastos el 03/12/2026 con autorización, antes de publicar el frontend. Versión real registrada: `20261221120000`, nombre `fechas_reales_historicos`; SHA-256 de la fuente y del SQL guardado: `f38f907414ca97223cf386f4dba15817204558ffd2bd0ad70c73a5d8b34acca5`. Los ocho cuerpos previos y diez posteriores coinciden byte por byte con Postgres 17 aislado; las 34 operaciones y 34 apuntes conservaron sus hashes. No reaplicar. Detalle y evidencia: [release item74](../../docs/RELEASE_HISTORICOS_ITEM74.md).
+
+Antes del merge se aplicó también `20261221120100_movimiento_fecha_local.sql`, versión `20261221120100`, para resolver fechas omitidas/nulas en Paraguay tanto en asiento como en hash, independientemente de la zona de la sesión SQL. SHA-256 de fuente/registro: `68666b73a891cc924ac9e2709da540e5fdf53933e4c0b8c1ee504ad9fdbbae45`. No reescribe la migración anterior ni movimientos existentes. La regresión completa suma 240 verificaciones SQL.
 
 ## ⚠️ Producción
 
