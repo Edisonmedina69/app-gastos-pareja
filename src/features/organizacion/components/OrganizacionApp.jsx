@@ -70,6 +70,23 @@ const subtitulos = {
   equipo: 'Tu gente y sus accesos, sin vueltas.',
 };
 const mesActual = () => new Date().toLocaleDateString('es-PY', { month: 'long', year: 'numeric' }).replace(' de ', ' ').replace(/^./, c => c.toUpperCase());
+function saludoOrganizacion(nombre) {
+  const partes = new Intl.DateTimeFormat('es-PY', {
+    timeZone: 'America/Asuncion',
+    hour: '2-digit',
+    hourCycle: 'h23',
+    weekday: 'long',
+  }).formatToParts(new Date());
+  const hora = Number(partes.find(parte => parte.type === 'hour')?.value ?? 12);
+  const dia = partes.find(parte => parte.type === 'weekday')?.value;
+  const momento = hora >= 5 && hora < 12 ? 'Buen día' : hora < 19 && hora >= 12 ? 'Buenas tardes' : 'Buenas noches';
+  const frase = dia === 'lunes'
+    ? 'Lunerooo, arrancamos con todo, che.'
+    : dia === 'viernes'
+      ? 'Viernesss, ya se siente el finde, che.'
+      : 'Todo en orden por acá, che.';
+  return { titulo: `${momento}, ${nombre}`, frase };
+}
 const clave = () => crypto.randomUUID();
 const precision = (importe, moneda) => moneda === 'PYG' ? Math.round(importe) : Math.round(importe * 100) / 100;
 
@@ -213,6 +230,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
 
   const { cajas, movimientos, clientes, eventos, roles, perfiles, actor, miembroPorClave, usuarioPorClave } = vista;
   const actual = SECCIONES_ORGANIZACION.find(s => s.id === pantalla);
+  const saludo = pantalla === 'inicio' ? saludoOrganizacion(activo.nombre) : null;
   const perfilActual = perfiles[actor] || { nombre: activo.perfil?.nombre || 'Integrante', apodo: '', foto: '' };
   const rolActual = roles[actor] || 'Solo ver';
   // Solo ver consulta sin acciones de carga: la interfaz no ofrece lo que el servidor rechazaría.
@@ -414,7 +432,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
       <header className={styles.breadcrumb}><div className={styles.ruta}><Building2 size={15} /><span>{activo.nombre}</span><span className={styles.separador}>/</span><span className={styles.actual}>{actual.label}</span></div><div className={styles.contexto}><EntradaRapida onGasto={() => abrir('gasto')} onIngreso={() => { navegar('ingresos'); abrir('cuentaCobrar'); }} onEvento={() => { navegar('eventos'); abrir('evento'); }} onNavegar={navegar} /><Button variante="secondary" tamano="sm" aria-label={temaOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} onClick={() => setTemaOscuro(t => !t)}>{temaOscuro ? 'Modo claro' : 'Modo oscuro'}</Button><div className={styles.soloEscritorio}>{notificaciones}</div></div></header>
       <main className={styles.principal}>
         {formularioDeuda || <>
-        <div className={styles.encabezado}><div><h1 className={styles.titulo}>{actual.label}</h1><p className={styles.subtitulo}>{subtitulos[pantalla]}</p></div><div className={styles.herramientas}>
+        <div className={styles.encabezado}><div><h1 className={styles.titulo}>{saludo?.titulo || actual.label}</h1><p className={styles.subtitulo}>{saludo?.frase || subtitulos[pantalla]}</p></div><div className={styles.herramientas}>
           {pantalla === 'inicio' ? <><Cotizacion moneda={moneda} /><Select aria-label="Moneda" className={styles.selectorCorto} value={moneda} onChange={e => setMoneda(e.target.value)}><option value="PYG"> PYG</option><option value="USD"> USD</option><option value="BRL"> BRL</option></Select>{!soloVer && <Button variante="secondary" onClick={() => setMagico(true)}><Sparkles size={16} />Gasto IA (Voz/Foto)</Button>}<Button variante="secondary" onClick={() => setAsistente(true)}><Bot size={16} />Asistente IA</Button>{esSuperadmin && <Button variante="secondary" onClick={() => setPanelSuperadmin(true)}><Building2 size={16} />Superadmin</Button>}{!soloVer && <Button onClick={() => abrir('gasto')}><Plus size={16} />Gasto rápido</Button>}</> : <span className={styles.secundario}>{mesActual()}</span>}
         </div></div>
         {pantalla === 'inicio' && <Inicio organizacion={{ cajas, movimientos, clientes, deudas: [], moneda, actor, perfiles, reposicionPorCaja: vista.reposicionPorCaja, porReponer: vista.porReponer, vencimientos: vista.vencimientos, reposicionDestacada: vista.reposicionDestacada, salud: vista.salud, hoy: new Date(), onTransferir: soloVer ? undefined : () => abrir('transferencia'), onNuevaCaja: soloVer ? undefined : () => abrir('caja'), onReponer: () => navegar('cuentas'), onNavegar: navegar }} />}
