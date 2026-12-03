@@ -454,9 +454,15 @@ export function adaptarPrevisiones(previsiones = [], vinculos = [], movimientos 
   const porPrevision = new Map();
   for (const v of vinculos || []) porPrevision.set(v.operacion_id, v.prevision_id);
   const consumo = new Map();
+  const consumoPorMes = new Map();
   for (const m of movimientos) {
     const prevision = porPrevision.get(m.id);
-    if (!prevision || m.anulado || m.tipo !== 'Egreso' || !m.fecha.startsWith(mes)) continue;
+    if (!prevision || m.anulado || m.tipo !== 'Egreso') continue;
+    const meses = consumoPorMes.get(prevision) || {};
+    const periodo = m.fecha.slice(0, 7);
+    meses[periodo] = (meses[periodo] || 0) + m.monto;
+    consumoPorMes.set(prevision, meses);
+    if (!m.fecha.startsWith(mes)) continue;
     consumo.set(prevision, (consumo.get(prevision) || 0) + m.monto);
   }
   return (previsiones || []).map(p => ({
@@ -464,6 +470,7 @@ export function adaptarPrevisiones(previsiones = [], vinculos = [], movimientos 
     responsable_usuario_id: p.responsable_usuario_id || null,
     para_quien: p.responsable_usuario_id ? clavePorUsuario[p.responsable_usuario_id] || 'Ex integrante' : 'Ambos',
     consumido: consumo.get(p.id) || 0,
+    consumidoPorMes: consumoPorMes.get(p.id) || {},
   }));
 }
 

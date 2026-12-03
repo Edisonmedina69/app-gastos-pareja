@@ -14,13 +14,13 @@ button.peligro, .peligro { color:var(--color-danger); background-color:oklch(fro
 .cargando { animation:girar 800ms linear infinite; }
 @keyframes girar { to { transform:rotate(360deg); } }
 .campo { display:flex; min-width:0; flex-direction:column; gap:calc(2 * var(--space)); }
-.label { display:block; font:500 .8125rem/1.5 var(--font-sans); color:var(--text-muted); }
+.label { display:block; font:600 1rem/1.5 var(--font-sans); color:var(--text-main); }
 .control { width:100%; min-height:44px; background:var(--bg-surface); box-shadow:var(--shadow-surface); border:1px solid var(--border-subtle); border-radius:var(--radius-base); padding:calc(3 * var(--space)); color:var(--text-main); font:400 1rem/1.5 var(--font-sans); outline:none; transition:border-color 150ms ease-out; }
 .control:focus { border-color:var(--accent); }
 .control:disabled { opacity:.45; }
 .control[aria-invalid=true] { border-color:var(--color-danger); }
 .control::placeholder { color:var(--text-muted); opacity:.7; }
-.ayuda { font-size:.75rem; color:var(--text-muted); }
+.ayuda { font-size:.875rem; line-height:1.5; color:var(--text-muted); }
 .error { color:var(--color-danger); }
 .superficie { min-width:0; background:var(--bg-surface); border-radius:var(--radius-base); padding:calc(5 * var(--space)); }
 .principal { background:var(--accent-soft); }

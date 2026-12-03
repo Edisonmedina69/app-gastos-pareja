@@ -2,7 +2,7 @@ import styles from './Controles.module.css';
 import { forwardRef, useId } from "react";
 import { cn } from "../lib/cn";
 
-/** Etiqueta en mayúsculas pequeñas, usada sobre cada campo. */
+/** Etiqueta visible y legible, usada sobre cada campo. */
 export function Label({ className, ...props }) {
   return <label className={cn(styles.label, className)} {...props} />;
 }

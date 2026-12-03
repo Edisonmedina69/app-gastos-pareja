@@ -1,3 +1,4 @@
+import { esDelMes } from '../lib/historicos';
 import styles from "./organizacion.module.css";
 import { Monto } from "../../../shared/ui/Monto";
 import PanelHistorialSalarial from '../../ingresos/components/PanelHistorialSalarial';
@@ -41,7 +42,7 @@ export default function IngresosOrganizacion({
   const [pestana, setPestana] = useState('clientes');
   const mensualidades = mensualidadesPorCobrar(clientes);
   const accionesCuenta = { onCobrar, onCancelarPlan, onEditarCuenta, onEliminarCuenta };
-  const ingresos = movimientos.filter(m => m.tipo === 'Ingreso');
+  const ingresos = movimientos.filter(m => m.tipo === 'Ingreso' && !m.anulado);
   const fijos = api?.programados || programados;
   const permisos = controlador?.datosHogar || datosHogar || {
     rol: 'miembro'
@@ -57,7 +58,7 @@ export default function IngresosOrganizacion({
     ? programados.filter(p => !p.cobradoEsteMes && calcularFechaCobroReal(p.dia_recurrencia, hoy.getMonth() + 1, hoy.getFullYear(), p.solo_dias_habiles, p.ajuste_dia_habil).fechaStr <= hoyTexto)
     : sueldosPendientesDeAcreditar(programados, ingresos, actor, hoy);
   return <div className={styles.pagina}>
-    <div className={styles.metricas}><Kpi titulo="Cobrado este mes" monto={<Monto valor={ingresos.reduce((s, m) => s + m.monto, 0)} />} detalle="Disponible en tus cajas" icon={ArrowDownLeft} tono="success" /><Kpi titulo="Por cobrar · Clientes" monto={<Monto valor={clientes.filter(c => c.estado !== 'Cobrado').reduce((s, c) => s + c.monto, 0)} />} detalle={detalleVencidas} icon={Clock3} tono="warning" /><Kpi titulo="Ingresos automáticos" monto={<Monto valor={programados.reduce((s, p) => s + p.monto, 0)} />} detalle={`${programados.length} programados · ${pendientes.length} por acreditar hoy`} icon={CalendarClock} /></div>
+    <div className={styles.metricas}><Kpi titulo="Cobrado este mes" monto={<Monto valor={ingresos.filter(m => esDelMes(m.fecha, hoy)).reduce((s, m) => s + m.monto, 0)} />} detalle="Disponible en tus cajas" icon={ArrowDownLeft} tono="success" /><Kpi titulo="Por cobrar · Clientes" monto={<Monto valor={clientes.filter(c => c.estado !== 'Cobrado').reduce((s, c) => s + c.monto, 0)} />} detalle={detalleVencidas} icon={Clock3} tono="warning" /><Kpi titulo="Ingresos automáticos" monto={<Monto valor={programados.reduce((s, p) => s + p.monto, 0)} />} detalle={`${programados.length} programados · ${pendientes.length} por acreditar hoy`} icon={CalendarClock} /></div>
     <div className={styles.barra}><SegmentedControl etiqueta="Ingresos" opciones={[{
         valor: 'clientes',
         etiqueta: 'Por cobrar'

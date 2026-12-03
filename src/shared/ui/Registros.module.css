@@ -2,7 +2,7 @@
 .formulario input:not([type=checkbox]),.formulario textarea { width:100%; min-height:44px; border:1px solid var(--border-subtle); border-radius:var(--radius-base); background:var(--bg-canvas); color:var(--text-main); padding:12px; font:400 1rem var(--font-sans); outline:none; }
 .formulario input:focus { border-color:var(--accent); }
 .formulario input[type=checkbox] { accent-color:var(--accent); width:18px; height:18px; }
-.formulario label,.etiqueta { display:block; margin-bottom:6px; font-size:.8125rem; font-weight:400; color:var(--text-muted); }
+.formulario label,.etiqueta { display:block; margin-bottom:6px; font-size:1rem; font-weight:600; color:var(--text-main); }
 .formulario button,.accion { display:inline-flex; min-height:44px; align-items:center; justify-content:center; gap:8px; padding:10px 14px; border-radius:var(--radius-base); color:var(--text-main); background:var(--bg-elevated); font:500 .8125rem var(--font-sans); border:1px solid transparent; cursor:pointer; }
 .formulario button[type=submit] { background:var(--accent); color:var(--text-on-accent); margin-inline-start:auto; }
 .formulario button[data-active=true] { color:var(--accent); background:var(--accent-soft); border-color:var(--border-subtle); }

@@ -11,6 +11,8 @@ import { insertarGastos } from '../../../../services/gastos.service';
 import { valoresInicialesPagoFijo } from '../../lib/formularios';
 import { FormPage } from '../../../../shared/ui/FormPage';
 import { obtenerCajaUsuario } from '../../../../shared/lib/cajas';
+import { FechaReal } from '../../../../shared/ui/FechaReal';
+import { fechaLocal } from '../../../organizacion/lib/adaptadores';
 
 /** Registra el pago real del mes de un gasto fijo. */
 export default function ModalPagarFijo({
@@ -33,6 +35,7 @@ export default function ModalPagarFijo({
   // Organización (alGuardar): el pago sale de una caja; por defecto, la del usuario.
   const [cajaPago, setCajaPago] = useState(() => obtenerCajaUsuario(cajas, usuarioActual) || cajas?.[0]?.id || '');
   const [guardando, setGuardando] = useState(false);
+  const [fecha, setFecha] = useState(fechaLocal);
   const registrarPagoGastoFijo = async e => {
     e.preventDefault();
     const montoLimpio = desformatearInput(pagarMontoFormateado);
@@ -42,7 +45,7 @@ export default function ModalPagarFijo({
     setGuardando(true);
     try {
       if (alGuardar) {
-        await alGuardar({ monto: montoLimpio, medio: pagarMedioPago, cajaId: cajaPago || null });
+        await alGuardar({ fecha, monto: montoLimpio, medio: pagarMedioPago, cajaId: cajaPago || null });
         toast.success("¡Pago registrado y guardado! ", { id: toastId });
         onGuardado();
         return;
@@ -84,17 +87,18 @@ export default function ModalPagarFijo({
       </h2>
       <p className={styles.texto}>{gastoFijoAPagar.concepto}</p>
       <form onSubmit={registrarPagoGastoFijo} className={styles.formulario}>
+        {alGuardar && <><FechaReal value={fecha} onChange={e => setFecha(e.target.value)} /><p className={styles.texto}>Vencimiento del período a pagar: {gastoFijoAPagar.vencimiento || gastoFijoAPagar.fecha_vencimiento}. Para otro período, revisá el siguiente vencimiento después de guardar.</p></>}
         <div className={styles.campo}>
-          <label className={styles.etiqueta}>Monto Real a Pagar (Factura)</label>
+          <label htmlFor="pago-fijo-monto" className={styles.etiqueta}>Monto real de la factura</label>
           <div>
-            <input type="text" aria-label="Monto real a pagar" value={pagarMontoFormateado} onChange={e => setPagarMontoFormateado(formatarInput(e.target.value))} placeholder="0" required className={styles.control} />
+            <input id="pago-fijo-monto" type="text" value={pagarMontoFormateado} onChange={e => setPagarMontoFormateado(formatarInput(e.target.value))} placeholder="0" required className={styles.control} />
             <span>{pagarMoneda}</span>
           </div>
         </div>
 
         {alGuardar && <div className={styles.campo}>
-          <label htmlFor="pago-fijo-caja" className={styles.etiqueta}>Caja de pago</label>
-          <Select id="pago-fijo-caja" aria-label="Caja de pago" value={cajaPago} onChange={e => setCajaPago(e.target.value)} required>
+          <label id="pago-fijo-caja-label" htmlFor="pago-fijo-caja" className={styles.etiqueta}>Caja de pago</label>
+          <Select id="pago-fijo-caja" aria-labelledby="pago-fijo-caja-label" value={cajaPago} onChange={e => setCajaPago(e.target.value)} required>
             {(cajas || []).map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
           </Select>
         </div>}
@@ -127,8 +131,8 @@ export default function ModalPagarFijo({
 
         {/* ── MEDIO DE PAGO ── */}
         <div className={styles.campo}>
-          <label className={styles.etiqueta}>Medio de Pago</label>
-          <SelectorCatalogo grupo="medio_pago" aria-label="Medio de pago" value={pagarMedioPago} onChange={e => setPagarMedioPago(e.target.value)} />
+          <label id="pago-fijo-medio-label" htmlFor="pago-fijo-medio" className={styles.etiqueta}>Medio de pago</label>
+          <SelectorCatalogo id="pago-fijo-medio" aria-labelledby="pago-fijo-medio-label" grupo="medio_pago" value={pagarMedioPago} onChange={e => setPagarMedioPago(e.target.value)} />
         </div>
 
         {/* ── DATOS DE CUENTA GUARDADOS (con opción de copiar) ── */}

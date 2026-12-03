@@ -1,0 +1,15 @@
+OK: 92 verificaciones de organización e históricos
+OK: regresión org_fijos_test.sql (24 verificaciones)
+OK: regresión org_previsiones_test.sql (25 verificaciones)
+OK: regresión org_tarjetas_test.sql (36 verificaciones)
+OK: regresión org_prestamos_test.sql (41 verificaciones)
+OK: regresión deuda_usd_comprobante_test.sql (18 verificaciones)
+OK: rollback restaura esquema anterior y migración reaplica correctamente
+OK: rollback bloqueado con períodos registrados; datos conservados
+
+Lint: OK
+JavaScript: 125/125 pruebas OK
+Build: OK (avisos Browserslist y chunk >500 kB)
+Visual: 10 escenarios a 390 y 1440 px, 14 capturas, sin desbordes, errores JS ni solicitudes externas
+Detector impeccable: []
+Diff: git diff --check OK

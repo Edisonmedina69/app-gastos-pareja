@@ -1,0 +1,45 @@
+ M .github/workflows/ci.yml
+ M src/features/deudas/components/modales/ModalAbono.jsx
+ M src/features/deudas/components/modales/ModalDebitoFijo.jsx
+ M src/features/deudas/components/modales/ModalPagarFijo.jsx
+ M src/features/organizacion/components/IngresosOrganizacion.jsx
+ M src/features/organizacion/components/InicioOrganizacion.jsx
+ M src/features/organizacion/components/OrganizacionApp.jsx
+ M src/features/organizacion/lib/adaptadores.js
+ M src/prototypes/FormulariosPrototipo.jsx
+ M src/prototypes/FormulariosPrototipo.module.css
+ M src/services/organizacion.service.js
+ M src/shared/ui/Controles.module.css
+ M src/shared/ui/Field.jsx
+ M src/shared/ui/Registros.module.css
+ M supabase/migrations/README.md
+ M supabase/schema.sql
+?? docs/HANDOFF_HISTORICOS_ITEM74.md
+?? docs/RELEASE_HISTORICOS_ITEM74.md
+?? docs/qa/historicos/cobro-1440.png
+?? docs/qa/historicos/cobro-390.png
+?? docs/qa/historicos/cobro-comprobante-1440.png
+?? docs/qa/historicos/cobro-comprobante-390.png
+?? docs/qa/historicos/cuota-1440.png
+?? docs/qa/historicos/cuota-390.png
+?? docs/qa/historicos/debito-1440.png
+?? docs/qa/historicos/debito-390.png
+?? docs/qa/historicos/estado-diff.txt
+?? docs/qa/historicos/fijo-1440.png
+?? docs/qa/historicos/fijo-390.png
+?? docs/qa/historicos/gasto-1440.png
+?? docs/qa/historicos/gasto-390.png
+?? docs/qa/historicos/gasto-comprobante-1440.png
+?? docs/qa/historicos/gasto-comprobante-390.png
+?? docs/qa/historicos/resultados.txt
+?? docs/qa/historicos/validacion.json
+?? qa/historicos-check.mjs
+?? qa/historicos.html
+?? qa/historicos.jsx
+?? src/features/organizacion/lib/historicos.js
+?? src/features/organizacion/lib/historicos.test.js
+?? src/shared/ui/FechaReal.jsx
+?? supabase/migrations/20261221120000_fechas_reales_historicos.sql
+?? supabase/rollback/20261221120000_fechas_reales_historicos.down.sql
+?? supabase/tests/historicos_test.sql
+?? supabase/tests/run_historicos.py
