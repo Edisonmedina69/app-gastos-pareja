@@ -24,6 +24,13 @@ export default defineConfig(({ mode }) => ({
         return `export const semillasCatalogos = ${JSON.stringify(filas)};`;
       }
       const path = id.split('?')[0];
+      // Auth, contexto y servicios reales sobre un SDK sintético sin transporte de red.
+      if (mode.startsWith('foco') && path.startsWith(root + 'src/')) {
+        const anterior = mode === 'foco-antes' && /\.(jsx?|css)$/.test(path);
+        const fuente = anterior ? execFileSync('git', ['show', `83d1d626583fdeb0bdd30d48126f615826fce468:${path.slice(root.length)}`], { cwd: root, encoding: 'utf8' }) : null;
+        if (path.endsWith('/src/services/supabaseClient.js')) return (fuente ?? readFileSync(path, 'utf8')).replace('from "@supabase/supabase-js"', `from "/qa/${mode === 'foco-auth' ? 'foco-auth-sdk' : 'foco-sdk'}.js"`);
+        return fuente;
+      }
       if (path.endsWith('/src/services/catalogos.service.js')) return `export { listarCatalogosSistema, obtenerClaveContextoCatalogos, escucharContextoCatalogos } from '/qa/catalogos.service.js';`;
       if (path.endsWith('/src/features/espacios/hooks/useEspacios.js')) return `export { useEspacios } from '/qa/hogar.jsx'`;
       if (path.endsWith('/src/features/hogar/hooks/useHogar.js')) return `export { useHogar } from '/qa/hogar.jsx'`;
@@ -46,5 +53,11 @@ export default defineConfig(({ mode }) => ({
       }
     },
   }, react()],
-  server: { host: '127.0.0.1' },
+  define: mode === 'foco-auth' ? {
+    'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('http://127.0.0.1:5178'),
+    'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('local-auth-qa-public'),
+  } : {},
+  server: { host: '127.0.0.1', ...(mode === 'foco-auth' ? {
+    proxy: { '/auth/v1': { target: 'http://127.0.0.1:55881', rewrite: path => path.replace(/^\/auth\/v1/, '') } },
+  } : {}) },
 }));

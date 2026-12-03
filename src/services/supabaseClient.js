@@ -21,14 +21,20 @@ const avisarContexto = () => oyentesContexto.forEach(fn => fn());
 /** Clave opaca sin JWT ni credenciales; cambia al cerrar/reabrir sesión o cambiar espacio. */
 export const obtenerClaveContextoCliente = () => `${generacionSesion}:${generacion}:${espacioEsperado || ''}`;
 export function escucharContextoCliente(fn) { oyentesContexto.add(fn); return () => oyentesContexto.delete(fn); }
-cliente.auth.onAuthStateChange(() => {
+let usuarioSesion = null;
+cliente.auth.onAuthStateChange((evento, session) => {
+  const usuario = session?.user.id || null;
+  if (evento !== 'SIGNED_OUT' && usuario === usuarioSesion) return;
+  usuarioSesion = usuario;
   generacionSesion += 1;
+  establecerContextoEspacio(null);
   // El callback de Auth no consulta APIs dentro del lock de sesión.
   queueMicrotask(avisarContexto);
 });
 
 /** Solo memoria: el servidor siempre vuelve a validar sesión y membresía. */
 export function establecerContextoEspacio(id) {
+  if (espacioEsperado === id) return;
   espacioEsperado = id;
   generacion += 1;
   avisarContexto();

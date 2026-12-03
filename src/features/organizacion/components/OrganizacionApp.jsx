@@ -52,7 +52,7 @@ import {
   listarCajasOrg, listarMovimientosCajaOrg, listarEquipoOrg, obtenerFotoEspacioOrg, listarCuentasPorCobrarOrg, listarDeudasOrg, listarDebitosDeudasOrg,
   listarEventosOrg, listarParticipantesEventosOrg, listarGastosEventosOrg, actualizarPerfilOrg, crearCajaOrg, registrarMovimientoCajaOrg,
   guardarCuentaPorCobrarOrg, crearPlanCobroOrg, cancelarPlanCobroOrg, eliminarCuentaPorCobrarOrg, cobrarCuentaPorCobrarOrg, cobrarMesesCuentaPorCobrarOrg, guardarDeudaOrg, debitarDeudaOrg, pagarDeudaOrg, archivarDeudaOrg, reponerDeudaOrg,
-  confirmarRecepcionDeudaOrg, crearEventoOrg, registrarGastoEventoOrg, editarGastoEventoOrg, aprobarGastosEventoOrg,
+  puedeReponerDeudaOrg, confirmarRecepcionDeudaOrg, crearEventoOrg, registrarGastoEventoOrg, editarGastoEventoOrg, aprobarGastosEventoOrg,
   transferirGastosEventoOrg, eliminarEventoOrg, ajustarMovimientoCajaOrg,
   listarCuotasDeudasOrg, listarComprasTarjetaOrg, listarPagosDeudasOrg, guardarTarjetaOrg, registrarCompraTarjetaOrg,
   ajustarCompraTarjetaOrg, pagarCuotaDeudaOrg, cerrarCicloTarjetaOrg, cerrarCiclosVencidosOrg, deshacerCierreTarjetaOrg, guardarPrestamoOrg, actualizarMedioPagoDeudaOrg,
@@ -150,6 +150,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
       listarIngresosProgramadosOrg(espacioId), listarAcreditacionesOrg(espacioId), listarHistorialSalariosOrg(espacioId),
       listarAvisosOrg(espacioId), listarLecturasAvisosOrg(espacioId), listarInvitaciones(espacioId), listarComprobantesOperacionesOrg(espacioId),
       listarDebitosDeudasOrg(espacioId),
+      puedeReponerDeudaOrg(espacioId),
     ]);
     const fallo = r.find(x => x?.error)?.error;
     if (fallo) throw fallo;
@@ -160,7 +161,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
     return construirVistaOrganizacion({ cotizaciones, equipo, cajas, movimientos, cuentasPorCobrar, deudas, eventos, participantes, gastosEventos, fotoEspacio: r[8].data,
       cuotasDeudas: r[9].data || [], comprasTarjeta: r[10].data || [], pagosDeudas: r[11].data || [], previsiones: r[12].data || [], gastosPrevision: r[13].data || [],
       ingresosProgramados: r[14].data || [], acreditaciones: r[15].data || [], historialSalarios: r[16].data || [],
-      avisos: r[17].data || [], lecturasAvisos: r[18].data || [], invitaciones: r[19].data || [], comprobantesOperaciones: r[20].data || [], deudaDebitos: r[21].data || [] }, usuarioId);
+      avisos: r[17].data || [], lecturasAvisos: r[18].data || [], invitaciones: r[19].data || [], comprobantesOperaciones: r[20].data || [], deudaDebitos: r[21].data || [], puedeReponer: r[22].data === true }, usuarioId);
   }, [espacioId, usuarioId]);
 
   useEffect(() => {
@@ -240,7 +241,10 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
   const usuarioActual = { id: usuarioId, nombre: perfilActual.nombre, apodo: perfilActual.apodo, foto: perfilActual.foto };
   const personas = Object.keys(roles);
   const cajaDe = id => cajas.find(c => c.id === id);
-  const abrir = (tipo, datos) => setModal({ tipo, datos, idempotencia: clave() });
+  const abrir = (tipo, datos) => {
+    if (tipo === 'reponer' && (!vista.puedeReponer || !cajas.some(c => c.principal) || datos?.estado !== 'Pendiente')) return;
+    setModal({ tipo, datos, idempotencia: clave() });
+  };
   const cerrar = () => setModal(null);
   function navegar(id) {
     setPantalla(id);
@@ -269,6 +273,14 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
   }
 
   async function guardar(tipo, valores, archivo = null) {
+    const esVigente = vigenciaContexto();
+    if (tipo === 'reponer') {
+      // Revalidar antes de subir el adjunto: los permisos pueden haber cambiado con el modal abierto.
+      const permiso = await puedeReponerDeudaOrg(espacioId);
+      if (!esVigente()) return;
+      if (permiso.error) { avisarError(permiso.error); return; }
+      if (permiso.data !== true) { toast.error('Necesitás permiso de pagos de cuentas para reponer desde la Caja Principal. Pedí a un administrador que revise tu acceso.'); return; }
+    }
     const fecha = valores.get('fechaReal') || fechaLocal();
     const monto = Number(valores.get('monto'));
     const cajaId = valores.get('caja') || obtenerCajaUsuario(cajas, usuarioActual);
@@ -286,6 +298,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
         rutaAdjunto = previo.ruta;
       } else {
         rutaAdjunto = await subirAdjuntoOperacionOrg(espacioId, archivo, eventoAdjunto);
+        if (!esVigente()) return;
         adjuntoEnCurso.current = { clave: modal.idempotencia, archivo, evento: eventoAdjunto, ruta: rutaAdjunto };
       }
     }
@@ -350,7 +363,7 @@ export default function OrganizacionApp({ activo, session, espacios = [], onSele
     } else if (tipo === 'reponer') {
       const r = modal.datos;
       hecho = await operar(v => ({ ...v, reposiciones: v.reposiciones.map(x => x.id === r.id ? { ...x, estado: 'Enviado' } : x) }),
-        () => reponerDeudaOrg(espacioId, { idempotencia: clave(), id: r.id, medio: valores.get('medio'), comprobante: comprobanteGuardado }), 'Reposición enviada');
+        () => reponerDeudaOrg(espacioId, { idempotencia: modal.idempotencia, id: r.id, medio: valores.get('medio'), comprobante: comprobanteGuardado }), 'Reposición enviada');
     } else if (tipo === 'evento') {
       const involucrados = valores.getAll('integrantes');
       hecho = await operar(v => ({ ...v, eventos: [...v.eventos, { id: clave(), nombre: valores.get('nombre'), tipo: valores.get('tipo'), fecha: valores.get('fecha'), involucrados, gastos: [] }] }),

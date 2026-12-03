@@ -9,11 +9,17 @@ export function useEspacios() {
   const secuencia = useRef(0);
   const canal = useRef(null);
   const sesionActual = useRef(null);
+  const usuarioCargado = useRef(null);
 
   const cargar = useCallback(async (session, eleccion) => {
     const numero = ++secuencia.current;
-    fijarContextoEspacio(null);
-    setEstado(s => ({ ...s, session, activo: null, cargando: true, error: '' }));
+    // La revalidación conserva el árbol y su borrador en memoria. Un cambio de identidad no.
+    const reemplazar = Boolean(eleccion) || !session || usuarioCargado.current !== session.user.id;
+    if (reemplazar) {
+      fijarContextoEspacio(null);
+      usuarioCargado.current = null;
+      setEstado({ session, espacios: [], activo: null, cargando: true, error: '' });
+    }
     try {
       if (!session) {
         if (numero === secuencia.current) setEstado({ session: null, espacios: [], activo: null, cargando: false, error: '' });
@@ -41,26 +47,43 @@ export function useEspacios() {
       }
       if (numero !== secuencia.current) return false;
       fijarContextoEspacio(activo?.id || null);
+      usuarioCargado.current = session.user.id;
       setEstado({ session, espacios, activo, cargando: false, error: '' });
       return true;
     } catch (e) {
-      if (numero === secuencia.current) setEstado(s => ({ ...s, activo: null, cargando: false, error: formatearErrorAmigable(e) }));
+      if (numero === secuencia.current) {
+        // Fallos transitorios conservan el borrador; autorización revocada falla cerrada.
+        const sinAcceso = ['42501', 'PGRST301', 'PGRST302', 'PGRST303'].includes(e.code) || e.status === 401 || e.status === 403;
+        if (sinAcceso) { fijarContextoEspacio(null); usuarioCargado.current = null; }
+        setEstado(s => ({ ...s, activo: reemplazar || sinAcceso ? null : s.activo, cargando: false, error: formatearErrorAmigable(e) }));
+      }
       return false;
     }
   }, []);
 
   useEffect(() => {
     let vigente = true;
-    const actualizar = session => {
+    let eventoSesion = 0;
+    const actualizar = (session, diferir = false) => {
       if (!vigente) return;
+      const evento = ++eventoSesion;
+      const cambioIdentidad = sesionActual.current?.user.id !== session?.user.id;
       sesionActual.current = session;
-      cargar(session);
+      if (cambioIdentidad || !session) {
+        secuencia.current += 1;
+        usuarioCargado.current = null;
+        fijarContextoEspacio(null);
+        setEstado({ session, espacios: [], activo: null, cargando: Boolean(session), error: '' });
+      }
+      const ejecutar = () => { if (vigente && evento === eventoSesion) cargar(session); };
+      if (diferir) setTimeout(ejecutar, 0);
+      else ejecutar();
     };
-    obtenerSesion().then(({ data }) => actualizar(data.session));
+    obtenerSesion().then(({ data }) => { if (!eventoSesion) actualizar(data.session); });
     const { data: { subscription } } = escucharCambiosSesion((evento, session) => {
       // No hacer llamadas Supabase dentro del lock de onAuthStateChange.
-      if (evento !== 'TOKEN_REFRESHED') setTimeout(() => actualizar(session), 0);
-      else sesionActual.current = session;
+      if (evento === 'TOKEN_REFRESHED' && session?.user.id === sesionActual.current?.user.id) sesionActual.current = session;
+      else actualizar(session, true);
     });
     canal.current = new BroadcastChannel('nandefinanza-espacio');
     canal.current.onmessage = ({ data }) => {

@@ -1,0 +1,59 @@
+{
+  "auth": "GoTrue v2.198.0 + supabase-js real, local y efímero",
+  "finanzas": "Fixture sintética; permisos SQL se validan aparte",
+  "browser": "147.0.7727.116",
+  "headed": true,
+  "visibilidadConOtraPaginaActiva": "visible",
+  "checks": [
+    "Cambio entre páginas conserva borrador; Chrome informa visible en ambas (límite)",
+    "SIGNED_IN del proveedor real para la misma identidad conserva borrador",
+    "Renovación HTTP real del token conserva borrador y catálogo",
+    "Logout real descarta borrador/archivo e invalida contexto en ambas pestañas",
+    "Login de otra identidad real no recupera el borrador anterior",
+    "Cambio directo de identidad real descarta borrador y generación",
+    "Cambio de espacio descarta borrador (retorno o BroadcastChannel real)"
+  ],
+  "authHTTP": [
+    {
+      "path": "/auth/v1/signup",
+      "grant": null,
+      "status": 200
+    },
+    {
+      "path": "/auth/v1/signup",
+      "grant": null,
+      "status": 200
+    },
+    {
+      "path": "/auth/v1/token",
+      "grant": "password",
+      "status": 200
+    },
+    {
+      "path": "/auth/v1/token",
+      "grant": "password",
+      "status": 200
+    },
+    {
+      "path": "/auth/v1/token",
+      "grant": "refresh_token",
+      "status": 200
+    },
+    {
+      "path": "/auth/v1/logout",
+      "grant": null,
+      "status": 204
+    },
+    {
+      "path": "/auth/v1/token",
+      "grant": "password",
+      "status": 200
+    },
+    {
+      "path": "/auth/v1/token",
+      "grant": "password",
+      "status": 200
+    }
+  ],
+  "errores": []
+}

@@ -1,0 +1,27 @@
+{
+  "aislado": true,
+  "results": [
+    {
+      "width": 390,
+      "oculto": "visible",
+      "camposYArchivoConservados": true,
+      "catalogoConservado": true,
+      "cajaOrigen": "Caja Fernando",
+      "permisoExplicado": true,
+      "overflow": false,
+      "errores": [],
+      "externas": []
+    },
+    {
+      "width": 1440,
+      "oculto": "visible",
+      "camposYArchivoConservados": true,
+      "catalogoConservado": true,
+      "cajaOrigen": "Caja Fernando",
+      "permisoExplicado": true,
+      "overflow": false,
+      "errores": [],
+      "externas": []
+    }
+  ]
+}

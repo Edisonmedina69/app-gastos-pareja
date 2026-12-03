@@ -49,6 +49,8 @@ export const listarDebitosDeudasOrg = espacioId => supabase.from('org_deuda_debi
 export const pagarDeudaOrg = (espacioId, { idempotencia, id, cuentaId = null, medio = null, comprobante = null, tasaBase = null, importe = null, fecha = null }) =>
   supabase.rpc('pagar_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_cuenta_id: cuentaId, p_medio_codigo: medio, p_comprobante_nro: comprobante || null, p_tasa_base: tasaBase, p_importe: importe, p_fecha_efectiva: fecha });
 export const archivarDeudaOrg = (espacioId, id) => supabase.rpc('archivar_deuda_org', { p_espacio_id_esperado: espacioId, p_id: id });
+// La misma autorización efectiva que verifica reponer_deuda_org; nunca inferirla del rol.
+export const puedeReponerDeudaOrg = espacioId => supabase.rpc('tiene_permiso', { p_espacio_id: espacioId, p_recurso: 'cuentas', p_accion: 'pagar' });
 export const reponerDeudaOrg = (espacioId, { idempotencia, id, medio = 'transferencia', comprobante = null }) =>
   supabase.rpc('reponer_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id, p_medio_codigo: medio, p_comprobante_nro: comprobante || null });
 export const confirmarRecepcionDeudaOrg = (espacioId, { idempotencia, id }) => supabase.rpc('confirmar_recepcion_deuda_org', { p_espacio_id_esperado: espacioId, p_idempotencia: idempotencia, p_id: id });

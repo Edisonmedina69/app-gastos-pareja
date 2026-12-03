@@ -280,6 +280,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
     fechaTexto: fechaCorta(r.fecha),
     detalle: 'Débito automático',
     puedeRecibir: cajas.find(c => c.id === r.cajaId)?.responsable_id === usuarioId,
+    puedeReponer: raw.puedeReponer === true && cajas.some(c => c.principal),
   }));
   const mes = hoy.slice(0, 7);
   // Gastos fijos: deudas sin tipo financiero (las tarjetas y los préstamos tienen su propia tarjeta).
@@ -299,7 +300,7 @@ export function construirVistaOrganizacion(raw, usuarioId, hoy = fechaLocal()) {
   const vencidas = clientes.filter(c => c.estado === 'Vencido').length;
   const ingresosProgramados = adaptarIngresosProgramados(raw.ingresosProgramados, raw.acreditaciones, raw.historialSalarios, movimientos, cajas, equipo.clavePorUsuario, hoy);
   return {
-    ...equipo, actor, cajas, movimientos, clientes, eventos, reposiciones, porReponer,
+    ...equipo, actor, cajas, movimientos, clientes, eventos, reposiciones, porReponer, puedeReponer: raw.puedeReponer === true,
     reposicionPorCaja: Object.fromEntries(reposiciones.filter(r => r.estado !== 'Recibido').map(r => [r.cajaId, r.estado])),
     // En tarjetas vence el saldo del ciclo abierto (no la línea); sin saldo no hay vencimiento.
     vencimientos: proximosVencimientos(raw.deudas.flatMap(d => {

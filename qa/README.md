@@ -79,3 +79,67 @@ El script guarda 24 capturas completas: Dashboard anterior/actual, gasto manual
 anterior/actual, Libro Mayor y deuda con opciones avanzadas, a los cuatro anchos.
 Comprueba fechas no vacías, ancho fluido, ausencia de scroll horizontal, errores
 de consola y peticiones externas. El recibo guarda locale y zona horaria.
+
+## Regresión de foco, sesión y reposición
+
+`foco` conserva App, useEspacios, cliente/contexto, servicios y formularios reales;
+sustituye únicamente el SDK de Supabase por `foco-sdk.js`, sin transporte de red.
+Las acreditaciones/avisos automáticos también se resuelven en memoria sintética.
+No necesita `.env` ni cuentas. `foco-antes` reproduce las fuentes del merge
+`83d1d626583fdeb0bdd30d48126f615826fce468` con el mismo SDK aislado.
+
+```bash
+npx vite --config qa/vite.config.js --mode foco --port 5178 --strictPort
+npx vite --config qa/vite.config.js --mode foco-antes --port 5179 --strictPort
+node qa/foco-check.mjs
+QA_BASE=http://127.0.0.1:5179 QA_ANTES=1 node qa/foco-check.mjs
+```
+
+El runner usa `ORCA_CLI_COMMAND`, crea/cierra su pestaña y registra resultados en
+`docs/qa/foco-reposicion/`. Ejercita retorno visible, SIGNED_IN/TOKEN_REFRESHED,
+conservación del nodo/archivo, logout/cambio de identidad/organización, baja y
+revocación, permisos efectivos y reintento con comprobante e idempotencia.
+Orca fija `visibilityState=visible`: el retorno se dispara por evento DOM.
+
+Si Orca no dibuja cuadros, el fallback documentado usa las mismas fuentes:
+
+```bash
+PLAYWRIGHT_MODULE=file:///tmp/gastos-playwright/node_modules/playwright/index.mjs \
+CHROMIUM_EXECUTABLE="$HOME/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell" \
+node qa/foco-visual.mjs
+```
+
+Genera seis capturas a 390/1440 px y prueba valores de campos, catálogo no
+predeterminado y PDF adjunto, sin solicitudes externas. Alterna dos páginas;
+Chromium headless las mantiene visibles, por lo que también simula hidden/visible
+mediante eventos DOM reales. No reemplaza una prueba manual con Auth real en staging.
+Los permisos, caja origen, archivo privado y aislamiento reales de SQL se prueban con
+`python3 supabase/tests/run_historicos.py`, que incorpora `reposicion_permisos_test.sql`
+en un contenedor efímero sin red y revierte todas las fixtures.
+
+### Auth real aislado
+
+Con Docker, las imágenes `postgres:17` y
+`public.ecr.aws/supabase/gotrue:v2.198.0` ya disponibles, Playwright temporal y
+Chrome con pantalla (`DISPLAY`), se puede verificar Auth sin credenciales externas:
+
+```bash
+PLAYWRIGHT_MODULE=file:///tmp/gastos-playwright/node_modules/playwright/index.mjs \
+python3 qa/foco-auth-local.py
+```
+
+El runner crea y elimina Postgres/GoTrue locales, usuarios ficticios y secretos
+efímeros; no descarga imágenes ni instala dependencias. Usa puertos 5178 y 55881
+solo en loopback, red Docker propia sin masquerade y correo noop. El modo
+`foco-auth` conserva el SDK y proveedor Auth reales; consultas financieras,
+archivos y permisos de UI siguen siendo fixtures sintéticas. Las reglas SQL
+se prueban aparte con el runner anterior. No equivale a un E2E financiero en
+staging remoto o producción.
+
+`foco-auth-check.mjs` desactiva la emulación de foco de Playwright e intenta observar
+hidden/visible reales, sin redefinir `visibilityState` ni disparar esos eventos.
+Si Chrome conserva ambas páginas visibles, lo registra como límite de evidencia;
+el cambio de espacio se comprueba mediante BroadcastChannel real.
+Comprueba borrador/PDF/catálogo, SIGNED_IN, renovación HTTP del token, logout
+entre pestañas, cambio directo de identidad y cambio de espacio. La evidencia
+se guarda en `docs/qa/foco-reposicion/auth-real-local.{json,png}`, sin tokens.
