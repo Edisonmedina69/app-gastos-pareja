@@ -2,7 +2,7 @@
   "base": "http://127.0.0.1:5180",
   "anterior": false,
   "baseCommit": "83d1d626583fdeb0bdd30d48126f615826fce468",
-  "page": "a06a8a29-a96b-4ae5-9490-8cabd1587460",
+  "page": "e832209c-5339-4725-b0a7-49ac08ecb9fb",
   "checks": [
     "visibilitychange/focus conserva el mismo nodo, campo, archivo y generación durante la lectura",
     "SIGNED_IN de la misma identidad conserva el borrador",
@@ -16,6 +16,9 @@
     "membresía ausente en revalidación descarta borrador",
     "miembro sin cuentas/pagar ve explicación y no puede iniciar reposición",
     "admin con permiso efectivo revocado tampoco puede reponer",
+    "lectura sin permiso no ofrece reposición",
+    "lectura con permiso efectivo explícito puede iniciar reposición",
+    "lectura con permiso efectivo envía reposición sin habilitar otras acciones por rol",
     "miembro con permiso efectivo concedido sí puede reponer",
     "revocación con modal abierto no sube adjunto ni llama RPC y conserva el comprobante",
     "rechazo RPC conserva formulario y archivo",

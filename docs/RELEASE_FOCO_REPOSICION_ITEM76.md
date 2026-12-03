@@ -22,7 +22,13 @@ la autoridad final. El reintento conserva clave y subida; la caja de salida es
 la principal. La captura original no identifica el permiso efectivo del actor
 productivo: no justifica conceder permisos ni cambiar políticas.
 
-La revisión crítica del diff no encontró un bloqueo material. `main` seguía en
+El contraste final detectó un filtro adicional por plantilla: «Solo ver» ocultaba
+la reposición incluso con `cuentas/pagar` explícitamente concedido. SQL ya permite
+esa delegación. El PR complementario permite iniciar/enviar la reposición con ese
+permiso, sin habilitar Recibido ni las otras acciones filtradas por rol. Agrega
+casos positivos y de revocación tanto en UI como en SQL, sin cambiar reglas.
+
+`main` seguía en
 `83d1d626583fdeb0bdd30d48126f615826fce468` durante la validación; antes del merge
 se vuelve a contrastar. No hay migraciones nuevas que aplicar ni se reaplican
 las antiguas.
@@ -30,11 +36,11 @@ las antiguas.
 ## Evidencia adicional del release
 
 - Lint, **125 pruebas JS**, build y `git diff --check` correctos.
-- **252 comprobaciones SQL** (108+24+25+36+41+18), rollback exacto,
+- **255 comprobaciones SQL** (111+24+25+36+41+18), rollback exacto,
   reaplicación y bloqueo del rollback con períodos auditados, en Postgres efímero
-  sin red. Las doce verificaciones de reposición cubren permiso efectivo,
+  sin red. Las quince verificaciones de reposición cubren permiso efectivo,
   rechazo exacto 42501, caja principal, archivo propio, idempotencia y aislamiento.
-- Se volvieron a ejecutar las **17 regresiones de navegador Orca** sobre los
+- Se volvieron a ejecutar las **20 regresiones de navegador Orca** sobre los
   componentes y servicios reales con SDK sintético. Se conservan las cuatro
   reproducciones del comportamiento anterior y las seis capturas a 390/1440 px
   de la preparación inicial. [Resultados](qa/foco-reposicion/validacion.json).
