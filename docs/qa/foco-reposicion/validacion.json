@@ -1,0 +1,25 @@
+{
+  "base": "http://127.0.0.1:5180",
+  "anterior": false,
+  "baseCommit": "83d1d626583fdeb0bdd30d48126f615826fce468",
+  "page": "a06a8a29-a96b-4ae5-9490-8cabd1587460",
+  "checks": [
+    "visibilitychange/focus conserva el mismo nodo, campo, archivo y generación durante la lectura",
+    "SIGNED_IN de la misma identidad conserva el borrador",
+    "TOKEN_REFRESHED conserva el borrador y catálogo",
+    "fallo de red de revalidación conserva borrador",
+    "cambio remoto de organización invalida borrador y consultas anteriores",
+    "logout elimina formulario y archivo incluso con lectura anterior pendiente",
+    "login de otro usuario no restaura borrador anterior",
+    "cambio directo de usuario elimina el borrador",
+    "revocación de acceso descarta borrador y generación",
+    "membresía ausente en revalidación descarta borrador",
+    "miembro sin cuentas/pagar ve explicación y no puede iniciar reposición",
+    "admin con permiso efectivo revocado tampoco puede reponer",
+    "miembro con permiso efectivo concedido sí puede reponer",
+    "revocación con modal abierto no sube adjunto ni llama RPC y conserva el comprobante",
+    "rechazo RPC conserva formulario y archivo",
+    "reintento reutiliza idempotencia y archivo subido sin duplicarlos",
+    "sin errores JavaScript"
+  ]
+}

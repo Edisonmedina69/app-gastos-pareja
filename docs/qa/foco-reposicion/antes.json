@@ -1,0 +1,12 @@
+{
+  "base": "http://127.0.0.1:5179",
+  "anterior": true,
+  "baseCommit": "83d1d626583fdeb0bdd30d48126f615826fce468",
+  "page": "be00c3f8-ef01-47a5-bda4-e3caedd3af7e",
+  "checks": [
+    "HEAD anterior reproduce pérdida del formulario al volver visible",
+    "HEAD anterior reproduce pérdida por SIGNED_IN de la misma identidad",
+    "HEAD anterior ofrece reposición a miembro sin permiso efectivo",
+    "HEAD anterior reproduce RPC denegada y conserva estado Pendiente"
+  ]
+}

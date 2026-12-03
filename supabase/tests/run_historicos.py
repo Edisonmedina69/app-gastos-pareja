@@ -50,7 +50,7 @@ try:
     sql(migration)
     base = (root / 'supabase/tests/organizacion_unificada_test.sql').read_text().rstrip()
     assert base.endswith('rollback;')
-    tests = base[:-len('rollback;')] + '\n' + (root / 'supabase/tests/historicos_test.sql').read_text() + '\nrollback;'
+    tests = base[:-len('rollback;')] + '\n' + (root / 'supabase/tests/reposicion_permisos_test.sql').read_text() + '\n' + (root / 'supabase/tests/historicos_test.sql').read_text() + '\nrollback;'
     salida = sql(tests)
     print(f"OK: {salida.stderr.count('NOTICE:  OK')} verificaciones de organización e históricos")
     for fixture in ['org_fijos_test.sql', 'org_previsiones_test.sql', 'org_tarjetas_test.sql', 'org_prestamos_test.sql', 'deuda_usd_comprobante_test.sql']:
