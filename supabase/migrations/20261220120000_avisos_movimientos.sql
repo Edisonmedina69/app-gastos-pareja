@@ -41,6 +41,7 @@ begin
 end $$;
 
 revoke all on function public.avisar_movimiento_org() from public, anon, authenticated;
+grant execute on function public.avisar_movimiento_org() to service_role;
 
 create constraint trigger tr_avisar_movimiento_org
   after insert on public.org_operaciones deferrable initially deferred
