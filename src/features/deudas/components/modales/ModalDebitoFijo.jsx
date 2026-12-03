@@ -53,7 +53,7 @@ export default function ModalDebitoFijo({ deuda, cajas, onClose, onConfirmar }) 
         {sinCotizacion && <p className={styles.texto}>Ingresá la tasa acordada para continuar; la app no usará una cotización vieja.</p>}
         {valido && <p className={styles.texto}>Se registrarán <Monto valor={deuda.monto * tasaUsada} moneda="PYG" /> a la tasa de hoy: 1 {moneda} = {new Intl.NumberFormat('es-PY', { maximumFractionDigits: 2 }).format(tasaUsada)} PYG.</p>}
       </>}
-      <p className={styles.texto}>Esto actualiza el saldo interno de la caja. Confirmalo cuando el débito haya ocurrido en la cuenta real; la app no mueve dinero en el banco.</p>
+      <p className={styles.texto}>La app no hace el débito bancario ni descuenta la caja al llegar el vencimiento. Confirmalo solo después de verificar que el banco cobró; hasta entonces seguirá pendiente.</p>
       <div className={styles.acciones}>
         <Button type="button" variante="secondary" onClick={onClose}>Cancelar</Button>
         <Button type="submit" cargando={cargando} disabled={!valido || cargando}>Registrar débito</Button>
