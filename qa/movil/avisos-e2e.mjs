@@ -115,6 +115,41 @@ await paso('E8 el correo se ve bien en el celular', async () => {
   verificar(ancho <= 1, `desborde horizontal de ${ancho}px`);
 });
 
+await paso('E10 un movimiento de dinero llega por correo a todos los integrantes', async () => {
+  sql(`
+create function pg_temp.como(i integer) returns void language plpgsql as $f$ begin
+  insert into auth.sessions(id,user_id,created_at,updated_at) values (('7d000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, ('7d000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid, now(), now()) on conflict do nothing;
+  perform set_config('role','none',false);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',('7d000000-0000-4000-8000-'||lpad(i::text,12,'0')),'session_id',('7d000000-0000-4000-8000-'||lpad(i::text,12,'0')),'role','authenticated')::text,false);
+  perform set_config('request.headers','{"x-app-version":"2"}',false); perform set_config('role','authenticated',false); end $f$;
+grant execute on function pg_temp.como(integer) to authenticated;
+select id as org from public.espacios where nombre_familia = 'QA CaninDevs Móvil' \\gset
+select id as caja from public.org_cuentas where espacio_id = :'org' and es_principal \\gset
+select pg_temp.como(1);
+select public.seleccionar_espacio(:'org');
+select public.registrar_movimiento_caja_org(:'org',gen_random_uuid(),'pago',:'caja',75000,'QA Almuerzo con cliente','efectivo');
+reset role;`);
+  const antes = (await correos()).length;
+  await disparar();
+  let nuevos = [];
+  for (let i = 0; i < 20 && (nuevos = (await correos()).slice(0, (await correos()).length - antes)).length < 4; i++) await esperar(500);
+  const asuntos = nuevos.map(m => m.Subject);
+  verificar(nuevos.length === 4 && asuntos.every(x => x === 'Pago registrado · QA CaninDevs Móvil'), asuntos.join(' / ') || 'no llegaron');
+  const m = await fetch(`${MAILPIT}/api/v1/message/${nuevos[0].ID}`).then(r => r.json());
+  verificar(m.Text.includes('QA Almuerzo con cliente · Gs. 75.000'), 'el correo no trae concepto y monto');
+});
+await paso('E11 el modo prueba envía un solo correo sin registrar nada', async () => {
+  const clave = sql("select decrypted_secret from vault.decrypted_secrets where name = 'avisos_correo_clave';");
+  const avisosAntes = sql('select count(*) from public.org_avisos;');
+  const r = await fetch('http://127.0.0.1:55621/functions/v1/avisos-correo', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-avisos-clave': clave }, body: JSON.stringify({ prueba: 'verificacion@example.invalid' }) }).then(x => x.json());
+  verificar(r.prueba === 'enviado', JSON.stringify(r));
+  await esperar(1000);
+  verificar((await correos()).some(m => m.To[0].Address === 'verificacion@example.invalid' && m.Subject === 'Prueba de avisos · ÑandeFinanza'), 'no llegó el correo de prueba');
+  verificar(sql('select count(*) from public.org_avisos;') === avisosAntes, 'el modo prueba creó avisos');
+  const sin = await fetch('http://127.0.0.1:55621/functions/v1/avisos-correo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prueba: 'x@example.invalid' }) });
+  verificar(sin.status === 401, `sin clave respondió ${sin.status}`);
+});
+
 // La tarea programada (cada 5 minutos) dispara sola, sin intervención.
 if (!process.argv.includes('--sin-cron')) {
   await paso('E9 la tarea programada envía sola un aviso nuevo (espera hasta 6 minutos)', async () => {
@@ -132,7 +167,7 @@ select public.guardar_cuenta_por_cobrar_org(:'otra',null,'QA Cliente Cron','Prue
 reset role;`);
     const inicio = Date.now();
     while (Date.now() - inicio < 6 * 60 * 1000) {
-      if ((await correos()).some(m => m.Subject === 'Cobro mañana · QA Otra Org Móvil')) return;
+      if ((await correos()).some(m => m.Subject === 'Cobro mañana · QA Otra Org Móvil' || m.Subject.includes('· QA Otra Org Móvil') && m.Subject.startsWith('2 avisos'))) return;
       await esperar(5000);
     }
     throw new Error('la tarea programada no envió el aviso en 6 minutos');

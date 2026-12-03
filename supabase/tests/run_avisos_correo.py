@@ -8,7 +8,8 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / 'supabase/tests'))
 container = 'avisos-correo-' + uuid.uuid4().hex[:10]
-version = '20261216120000_avisos_correo'
+# Por defecto la migración de avisos; con argumento, otra (p. ej. 20261220120000_avisos_movimientos).
+version = sys.argv[1] if len(sys.argv) > 1 else '20261216120000_avisos_correo'
 marca = f'-- {version}.sql'
 stubs = (root / 'supabase/tests/run_planes_cobrar.py').read_text().split('stubs = """', 1)[1].split('"""', 1)[0]
 plataforma = (root / 'supabase/tests/run_uso_real.py').read_text().split('STUBS_PLATAFORMA = """', 1)[1].split('"""', 1)[0]
@@ -45,12 +46,13 @@ try:
     else:
         raise RuntimeError('Postgres local no inició')
     sql(stubs + plataforma)
-    sql(esquema.split(marca)[0])
+    sql(sin_ext(esquema.split(marca)[0]))
     antes = dump()
     sql(sin_ext(migracion))
     sql(rollback)
     assert dump() == antes, 'El rollback no restauró el esquema previo'
-    assert sql('select count(*) from cron.job;').stdout.split()[2] == '0', 'el rollback debe quitar la tarea'
+    if version.endswith('_avisos_correo'):
+        assert sql('select count(*) from cron.job;').stdout.split()[2] == '0', 'el rollback debe quitar la tarea'
     sql(sin_ext(migracion))
     print('OK: migración y rollback restauran exactamente el esquema previo; se puede reaplicar')
 finally:

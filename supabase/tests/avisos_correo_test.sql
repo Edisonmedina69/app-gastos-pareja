@@ -26,7 +26,10 @@ exception when others then
   return true;
 end $$;
 create function pg_temp.avisos(org uuid, prefijo text) returns bigint language sql security definer as $$ select count(*) from public.org_avisos where espacio_id=org and clave like prefijo||':%' $$;
-create function pg_temp.pend(org uuid, i integer) returns bigint language sql security definer as $$ select count(*) from public.avisos_correo_pendientes(1000) p where p.espacio_id=org and p.usuario_id=pg_temp.u(i) $$;
+-- Pendientes de vencimientos (los avisos de movimientos se cuentan aparte con pendmov).
+create function pg_temp.pend(org uuid, i integer) returns bigint language sql security definer as $$ select count(*) from public.avisos_correo_pendientes(1000) p join public.org_avisos a on a.id = p.aviso_id where p.espacio_id=org and p.usuario_id=pg_temp.u(i) and a.clave not like 'movimiento:%' $$;
+create function pg_temp.pendmov(org uuid, i integer) returns bigint language sql security definer as $$ select count(*) from public.avisos_correo_pendientes(1000) p join public.org_avisos a on a.id = p.aviso_id where p.espacio_id=org and p.usuario_id=pg_temp.u(i) and a.clave like 'movimiento:%' $$;
+create function pg_temp.mov(op uuid) returns public.org_avisos language sql security definer as $$ select * from public.org_avisos where clave = 'movimiento:' || op $$;
 grant execute on all functions in schema pg_temp to authenticated, anon;
 
 -- Organización A con todos los casos y organización B ajena
@@ -46,7 +49,32 @@ select id as m_baja from public.espacio_miembros where espacio_id=:'org' and usu
 select public.actualizar_permisos_miembro(:'org',:'m_baja','[]',null,false);
 select id as m1 from public.espacio_miembros where espacio_id=:'org' and usuario_id=pg_temp.u(1) \gset
 select public.crear_caja_org(:'org','Caja Principal','PYG',:'m1',true) as caja \gset
-select public.registrar_movimiento_caja_org(:'org',gen_random_uuid(),'cobro',:'caja',10000000,'Fondo');
+reset role;
+update public.perfiles set nombre = 'Edison' where id = pg_temp.u(1);
+select pg_temp.como(1);
+select public.registrar_movimiento_caja_org(:'org','7f200000-0000-4000-8000-000000000001','cobro',:'caja',10000000,'Fondo inicial') as op_fondo \gset
+reset role;
+select pg_temp.check((select titulo = 'Cobro registrado' and tipo = 'info' and mensaje like 'Fondo inicial · Gs. 10.000.000 · __/__ · por Edison' from pg_temp.mov(:'op_fondo')),'M1 un cobro registrado crea su aviso con concepto, monto, fecha y quién lo cargó');
+select pg_temp.como(1);
+select public.registrar_movimiento_caja_org(:'org','7f200000-0000-4000-8000-000000000001','cobro',:'caja',10000000,'Fondo inicial');
+reset role;
+select pg_temp.check((select count(*) from public.org_avisos where espacio_id = :'org' and clave like 'movimiento:%') = 1,'M2 el reintento idempotente no duplica el aviso');
+select pg_temp.como(1);
+select public.crear_caja_org(:'org','Caja chica','PYG') as caja2 \gset
+select public.transferir_org(:'org',gen_random_uuid(),:'caja',:'caja2',250000) as op_tr \gset
+select public.registrar_movimiento_caja_org(:'org',gen_random_uuid(),'pago',:'caja',85000,'Insumos de oficina') as op_pago \gset
+select public.ajustar_movimiento_caja_org(:'org',gen_random_uuid(),:'op_pago','Ticket duplicado') as op_anula \gset
+reset role;
+select pg_temp.check((select titulo = 'Transferencia registrada' and mensaje like '%Gs. 250.000%' from pg_temp.mov(:'op_tr')),'M3 la transferencia avisa el monto que salió');
+select pg_temp.check((select titulo = 'Pago registrado' from pg_temp.mov(:'op_pago')),'M4 el pago avisa');
+select pg_temp.check((select titulo = 'Movimiento anulado' and tipo = 'alerta' and mensaje like 'Insumos de oficina · Gs. 85.000%Motivo: Ticket duplicado' from public.org_avisos where espacio_id = :'org' and titulo = 'Movimiento anulado'),'M5 la anulación avisa en rojo con el concepto, el monto y el motivo');
+begin;
+select pg_temp.como(1);
+select public.registrar_movimiento_caja_org(:'org',gen_random_uuid(),'pago',:'caja',1000,'Se deshace');
+rollback;
+reset role;
+select pg_temp.check(not exists (select 1 from public.org_avisos where mensaje like 'Se deshace%'),'M6 una operación deshecha no deja aviso');
+select pg_temp.como(1);
 -- Préstamo: una cuota vence mañana y otra está vencida
 select public.guardar_prestamo_org(:'org',null,'QA Préstamo banco',false,1000000,3,public.hoy_py() + 1) as pf \gset
 select public.guardar_prestamo_org(:'org',null,'QA Préstamo atrasado',false,500000,3,public.hoy_py() + 5) as pm \gset
@@ -100,6 +128,8 @@ select pg_temp.check(pg_temp.pend(:'org',4) = 0,'D4 el integrante dado de baja n
 select pg_temp.check(pg_temp.pend(:'org',5) = 0,'D5 el externo no recibe avisos de esta organización');
 select pg_temp.check(pg_temp.pend(:'orgb',5) = 1 and pg_temp.pend(:'orgb',1) = 0,'D6 el aviso de la organización ajena va solo a su integrante');
 select pg_temp.check((select bool_and(email = 'edison@example.invalid' and espacio_nombre = 'QA Avisos Familia') from public.avisos_correo_pendientes(1000) where usuario_id = pg_temp.u(1)),'D7 cada renglón trae el correo y el nombre de la organización');
+
+select pg_temp.check(pg_temp.pendmov(:'org',1) = pg_temp.pendmov(:'org',2) and pg_temp.pendmov(:'org',2) >= 4 and pg_temp.pendmov(:'org',3) = 0 and pg_temp.pendmov(:'org',5) = 0,'M7 los avisos de movimientos van a todos los integrantes con casilla de esa organización');
 
 -- Registro de envíos: no repite, reintenta los fallidos y abandona tras 5 intentos
 select aviso_id as a_ok from public.avisos_correo_pendientes(1000) where usuario_id = pg_temp.u(1) and titulo = 'Cobro vencido' \gset
