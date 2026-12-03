@@ -32,12 +32,11 @@
     min-height: 100vh;
     min-height: 100dvh;
     background-color: var(--bg-canvas);
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   body {
     -webkit-tap-highlight-color: transparent;
-    overscroll-behavior-y: none;
   }
 
   /* Foco visible y consistente para teclado. */
