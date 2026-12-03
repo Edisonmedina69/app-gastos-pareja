@@ -381,3 +381,18 @@ test('deuda fija en USD: próximas cuotas y vencimientos se muestran en Gs. con 
   assert.equal(sin.vencimientos[0][4], null);
   assert.equal(sin.fijos[0].montoPYG, null);
 });
+
+test('débito automático: queda pendiente hasta confirmarlo y figura vencido después del vencimiento', () => {
+  const base = {
+    equipo: equipoFilas, cajas: [{ id: 'c1', nombre: 'Caja Principal', es_principal: true, responsable_usuario_id: 'u1', moneda: 'PYG', tasa_base: 1, saldo: '1000000', activa: true }],
+    movimientos: [], cuentasPorCobrar: [], eventos: [], participantes: [], gastosEventos: [],
+    deudas: [{ id: 'dx', titulo: 'Servidor', monto: '150000', moneda: 'PYG', tipo: 'fijo', debito_automatico: true, caja_debito_id: 'c1', estado_reposicion: 'Pendiente', fecha_vencimiento: '2026-12-01', activa: true }],
+  };
+  assert.equal(construirVistaOrganizacion(base, 'u1', '2026-11-30').fijos[0].debitoVencido, false);
+  const vencida = construirVistaOrganizacion(base, 'u1', '2026-12-02').fijos[0];
+  assert.equal(vencida.debitoVencido, true);
+  assert.equal(vencida.pagadoEsteMes, false);
+  // Confirmado: el vencimiento avanzó al mes siguiente y ya no figura pendiente.
+  const confirmada = construirVistaOrganizacion({ ...base, deudas: [{ ...base.deudas[0], debito_movimiento_id: 'o1', fecha_vencimiento: '2027-01-01' }] }, 'u1', '2026-12-02').fijos[0];
+  assert.deepEqual([confirmada.pagadoEsteMes, confirmada.debitoVencido], [true, false]);
+});

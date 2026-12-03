@@ -49,12 +49,15 @@ export default function ListaGastosFijos({
                   <div className={styles.fila}>
                     <h4 className={styles.titulo}>{f.concepto}</h4>
                     {pagado && <span className={styles.estado}>
-                        PAGADO ESTE MES
+                        DÉBITO REGISTRADO ESTE MES
                       </span>}
                   </div>
                   <p className={styles.texto}>
                     Categoría: {f.categoria} • Vence el: {f.dia_recurrencia} de cada mes • {f.para_quien === 'Ambos' ? 'Familia' : `Para: ${f.para_quien}`}
                   </p>
+                  {f.debito_automatico && !pagado && <p className={styles.estadoDeuda} data-tono={f.debitoVencido ? 'danger' : 'warning'} role="status">
+                    {f.debitoVencido ? 'VENCIDO · FALTA CONFIRMAR EL DÉBITO CON EL BANCO' : 'PENDIENTE DE CONFIRMAR EL DÉBITO CON EL BANCO'}
+                  </p>}
                   {f.cotizacionDebito && <p className={styles.texto}>Último débito: {formatearNumero(f.cotizacionDebito.importe, f.cotizacionDebito.moneda)} · 1 {f.cotizacionDebito.moneda} = {Number(f.cotizacionDebito.tasa).toLocaleString('es-PY')} PYG · {f.cotizacionDebito.fuente || 'Manual'}{f.cotizacionDebito.actualizada ? ` (cotización del ${f.cotizacionDebito.actualizada})` : ''} · {f.cotizacionDebito.fecha}</p>}
                   {f.comprobanteUrl && onVerComprobante && <button type="button" onClick={() => onVerComprobante(f)} className={styles.fila}>Ver comprobante</button>}
                   {f.medio_pago === 'transferencia' ? <button type="button" onClick={() => abrirEdicionMedioPago(f, 'gasto_fijo')} disabled={soloLectura} className={styles.fila}>
@@ -84,7 +87,7 @@ export default function ListaGastosFijos({
                 </div>
 
                 {soloLectura ? null : !pagado ? <button type="button" onClick={() => abrirPagoFijo(f)} className={`${styles.accion} ${styles.accionPrimaria}`}>
-                    <CheckCircle size={14} /> PAGAR / REGISTRAR
+                    <CheckCircle size={14} /> {f.debito_automatico ? 'CONFIRMAR DÉBITO' : 'PAGAR / REGISTRAR'}
                   </button> : <div className={styles.estadoDeuda}>
                     <CheckCircle size={12} /> ABONADO EN EL MES
                   </div>}
