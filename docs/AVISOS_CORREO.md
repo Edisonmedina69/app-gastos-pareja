@@ -65,5 +65,5 @@ select net.http_post(url := (select decrypted_secret from vault.decrypted_secret
   organización, los internos, las bajas, el ingreso personal, los reintentos, los permisos, Vault y la tarea.
 - `python3 supabase/tests/run_avisos_correo.py`: la migración y el rollback dejan el esquema exacto.
 - `node --test supabase/tests/avisos_correo.test.mjs`: armado del correo (agrupación, asunto, escapado y orden).
-- `bash qa/movil/levantar_stack.sh` + `node qa/movil/avisos-e2e.mjs`: **9 OK** en Supabase local completo
+- `bash qa/movil/levantar_stack.sh` + `node qa/movil/avisos-e2e.mjs` en Supabase local completo
   (pg_cron → pg_net → función → SMTP → Mailpit): **11 OK**, incluidos la tarea programada que envía sola, un pago real que llega a todos los integrantes y el modo prueba.
