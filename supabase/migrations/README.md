@@ -16,6 +16,8 @@ La P0 `20261126120000_p0_aislamiento_espacios.sql` fue la primera migración nue
 
 `20261221120000_fechas_reales_historicos.sql` se aplicó individualmente a ControlGastos el 03/12/2026 con autorización, antes de publicar el frontend. Versión real registrada: `20261221120000`, nombre `fechas_reales_historicos`; SHA-256 de la fuente y del SQL guardado: `f38f907414ca97223cf386f4dba15817204558ffd2bd0ad70c73a5d8b34acca5`. Los ocho cuerpos previos y diez posteriores coinciden byte por byte con Postgres 17 aislado; las 34 operaciones y 34 apuntes conservaron sus hashes. No reaplicar. Detalle y evidencia: [release item74](../../docs/RELEASE_HISTORICOS_ITEM74.md).
 
+Antes del merge se aplicó también `20261221120100_movimiento_fecha_local.sql`, versión `20261221120100`, para resolver fechas omitidas/nulas en Paraguay tanto en asiento como en hash, independientemente de la zona de la sesión SQL. SHA-256 de fuente/registro: `68666b73a891cc924ac9e2709da540e5fdf53933e4c0b8c1ee504ad9fdbbae45`. No reescribe la migración anterior ni movimientos existentes. La regresión completa suma 240 verificaciones SQL.
+
 ## ⚠️ Producción
 
 El 27/11/2026 se confirmó que **existe** `supabase_migrations.schema_migrations` y que P0 está aplicada. La advertencia anterior de ausencia de historial quedó desactualizada. Todavía hay SQL histórico destructivo (fase 7 con `DROP TABLE ... CASCADE`): no ejecutar `supabase db push` ni marcar todas las versiones como aplicadas sin contrastar individualmente el historial real.

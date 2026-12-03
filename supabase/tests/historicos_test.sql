@@ -57,3 +57,14 @@ reset role;
 select pg_temp.como(6);
 select pg_temp.check((select count(*)=0 from public.org_deuda_periodos_pagados where deuda_id=:'fijo_hist'),'otra organización no lee los períodos pagados');
 reset role;
+select pg_temp.como(1);
+select public.seleccionar_espacio(:'org');
+set local timezone='Pacific/Kiritimati';
+select public.registrar_movimiento_caja_org(:'org','77000000-0000-4000-8000-000000000009','pago',:'historica',100,'Sin fecha explícita') as sin_fecha_hist \gset
+select pg_temp.check((select fecha_efectiva=(now() at time zone 'America/Asuncion')::date from public.org_operaciones where id=:'sin_fecha_hist'),'fecha omitida usa Paraguay aunque la sesión esté en otro día');
+select public.registrar_movimiento_caja_org(:'org','77000000-0000-4000-8000-000000000010','pago',:'historica',100,'Fecha nula explícita',p_fecha_efectiva=>null) as fecha_nula_hist \gset
+select pg_temp.check((select fecha_efectiva=(now() at time zone 'America/Asuncion')::date from public.org_operaciones where id=:'fecha_nula_hist'),'fecha nula explícita usa Paraguay para asiento y hash');
+select pg_temp.check(public.registrar_movimiento_caja_org(:'org','77000000-0000-4000-8000-000000000010','pago',:'historica',100,'Fecha nula explícita',p_fecha_efectiva=>null)=:'fecha_nula_hist','reintento sin fecha sigue idempotente en otra zona');
+select pg_temp.check(pg_temp.rechaza(format($$select public.registrar_movimiento_caja_org(%L,gen_random_uuid(),'pago',%L,100,'Futuro local','efectivo',null,null,(now() at time zone 'America/Asuncion')::date+1)$$,:'org',:'historica')),'zona de sesión no permite fechas futuras para Paraguay');
+reset role;
+set local timezone='UTC';

@@ -14,6 +14,14 @@ Backend aplicado y verificado en producción el **03/12/2026**, antes de publica
 
 La CLI de Vercel informó literalmente `> Logged out.`. El despliegue automático se verifica mediante los deployment statuses de GitHub y comprobaciones HTTP del artefacto del merge; no se solicitan tokens.
 
+## Corrección previa al merge: fecha local por defecto
+
+La revisión final encontró que movimiento directo conservaba `current_date` como predeterminado y como sustituto de `null`: al cambiar el día UTC, una llamada sin fecha podía rechazarse o asentarse en el día siguiente de Paraguay. Se agregó y aplicó únicamente la migración correctiva **`20261221120100_movimiento_fecha_local.sql`**, sin reescribir la primera migración registrada. La fecha omitida o nula ahora se resuelve en Paraguay tanto para el asiento como para el hash; una fecha explícita futura sigue rechazada.
+
+Fuente/SQL registrado SHA-256: `68666b73a891cc924ac9e2709da540e5fdf53933e4c0b8c1ee504ad9fdbbae45`; payload con guarda del hash previo y registro atómico: `330b49050b20018f395d2aa5c1e52504f4bbf800f2aeab1ca6b17b63cd6c5b65`. Prueba adicional con sesión en `Pacific/Kiritimati`: fecha omitida, fecha nula, reintento idempotente y rechazo del día futuro de Paraguay. El runner completo pasó **240 verificaciones SQL**, reaplicación y rollback del release; la versión anterior permanece registrada con su SQL original. Evidencia final: [release-fecha-local.json](qa/historicos/release-fecha-local.json).
+
+Para revertir solamente esta corrección, existe `20261221120100_movimiento_fecha_local.down.sql`; para revertir el release completo, el rollback principal ya restaura el cuerpo anterior y mantiene su bloqueo cuando hay períodos auditados.
+
 ## Antes del release autorizado
 
 1. Contrastar el catálogo y las versiones reales de la base de destino en solo lectura. Los timestamps del repositorio no coinciden siempre con las versiones registradas: seguir `supabase/migrations/README.md`, sin ejecutar el historial completo ni `supabase db push`.

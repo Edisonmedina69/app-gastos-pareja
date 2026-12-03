@@ -42,6 +42,7 @@ try:
     sql(stubs + plataforma)
     schema = (root / 'supabase/schema.sql').read_text().replace('create extension if not exists pg_cron;', '').replace('create extension if not exists pg_net with schema extensions;', '')
     migration = (root / f'supabase/migrations/{version}.sql').read_text()
+    migration += '\n-- 20261221120100_movimiento_fecha_local.sql\n' + (root / 'supabase/migrations/20261221120100_movimiento_fecha_local.sql').read_text()
     assert schema.endswith(migration), 'schema.sql debe contener la migración exacta'
     sql(schema.split(f'-- {version}.sql')[0])
     sql('alter function public.hoy_py() rename to hoy_py_ausente;')
