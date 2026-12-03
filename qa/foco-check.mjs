@@ -24,7 +24,7 @@ const checks = [];
 function check(nombre, condicion) { assert.equal(evaluar(condicion), true, nombre); checks.push(nombre); }
 function cargar(query = '') {
   orca('goto', '--page', page, '--url', `${base}/qa/foco.html${query}`);
-  esperar(`document.querySelector('button[aria-label="Gasto rápido"]') || [...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Gasto rápido')`);
+  esperar(`[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Deudas')`);
 }
 function abrirGasto() {
   click('Gasto rápido');
@@ -108,6 +108,17 @@ try {
     cargar('?rol=admin&permiso=no'); click('Deudas');
     esperar(`document.body.textContent.includes('Servidor contabo')`);
     check('admin con permiso efectivo revocado tampoco puede reponer', `[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Pagar / Reponer'))?.disabled === true`);
+    cargar('?rol=lectura&permiso=no'); click('Deudas');
+    esperar(`document.body.textContent.includes('Servidor contabo')`);
+    check('lectura sin permiso no ofrece reposición', `![...document.querySelectorAll('button')].some(b=>b.textContent.includes('Pagar / Reponer')&&!b.disabled)`);
+    cargar('?rol=lectura'); click('Deudas');
+    esperar(`document.body.textContent.includes('Servidor contabo')`);
+    check('lectura con permiso efectivo explícito puede iniciar reposición', `[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Pagar / Reponer'))?.disabled === false`);
+    click('Pagar / Reponer');
+    esperar(`document.querySelector('input[name=comprobante]')`);
+    click('Confirmar reposición');
+    esperar(`!document.querySelector('input[name=comprobante]')`);
+    check('lectura con permiso efectivo envía reposición sin habilitar otras acciones por rol', `window.qa.estado==='Enviado' && window.qa.llamadas.some(x=>x.nombre==='reponer_deuda_org') && ![...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Recibido')`);
     cargar('?rol=miembro'); click('Deudas');
     esperar(`document.body.textContent.includes('Servidor contabo')`);
     check('miembro con permiso efectivo concedido sí puede reponer', `[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Pagar / Reponer'))?.disabled === false`);

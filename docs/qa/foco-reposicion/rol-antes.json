@@ -1,0 +1,8 @@
+{
+  "baseCommit": "50219cea498bd62ecf3980088b4c6d4780c8267c",
+  "runner": "qa/foco-check.mjs con casos adicionales de plantilla lectura",
+  "resultado": "AssertionError [ERR_ASSERTION]: lectura con permiso efectivo explícito puede iniciar reposición",
+  "actual": false,
+  "expected": true,
+  "causa": "El filtro soloLectura ocultaba el botón aunque la RPC tiene_permiso devolviera true"
+}

@@ -39,4 +39,22 @@ reset role;
 select pg_temp.como(6);
 select pg_temp.check(pg_temp.denegado(format($$select public.reponer_deuda_org(%L,gen_random_uuid(),%L)$$,:'org',:'deuda_perm')),'otra organización no puede operar la reposición');
 reset role;
+select pg_temp.como(2);
+select public.guardar_deuda_org(:'org',null,'Reposición permiso delegado',1000,current_date,true,:'c_edi') as deuda_lectura \gset
+select public.debitar_deuda_org(:'org',gen_random_uuid(),:'deuda_lectura');
+reset role;
+update public.miembro_permisos p set permitido=true from public.espacio_miembros m
+where p.miembro_id=m.id and p.espacio_id=:'org' and m.usuario_id='60000000-0000-4000-8000-000000000005'
+  and p.recurso='cuentas' and p.accion='pagar';
+select pg_temp.como(5);
+select pg_temp.check(public.tiene_permiso(:'org','cuentas','pagar') and (select rol_plantilla='lectura' from public.espacio_miembros where espacio_id=:'org' and usuario_id=auth.uid()),'lectura conserva plantilla y puede recibir permiso efectivo explícito');
+select public.reponer_deuda_org(:'org',gen_random_uuid(),:'deuda_lectura') as op_lectura \gset
+reset role;
+select pg_temp.check((select estado_reposicion='Enviado' from public.org_deudas where id=:'deuda_lectura') and (select count(*) from public.org_apuntes where operacion_id=:'op_lectura' and cuenta_id=:'c_pri' and importe_firmado=-1000)=1,'RPC permite reposición desde principal a lectura con permiso efectivo');
+update public.miembro_permisos p set permitido=false from public.espacio_miembros m
+where p.miembro_id=m.id and p.espacio_id=:'org' and m.usuario_id='60000000-0000-4000-8000-000000000005'
+  and p.recurso='cuentas' and p.accion='pagar';
+select pg_temp.como(5);
+select pg_temp.check(pg_temp.denegado(format($$select public.reponer_deuda_org(%L,gen_random_uuid(),%L)$$,:'org',:'deuda_lectura')),'revocar permiso de lectura vuelve a rechazar exactamente 42501');
+reset role;
 rollback to savepoint reposicion_permisos;
