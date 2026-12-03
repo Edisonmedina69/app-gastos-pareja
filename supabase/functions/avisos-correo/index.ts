@@ -27,9 +27,12 @@ Deno.serve(async req => {
     if (await rpc('avisos_correo_clave_valida', { p_clave: req.headers.get('x-avisos-clave') || '' }) !== true) {
       return json({ error: 'No autorizado' }, 401);
     }
-    const generados = await rpc('generar_avisos_todas_org');
-    const pendientes: Aviso[] = await rpc('avisos_correo_pendientes', { p_limite: 300 }) || [];
-    if (!pendientes.length) return json({ generados, correos: 0, avisos: 0, errores: 0 });
+    const cuerpo = await req.json().catch(() => ({}));
+    // Modo prueba: un único correo de verificación a la dirección indicada, sin generar ni registrar avisos.
+    const prueba = typeof cuerpo?.prueba === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cuerpo.prueba) ? cuerpo.prueba : null;
+    const generados = prueba ? 0 : await rpc('generar_avisos_todas_org');
+    const pendientes: Aviso[] = prueba ? [] : await rpc('avisos_correo_pendientes', { p_limite: 300 }) || [];
+    if (!prueba && !pendientes.length) return json({ generados, correos: 0, avisos: 0, errores: 0 });
 
     const host = Deno.env.get('SMTP_HOST');
     const usuario = Deno.env.get('SMTP_USER');
@@ -43,6 +46,21 @@ Deno.serve(async req => {
     });
     const remitente = Deno.env.get('SMTP_FROM') || `ÑandeFinanza <${usuario}>`;
     const url = Deno.env.get('APP_URL') || 'https://app-gastos-cyan-six.vercel.app';
+
+    if (prueba) {
+      const grupo = { clave: 'prueba', email: prueba, nombre: 'equipo', espacio: 'ÑandeFinanza', avisos: [{
+        aviso_id: 'prueba', espacio_id: 'prueba', espacio_nombre: 'ÑandeFinanza', usuario_id: 'prueba', email: prueba, nombre: 'equipo',
+        tipo: 'exito', titulo: 'Avisos por correo activados', mensaje: 'Este es un correo de prueba: los avisos de vencimientos, atrasos y movimientos ya llegan por correo.',
+        creado: new Date().toISOString() }] };
+      try {
+        await cliente.send({ from: remitente, to: prueba, subject: 'Prueba de avisos · ÑandeFinanza', content: textoPlano(grupo, url), html: html(grupo, url) });
+        return json({ prueba: 'enviado' });
+      } catch (e) {
+        return json({ prueba: 'error', error: String((e as Error)?.message || e).slice(0, 300) }, 502);
+      } finally {
+        try { await cliente.close(); } catch { /* ya cerrada */ }
+      }
+    }
 
     let correos = 0, avisos = 0, errores = 0;
     for (const grupo of agrupar(pendientes)) {

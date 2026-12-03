@@ -13,6 +13,7 @@
 | **Cobro vencido** | Cliente que no pagó a tiempo | Todos |
 | **Ingreso mañana** / **Ingreso acreditado** | El día anterior y al acreditarse | El beneficiario (o todos si no tiene) |
 | **Previsión excedida** | Al superar el límite del mes | Todos |
+| **Movimiento registrado o anulado**: pago, cobro, transferencia, aporte, reembolso, retiro, ajuste o anulación | Al confirmarse la operación (trigger diferido `tr_avisar_movimiento_org`, migración `20261220120000`) | Todos |
 
 Las fechas son las de Paraguay (`public.hoy_py()`), no las de UTC: después de las 21:00 de Paraguay, la fecha UTC
 ya pasó al día siguiente.
@@ -45,11 +46,24 @@ ya pasó al día siguiente.
 Para pausar los correos: `select cron.unschedule('avisos-correo');`. El rollback completo está en
 `supabase/rollback/20261216120000_avisos_correo.down.sql`.
 
+## Verificar el envío sin tocar datos
+
+Con la clave de Vault, la función acepta `{"prueba": "correo@dominio"}`. Envía un único correo de verificación,
+sin generar ni registrar avisos. Desde SQL, sin exponer la clave:
+
+```sql
+select net.http_post(url := (select decrypted_secret from vault.decrypted_secrets where name = 'avisos_correo_url'),
+  body := '{"prueba":"edisonmedina415@gmail.com"}'::jsonb,
+  headers := jsonb_build_object('Content-Type','application/json','x-avisos-clave',
+    (select decrypted_secret from vault.decrypted_secrets where name = 'avisos_correo_clave')));
+-- luego: select status_code, content from net._http_response order by id desc limit 1;
+```
+
 ## Pruebas
 
-- `python3 supabase/tests/run_uso_real.py --avisos`: **40 OK**. Cubre cada tipo de aviso, los destinatarios por
+- `python3 supabase/tests/run_uso_real.py --avisos`: **47 OK** (incluye el aviso por movimiento: cobro, reintento, transferencia, pago, anulación con motivo y operación deshecha). Cubre cada tipo de aviso, los destinatarios por
   organización, los internos, las bajas, el ingreso personal, los reintentos, los permisos, Vault y la tarea.
 - `python3 supabase/tests/run_avisos_correo.py`: la migración y el rollback dejan el esquema exacto.
 - `node --test supabase/tests/avisos_correo.test.mjs`: armado del correo (agrupación, asunto, escapado y orden).
-- `bash qa/movil/levantar_stack.sh` + `node qa/movil/avisos-e2e.mjs`: **9 OK** en Supabase local completo
-  (pg_cron → pg_net → función → SMTP → Mailpit), incluida la tarea programada que envía sola.
+- `bash qa/movil/levantar_stack.sh` + `node qa/movil/avisos-e2e.mjs` en Supabase local completo
+  (pg_cron → pg_net → función → SMTP → Mailpit): **11 OK**, incluidos la tarea programada que envía sola, un pago real que llega a todos los integrantes y el modo prueba.
